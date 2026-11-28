@@ -40,7 +40,7 @@ def skip_pred(cfg, scfg):
 def _simulate(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_side=None):
     """trades: [{t_in, t_out|None, net_pct|None}] -> итог одной линии."""
     margin = stake / lev
-    bal = float(start); opn = []; taken = skipped = wins = maxc = skip_rule = 0; rsum = 0.0; ids = []
+    bal = float(start); opn = []; taken = skipped = wins = maxc = skip_rule = 0; rsum = 0.0; ids = []; tl = []
     for tr in sorted(trades, key=lambda x: x["t_in"]):
         ex = sorted([o for o in opn if o["t_out"] is not None and o["t_out"] <= tr["t_in"]], key=lambda o: o["t_out"])
         for o in ex:
@@ -49,14 +49,14 @@ def _simulate(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_
         if (one_sym and any(o.get("sym") == tr.get("sym") for o in opn)) or (max_side and sum(1 for o in opn if o.get("side") == tr.get("side")) >= max_side):
             skipped += 1; skip_rule += 1; continue        # правила: одна позиция на монету, не больше max_side в одну сторону
         if len(opn) < slots and bal - len(opn) * margin >= margin:
-            opn.append(tr); taken += 1; maxc = max(maxc, len(opn)); ids.append(tr.get("id"))
+            opn.append(tr); taken += 1; maxc = max(maxc, len(opn)); ids.append(tr.get("id")); tl.append([tr.get("id"), tr.get("sn"), tr.get("sym"), (tr.get("side") or "?")[0], tr.get("tf"), tr.get("kind"), tr.get("k"), tr.get("t_in"), tr.get("t_out"), tr.get("net_pct"), tr.get("r")])
         else: skipped += 1
     for o in sorted([o for o in opn if o["t_out"] is not None], key=lambda o: o["t_out"]):
         bal += stake * o["net_pct"] / 100.0; wins += 1 if o["net_pct"] > 0 else 0; rsum += o.get("r") or 0.0; opn.remove(o)
     closed = taken - len(opn)
     return {"bal": round(bal, 3), "pnl": round(bal - start, 3), "taken": taken, "closed": closed, "wins": wins, "open": len(opn),
             "skipped": skipped, "skip_rule": skip_rule, "skip_slots": skipped - skip_rule, "maxc": maxc, "slots": max(min_slots, int(bal // slot_eq)),
-            "r": round(rsum, 3), "ids": ids, "open_list": [{"sym": o.get("sym"), "side": o.get("side"), "entry": o.get("entry"), "rp": o.get("rp")} for o in opn]}
+            "r": round(rsum, 3), "ids": ids, "tl": tl, "open_list": [{"sym": o.get("sym"), "side": o.get("side"), "entry": o.get("entry"), "rp": o.get("rp")} for o in opn]}
 
 
 def _full(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_side=None):
@@ -73,7 +73,7 @@ def _full(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_side
             else: lo = mid
         need = hi; r = rh
     need = round(need + 0.0005, 3); r = run(need)
-    r["need"] = need; r.pop("ids", None)
+    r["need"] = need; r.pop("ids", None); r.pop("tl", None)
     return r
 
 
