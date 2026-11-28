@@ -119,12 +119,13 @@ def facts_text(segs, sea_line):
     for f in segs:
         p = ["%s:" % f["label"]]
         if f["tmin"] is not None:
-            p.append("температура от %d до %d °C" % (round(f["tmin"]), round(f["tmax"])))
+            a, b = round(f["tmin"]), round(f["tmax"])
+            p.append("температура %d °C" % a if a == b else "температура от %d до %d °C" % (a, b))
         if f["w"] is not None:
             p.append("%s ветер до %d м/с, порывы до %d м/с" % (wind_word(f["w"]), round(f["w"]), round(f["g"] or f["w"])))
         cw = cloud_word(f["cloud"])
         if cw:
-            p.append("облачность: %s" % cw)
+            p.append(cw)
         if f["rain_sum"] >= 0.5:
             p.append(("осадки %s, всего около %.1f мм" % (_span([f["rain_from"], f["rain_to"]]), f["rain_sum"])).replace(".", ","))
         elif f["snow"]:
