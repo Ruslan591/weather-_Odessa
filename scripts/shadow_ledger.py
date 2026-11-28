@@ -29,10 +29,18 @@ def _save(p, o):
     os.replace(tmp, p)
 
 
+def skip_pred(cfg, scfg):
+    """Какие сигналы не идут в баланс: те же правила, что фильтры бота (shadow_cfg.json: block_flat_tfs, block_break_tfs) + skip_tf/skip_regime из shadow_bal.json."""
+    skip_tf = set(cfg.get("skip_tf", ["5m"])); skip_rg = set(cfg.get("skip_regime", []))
+    ft = set(cfg.get("skip_flat_tfs", (scfg or {}).get("block_flat_tfs", ["15m", "1h"]))); bt = set(cfg.get("skip_break_tfs", (scfg or {}).get("block_break_tfs", ["15m", "4h"])))
+    def f(tf, rg, kind): return tf in skip_tf or (rg is not None and rg in skip_rg) or (rg == "flat" and tf in ft) or (kind == "break" and tf in bt)
+    return f, (skip_tf, skip_rg, ft, bt)
+
+
 def _simulate(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_side=None):
     """trades: [{t_in, t_out|None, net_pct|None}] -> итог одной линии."""
     margin = stake / lev
-    bal = float(start); opn = []; taken = skipped = wins = maxc = skip_rule = 0; rsum = 0.0
+    bal = float(start); opn = []; taken = skipped = wins = maxc = skip_rule = 0; rsum = 0.0; ids = []
     for tr in sorted(trades, key=lambda x: x["t_in"]):
         ex = sorted([o for o in opn if o["t_out"] is not None and o["t_out"] <= tr["t_in"]], key=lambda o: o["t_out"])
         for o in ex:
@@ -41,14 +49,14 @@ def _simulate(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_
         if (one_sym and any(o.get("sym") == tr.get("sym") for o in opn)) or (max_side and sum(1 for o in opn if o.get("side") == tr.get("side")) >= max_side):
             skipped += 1; skip_rule += 1; continue        # правила: одна позиция на монету, не больше max_side в одну сторону
         if len(opn) < slots and bal - len(opn) * margin >= margin:
-            opn.append(tr); taken += 1; maxc = max(maxc, len(opn))
+            opn.append(tr); taken += 1; maxc = max(maxc, len(opn)); ids.append(tr.get("id"))
         else: skipped += 1
     for o in sorted([o for o in opn if o["t_out"] is not None], key=lambda o: o["t_out"]):
         bal += stake * o["net_pct"] / 100.0; wins += 1 if o["net_pct"] > 0 else 0; rsum += o.get("r") or 0.0; opn.remove(o)
     closed = taken - len(opn)
     return {"bal": round(bal, 3), "pnl": round(bal - start, 3), "taken": taken, "closed": closed, "wins": wins, "open": len(opn),
             "skipped": skipped, "skip_rule": skip_rule, "skip_slots": skipped - skip_rule, "maxc": maxc, "slots": max(min_slots, int(bal // slot_eq)),
-            "r": round(rsum, 3), "open_list": [{"sym": o.get("sym"), "side": o.get("side"), "entry": o.get("entry"), "rp": o.get("rp")} for o in opn]}
+            "r": round(rsum, 3), "ids": ids, "open_list": [{"sym": o.get("sym"), "side": o.get("side"), "entry": o.get("entry"), "rp": o.get("rp")} for o in opn]}
 
 
 def _full(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_side=None):
@@ -65,16 +73,17 @@ def _full(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_side
             else: lo = mid
         need = hi; r = rh
     need = round(need + 0.0005, 3); r = run(need)
-    r["need"] = need
+    r["need"] = need; r.pop("ids", None)
     return r
 
 
 def compute(pos_dir):
     cfgp = os.path.join(pos_dir, "shadow_bal.json"); shp = os.path.join(pos_dir, "shadow.json"); jd = os.environ.get("LEDGER_JOURNAL_DIR", "/opt/trading-bot/live/data")   # live-web пишет только в /opt/trading-bot/live (ProtectSystem=strict), сам каталог root, поэтому data/ у tbot
     trp = os.path.join(jd if os.access(jd, os.W_OK) else pos_dir, "shadow_bal_trades.json")
-    cfg = _load(cfgp)
+    cfg = _load(cfgp); scfg = _load(os.path.join(pos_dir, "shadow_cfg.json"), {}) or {}
     if not cfg or not cfg.get("on", True): return None
-    try: mt = (os.path.getmtime(shp), os.path.getmtime(cfgp))
+    scp = os.path.join(pos_dir, "shadow_cfg.json")
+    try: mt = (os.path.getmtime(shp), os.path.getmtime(cfgp), os.path.getmtime(scp) if os.path.exists(scp) else 0)
     except Exception: mt = None
     if mt is not None and _CACHE["mt"] == mt and _CACHE["out"] is not None: return _CACHE["out"]
     t0 = int(cfg["t0"]); start = float(cfg["start"]); stake = float(cfg.get("stake", 6.0)); lev = float(cfg.get("lev", 5))
@@ -96,7 +105,7 @@ def compute(pos_dir):
         done = src.get("status") == "closed" and src.get("t_out") and src.get("net_pct") is not None
         rec = {"id": iid, "sn": x.get("sn"), "sym": x.get("sym"), "side": x.get("side"), "tf": x.get("tf"), "k": k, "t_in": int(src["t_in"]),
                "t_out": int(src["t_out"]) if done else None, "net_pct": float(src["net_pct"]) if done else None, "r": src.get("r_mult") if done else None,
-               "rg": (x.get("rg") or {}).get("regime"), "entry": src.get("entry"), "rp": src.get("R_pct")}
+               "rg": (x.get("rg") or {}).get("regime"), "entry": src.get("entry"), "rp": src.get("R_pct"), "kind": x.get("kind")}
         key = iid + k
         if done: cur[key] = rec
         else: live[key] = rec
@@ -109,10 +118,10 @@ def compute(pos_dir):
     allr = dict(live); allr.update(saved)          # закрытые из журнала, незакрытые из shadow.json
     for key in list(allr):                           # запись, ушедшая из shadow.json и не закрытая, не учитывается
         if key not in saved and key not in live: allr.pop(key)
-    skip_tf = set(cfg.get("skip_tf", ["5m"])); skip_rg = set(cfg.get("skip_regime", ["flat"]))
-    for key in list(allr):                           # фильтр «не flat и не 5m» для обеих линий
+    pred, (skip_tf, skip_rg, flat_tfs, brk_tfs) = skip_pred(cfg, scfg)
+    for key in list(allr):                           # правила отбора баланса (как у фильтров бота) для всех линий
         r = allr[key]
-        if r.get("tf") in skip_tf or (r.get("rg") is not None and r.get("rg") in skip_rg): allr.pop(key)
+        if pred(r.get("tf"), r.get("rg"), r.get("kind")): allr.pop(key)
     F = [r for r in allr.values() if r["k"] == "in"]; N = list(allr.values())
     lines = [dict(k="f", name="с фильтрами", **_simulate(F, start, stake, lev, slot_eq, min_slots)),
              dict(k="n", name="без фильтра", **_simulate(N, start, stake, lev, slot_eq, min_slots))]
@@ -126,7 +135,7 @@ def compute(pos_dir):
         if ln.get("skip_slots"):
             try: ln["full"] = _full(T, start, stake, lev, slot_eq, min_slots, osy, ms)
             except Exception: pass
-    out = {"t0": t0, "start": start, "stake": stake, "lev": lev, "slot_eq": slot_eq, "min_slots": min_slots, "lines": lines, "skip_tf": sorted(skip_tf), "skip_regime": sorted(skip_rg), "now": int(time.time() * 1000)}
+    out = {"t0": t0, "start": start, "stake": stake, "lev": lev, "slot_eq": slot_eq, "min_slots": min_slots, "lines": lines, "skip_tf": sorted(skip_tf), "skip_regime": sorted(skip_rg), "skip_flat_tfs": sorted(flat_tfs), "skip_break_tfs": sorted(brk_tfs), "now": int(time.time() * 1000)}
     out["now"] = 0   # не меняем подпись без изменения данных
     _CACHE["mt"] = mt; _CACHE["out"] = out
     return out
