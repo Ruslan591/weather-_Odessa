@@ -1,7 +1,7 @@
 {
-  "task_id": "c1795883482",
+  "task_id": "c1795883534",
   "returncode": 0,
-  "stdout": "Environment=POS_DIR=/opt/trading-bot/positions_regr\nEnvironment=MPLCONFIGDIR=/tmp/mpl-tg\nEnvironment=TG_ACCT_NAME=\nWorkingDirectory=/opt/tg-notify\nExecStart=/opt/tg-notify/venv/bin/python /opt/tg-notify/tg_bot.py\nEnvironment=ACCT_PORT=18102\nEnvironment=POS_DIR=/opt/trading-bot/positions_regr\nEnvironment=CHAN_SRC=regr\nEnvironment=CHAN_EDGE=1\nEnvironment=TG_GATE=1\nEnvironment=PYTHONUNBUFFERED=1\nWorkingDirectory=/opt/tg-notify\nExecStart=/opt/trading-bot/venv/bin/python /opt/tg-notify/tg_shadow_scan.py\n\n/opt/weather-pipeline/repo/scripts/patch_filters2.py\n/opt/weather-pipeline/repo/scripts/study_a8.py\n/opt/tg-notify/tg_shadow.py\n\n",
+  "stdout": "704\n317     side_filter: ????? down - ?????? short, up - ?????? long, flat - ??? ??????? (?? it[\"rg\"]);\n319     btc_rsi_filter: RSI14 BTC 1m ??? 40-60 (b1.rsi_ok=0, ?????? ???????);\n322     width_filter: ?????? ?????? ? ATR (feat.width) >= width_max (?? ????????? 8).\"\"\"\n325         if c.get(\"side_filter\", False):\n337         if c.get(\"btc_rsi_filter\", False) and b1.get(\"rsi_ok\") in (0, False):\n344         if c.get(\"width_filter\", False) and ft.get(\"width\") is not None and float(ft[\"width\"]) >= float(c.get(\"width_max\", 8)):\n",
   "stderr": "",
-  "completed_at_utc": "2026-11-28T16:32:04Z"
+  "completed_at_utc": "2026-11-28T16:33:01Z"
 }
