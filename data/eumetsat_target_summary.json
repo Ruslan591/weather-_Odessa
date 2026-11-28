@@ -1,174 +1,53 @@
 {
-  "timestamp": "2026-11-28T21:17:18Z",
-  "status": "ok",
-  "cloud_forecast_timestamp": "2026-11-28T20:45:00.000Z",
-  "target_id": 1,
-  "target_area_km2": 97.4,
-  "target_distance_km": 311.7,
-  "target_bearing_deg": 36.0,
-  "target_compass": "СВ",
-  "system": {
-    "target_id": 0,
-    "area_km2": 765.9,
-    "distance_km": 140.3,
+  "timestamp": "2026-11-28T21:22:34Z",
+  "status": "suppressed_known_false_positive",
+  "cloud_forecast_timestamp": "2026-11-28T21:00:00.000Z",
+  "suppressed_target": {
+    "signature": "80_-25",
+    "area_km2": 74.7,
+    "distance_km": 86.4,
     "bearing_deg": 108.0,
     "compass": "В",
-    "elongation_aspect_ratio": 2.32,
-    "elongation_axis_deg": 79.0,
+    "not_confirmed_streak": 3,
+    "total_not_confirmed": 19,
+    "excluded_since": "2026-11-28T20:52:42Z"
+  },
+  "system": {
+    "target_id": 1,
+    "area_km2": 816.6,
+    "distance_km": 154.9,
+    "bearing_deg": 99.0,
+    "compass": "В",
+    "elongation_aspect_ratio": 1.18,
+    "elongation_axis_deg": 71.0,
     "elongation_axis_compass": "В-З",
-    "frontlike": true,
+    "frontlike": false,
     "window_spanning": false,
-    "phase_label": "безоблачно",
-    "cloud_fraction": 0.0,
-    "has_precip": false,
     "has_lightning": false
   },
-  "local_candidates": [
+  "local_candidates": [],
+  "local_suppressed_count": 1,
+  "system_candidates": [
     {
-      "target_id": 1,
-      "area_km2": 97.4,
-      "distance_km": 311.7,
-      "bearing_deg": 36.0,
+      "target_id": 2,
+      "area_km2": 365.6,
+      "distance_km": 302.7,
+      "bearing_deg": 35.0,
       "compass": "СВ",
-      "elongation_aspect_ratio": 2.99,
-      "elongation_axis_deg": 3.0,
+      "elongation_aspect_ratio": 2.33,
+      "elongation_axis_deg": 7.0,
       "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
+      "frontlike": true,
+      "window_spanning": false,
+      "phase_label": null,
+      "type_label": null,
+      "has_precip": null,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 0,
-  "system_candidates": [],
   "system_suppressed_count": 1,
-  "frontal_tracks": [
-    {
-      "track_id": 3579,
-      "first_seen": "2026-11-28T19:45:00.000Z",
-      "last_seen": "2026-11-28T20:45:00.000Z",
-      "points_count": 4,
-      "age_minutes": 60.0,
-      "distance_from_odessa_km": 140.3,
-      "dx_km": 133.77,
-      "dy_km": -42.44,
-      "area_km2": 765.9,
-      "axis_deg": 79.0,
-      "aspect_ratio": 2.32,
-      "velocity_kmh": 27.2,
-      "movement_bearing_deg": 107.9,
-      "movement_bearing_compass": "В",
-      "axis_rotation_deg": 4.0,
-      "tile": "near",
-      "ahead_station": {
-        "name": "KLEPYNINE",
-        "ctry": "UP",
-        "lat": 45.65,
-        "lon": 34.2,
-        "elev_m": "+0037.0",
-        "dist_km_from_odessa": 278.9,
-        "wmo_synop_id": "33939",
-        "icao": null,
-        "usaf_raw": "339390",
-        "source": "synop",
-        "along_km": 137.1,
-        "perp_km": -3.6,
-        "dist_km": 137.1
-      },
-      "behind_station": {
-        "name": "ODESA INTL",
-        "ctry": "UP",
-        "lat": 46.427,
-        "lon": 30.676,
-        "elev_m": "+0052.4",
-        "dist_km_from_odessa": 7.4,
-        "wmo_synop_id": "33837",
-        "icao": "UKOO",
-        "usaf_raw": "338370",
-        "source": "synop+metar",
-        "along_km": -146.8,
-        "perp_km": -4.4,
-        "dist_km": 146.8
-      },
-      "direction_compass": "В",
-      "current_target_id": 0,
-      "has_precip": null,
-      "has_lightning": null,
-      "ahead_obs": {
-        "obs_time": "2026-11-28T18:00:00Z",
-        "raw": "33924,2026,11,28,18,00,AAXX 28181 33924 12570 50710 11009 21059 30301 40314 52017 60002 85900 333 10026 91016 90760 91116==",
-        "temp": -0.9,
-        "station_pressure": 1030.1,
-        "sea_pressure": 1031.4,
-        "pressure_tendency_code": "2",
-        "pressure_tendency_value": 1.7,
-        "total_cloud_okta": 5,
-        "wind_dir_deg": 70,
-        "wind_speed_ms": 10,
-        "precip_mm": 0.0,
-        "precip_period_hours": 18,
-        "present_weather_code": null,
-        "present_weather_label": null,
-        "is_extreme_weather": false,
-        "obs_source": "SYNOP"
-      },
-      "behind_obs": {
-        "obs_time": "2026-11-28T18:00:00Z",
-        "raw": "33837,2026,11,28,18,00,AAXX 28181 33837 42583 80412 11013 21050 30298 40353 52016 885// 333 10016==",
-        "temp": -1.3,
-        "station_pressure": 1029.8,
-        "sea_pressure": 1035.3,
-        "pressure_tendency_code": "2",
-        "pressure_tendency_value": 1.6,
-        "total_cloud_okta": 8,
-        "wind_dir_deg": 40,
-        "wind_speed_ms": 12,
-        "precip_mm": null,
-        "precip_period_hours": null,
-        "present_weather_code": null,
-        "present_weather_label": null,
-        "is_extreme_weather": false,
-        "obs_source": "SYNOP"
-      },
-      "front_type": null,
-      "front_type_confidence": null
-    }
-  ],
-  "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.0
-  },
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-11-28T20:50:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-11-28T20:50:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2026-11-28T16:52:26Z"
-      }
-    },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-11-28T21:07:57Z"
-    },
-    "lightning_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-11-28T21:17:07Z"
-    }
-  },
-  "verdict": "Цель в 312км СВ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (766км²) в 140км В (вытянута В-З (79°), похоже на фронт)."
+  "verdict": "Известный шумовой объект в 86км В (~75км²) — подавлено (не подтверждался 3 раз подряд). Отдельно: система синоптического масштаба (817км²) в 155км В.",
+  "frontal_tracks": []
 }
