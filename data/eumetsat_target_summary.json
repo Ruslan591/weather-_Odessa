@@ -1,36 +1,60 @@
 {
-  "timestamp": "2026-11-28T20:02:21Z",
-  "status": "system_only",
-  "reason": "локальных компактных масс нет, есть только система(ы) синоптического масштаба",
-  "cloud_forecast_timestamp": "2026-11-28T19:30:00.000Z",
+  "timestamp": "2026-11-28T20:07:26Z",
+  "status": "ok",
+  "cloud_forecast_timestamp": "2026-11-28T19:45:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 146.8,
+  "target_distance_km": 275.2,
+  "target_bearing_deg": 12.0,
+  "target_compass": "С",
   "system": {
     "target_id": 0,
-    "area_km2": 211639.6,
-    "distance_km": 0.8,
-    "bearing_deg": 326.0,
-    "compass": "СЗ",
-    "elongation_aspect_ratio": 1.46,
-    "elongation_axis_deg": 0.0,
-    "elongation_axis_compass": "С-Ю",
-    "frontlike": false,
-    "window_spanning": true,
+    "area_km2": 1391.7,
+    "distance_km": 113.1,
+    "bearing_deg": 108.0,
+    "compass": "В",
+    "elongation_aspect_ratio": 2.89,
+    "elongation_axis_deg": 83.0,
+    "elongation_axis_compass": "В-З",
+    "frontlike": true,
+    "window_spanning": false,
     "phase_label": "безоблачно",
     "cloud_fraction": 0.0,
     "has_precip": false,
     "has_lightning": false
   },
+  "local_candidates": [
+    {
+      "target_id": 1,
+      "area_km2": 146.8,
+      "distance_km": 275.2,
+      "bearing_deg": 12.0,
+      "compass": "С",
+      "elongation_aspect_ratio": 2.25,
+      "elongation_axis_deg": 79.0,
+      "elongation_axis_compass": "В-З",
+      "frontlike": false,
+      "phase_label": "безоблачно",
+      "type_label": "безоблачно",
+      "has_precip": null,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    }
+  ],
+  "local_suppressed_count": 0,
   "system_candidates": [
     {
       "target_id": 0,
-      "area_km2": 211639.6,
-      "distance_km": 0.8,
-      "bearing_deg": 326.0,
-      "compass": "СЗ",
-      "elongation_aspect_ratio": 1.46,
-      "elongation_axis_deg": 0.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "window_spanning": true,
+      "area_km2": 1391.7,
+      "distance_km": 113.1,
+      "bearing_deg": 108.0,
+      "compass": "В",
+      "elongation_aspect_ratio": 2.89,
+      "elongation_axis_deg": 83.0,
+      "elongation_axis_compass": "В-З",
+      "frontlike": true,
+      "window_spanning": false,
       "phase_label": "безоблачно",
       "type_label": "безоблачно",
       "has_precip": false,
@@ -40,5 +64,39 @@
     }
   ],
   "system_suppressed_count": 0,
-  "verdict": "Локальных облачных масс нет. Система синоптического масштаба (211640км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "frontal_tracks": [],
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.0
+  },
+  "existence": {
+    "modules": {
+      "ir_motion": {
+        "confirmed": false,
+        "timestamp": "2026-11-28T19:40:00.000Z"
+      },
+      "geocolour_motion": {
+        "confirmed": true,
+        "timestamp": "2026-11-28T19:40:00.000Z"
+      },
+      "cloud_phase_type": {
+        "confirmed": false,
+        "timestamp": "2026-11-28T16:52:26Z"
+      }
+    },
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
+  },
+  "phenomena": {
+    "precip_forecast": {
+      "confirmed": null,
+      "timestamp": "2026-11-28T20:02:06Z"
+    },
+    "lightning_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-11-28T20:07:15Z"
+    }
+  },
+  "verdict": "Цель в 275км С, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (1392км²) в 113км В (вытянута В-З (83°), похоже на фронт)."
 }
