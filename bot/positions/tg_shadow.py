@@ -312,11 +312,53 @@ def _create_order(E, it):
     it["o"] = _clean(o); it["o0"] = copy.deepcopy(it["o"]); return True
 
 
+def _side_block(it):
+    """Предфильтры входа теней (shadow_cfg.json, каждый свой выключатель, отфильтрованное ведётся вхолостую cf):
+    side_filter: режим down - только short, up - только long, flat - обе стороны (по it["rg"]);
+    score_filter: счёт bull-bear режима BTC 1h (tg_regime.json detail) против стороны - не входить;
+    btc_rsi_filter: RSI14 BTC 1m вне 40-60 (b1.rsi_ok=0, старое условие);
+    counter_filter: контртрендовый сигнал канала (feat.counter);
+    rsi5_filter: RSI5 монеты у экстремума против отбоя (long: <30, short: >70);
+    width_filter: ширина канала в ATR (feat.width) >= width_max (по умолчанию 8)."""
+    try:
+        c = cfg(); sd = it.get("side"); ft = it.get("feat") or {}; b1 = it.get("b1") or {}
+        if c.get("side_filter", False):
+            rg = (it.get("rg") or {}).get("regime")
+            if (rg == "down" and sd == "long") or (rg == "up" and sd == "short"):
+                return "фильтр стороны: режим %s, %s не разрешён" % (rg, sd)
+        tf_ = it.get("tf") or "5m"; rg_ = (it.get("rg") or {}).get("regime")
+        if rg_ == "flat" and tf_ in (c.get("block_flat_tfs") or []):      # 28.11: flat на 15m/1h даёт минус (журнал с 24.11: 1h -5.9 R, 15m -2.0 R), 4h не трогаем
+            return "фильтр режима: flat на %s не берём" % tf_
+        if it.get("kind") == "break" and tf_ in (c.get("block_break_tfs") or []):      # 28.11: пробой на 15m/4h даёт минус (15m -4.9 R, 4h -4.6 R)
+            return "фильтр пробоя: пробой на %s не берём" % tf_
+        if c.get("score_filter", False):
+            try:
+                st = json.load(open(os.path.join(D, "tg_regime.json"), encoding="utf-8"))
+                if time.time() * 1000 - int(st.get("t", 0)) <= 45 * 60000:
+                    dt = st.get("detail") or {}; bu = int(dt.get("bull", 0)); be = int(dt.get("bear", 0))
+                    al = (bu - be) * (1 if sd == "long" else -1)
+                    if al < 0: return "фильтр режима (счёт): быки %d / медведи %d против %s" % (bu, be, sd)
+            except Exception: pass
+        if c.get("btc_rsi_filter", False) and b1.get("rsi_ok") in (0, False):
+            return "фильтр BTC 1m: RSI14 вне 40-60"
+        if c.get("counter_filter", False) and ft.get("counter"):
+            return "фильтр: сигнал против тренда канала"
+        if c.get("rsi5_filter", False) and ft.get("rsi5") is not None:
+            r5 = float(ft["rsi5"]); ar = r5 if sd == "long" else 100 - r5
+            if ar < 30: return "фильтр RSI5: экстремум %.0f против отбоя (%s)" % (r5, sd)
+        if c.get("width_filter", False) and ft.get("width") is not None and float(ft["width"]) >= float(c.get("width_max", 8)):
+            return "фильтр ширины канала: %.1f ATR" % float(ft["width"])
+    except Exception: pass
+    return None
+
+
 def _tick_gate(E, it):
     CO = E["CO"]; now = now_ms()
     if it.get("o") is None:
         if not _create_order(E, it): return
         if it["status"] != "gate": return
+    why_sf = _side_block(it)
+    if why_sf: return _filtered(E, it, why_sf, now)
     o = it["o"]; wait = CO._gate_cap_ms(o) if hasattr(CO, "_gate_cap_ms") else int(cfg().get("max_wait_min", 10)) * 60000; ctf = (o.get("live1m") or {}).get("ctf") or (CO._ctrl_tf(o) if hasattr(CO, "_ctrl_tf") else "1m")
     if now - it["t0"] > wait:
         return _filtered(E, it, ("вариант B: пробоя канала регрессии %s по ходу сделки не было за %d мин (попыток %s)" if it.get("var") == "B" else "вход по рынку не выполнен за %d мин: свеча контроля %s так и не показала ход по сделке (попыток %s)") % ((ctf, wait // 60000, o.get("live1m_tries") or 0) if it.get("var") == "B" else (wait // 60000, ctf, o.get("live1m_tries") or 0)), now)
