@@ -106,6 +106,22 @@ def seg_facts(label, a, b, hours, extra):
     return f
 
 
+def _t(v):
+    return "+%d" % v if v > 0 else "%d" % v
+
+
+def temp_range(a, b):
+    """Диапазон «знач...знач»: равные значения расширяются на ±1; в минус от нуля вниз (-1...-3), в плюс от нуля вверх (+1...+3)."""
+    lo, hi = min(a, b), max(a, b)
+    if lo == hi:
+        lo, hi = lo - 1, hi + 1
+    if hi <= 0:
+        first, second = hi, lo
+    else:
+        first, second = lo, hi
+    return "%s...%s" % (_t(first), _t(second))
+
+
 def _span(ts):
     if not ts:
         return ""
@@ -120,7 +136,7 @@ def facts_text(segs, sea_line):
         p = ["%s:" % f["label"]]
         if f["tmin"] is not None:
             a, b = round(f["tmin"]), round(f["tmax"])
-            p.append("температура %d °C" % a if a == b else "температура от %d до %d °C" % (a, b))
+            p.append("температура %s °C" % temp_range(a, b))
         if f["w"] is not None:
             p.append("%s ветер до %d м/с, порывы до %d м/с" % (wind_word(f["w"]), round(f["w"]), round(f["g"] or f["w"])))
         cw = cloud_word(f["cloud"])
