@@ -1,1 +1,1 @@
-{"task_id": "c1795883318", "cmd": "cd /opt/trading-bot/positions_regr 2>/dev/null; grep -ln 'width_max' /opt/trading-bot/positions/*.py /opt/trading-bot/*/*.py 2>/dev/null | head; grep -n 'width_max\\|side_filter\\|skip_tf' /opt/trading-bot/positions/*.py 2>/dev/null | cut -c1-200 | head -30; systemctl list-units --type=service 2>/dev/null | grep -i 'tg\\|regr\\|shadow' | head", "timeout": 120}
+{"task_id": "c1795883353", "cmd": "grep -rn 'shadow_cfg' /opt/trading-bot --include=*.py -l 2>/dev/null | grep -v bak | head", "timeout": 120}
