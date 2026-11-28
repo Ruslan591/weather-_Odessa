@@ -1,22 +1,27 @@
 {
-  "timestamp": "2026-11-28T21:30:00.000Z",
-  "current_state": "mostly_clear",
-  "station_area_fraction": 0.158,
+  "timestamp": "2026-11-28T21:45:00.000Z",
+  "current_state": "variable",
+  "station_area_fraction": 0.217,
   "target_type": "cloud_mass",
   "distance_km_now": 0.8,
   "bearing_deg": 326.0,
   "compass": "СЗ",
-  "blob_area_km2": 208288.0,
+  "speed_kmh": 0.1,
+  "direction_compass": "СВ",
+  "cpa_km": 0.8,
+  "eta_min": null,
+  "blob_area_km2": 207549.0,
   "target_id": 0,
   "class": "system",
-  "verdict": "скорость посчитать не удалось (поле слишком однородно во всех кадрах)",
-  "probability_percent": 64,
-  "probability_note": "база — близость (скорость не посчиталась, доверие снижено), не физическая модель осадков",
+  "verdict": "почти стоит на месте",
+  "frame_pairs_used": 1,
+  "probability_percent": 90,
+  "probability_note": "база берётся из категории движения ('почти стоит на месте'), затем немного корректируется площадью поля и уверенностью в оценке скорости — у 'удаляется'/'пройдёт мимо' база низкая, у 'приближается'/'уже у города' высокая; не физическая модель осадков",
   "trend": {
-    "density_fraction_now": 0.91,
-    "density_delta": -0.09,
-    "density_verdict": "без существенных изменений",
-    "height_ordinal_delta": -1.66,
+    "density_fraction_now": 0.85,
+    "density_delta": -0.15,
+    "density_verdict": "рассеивается",
+    "height_ordinal_delta": -2.04,
     "height_verdict": "вершины опускаются (возможно ослабление)",
     "shape_aspect_ratio_now": 1.44,
     "shape_aspect_delta": 0.0,
@@ -34,7 +39,7 @@
     {
       "centroid_dx_km": -0.48,
       "centroid_dy_km": 0.7,
-      "area_km2": 208287.8,
+      "area_km2": 207548.6,
       "class": "system",
       "bbox_km": {
         "dx_min": -191.3,
@@ -48,24 +53,6 @@
       "frontlike": false,
       "window_spanning": true,
       "target_id": 0
-    },
-    {
-      "centroid_dx_km": 165.41,
-      "centroid_dy_km": -42.44,
-      "area_km2": 460.3,
-      "class": "system",
-      "bbox_km": {
-        "dx_min": 165.41,
-        "dx_max": 191.3,
-        "dy_min": -49.4,
-        "dy_max": -17.39
-      },
-      "elongation_aspect_ratio": 1.32,
-      "elongation_axis_deg": 34.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
-      "frontlike": false,
-      "window_spanning": false,
-      "target_id": 1
     }
   ],
   "method_note": "Персистентный буфер до 9 кадров Cloud Mask + CTH (шаг 15 мин, до 2 часов истории), хранится между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр вместо всех заново. Скорость усреднена по всем парам кадров буфера с реальным dt (phase correlation всего поля). Край облака/просвета ищется только среди связных областей >= 40px (~53км²) с учётом прозрачных no-data пикселей. Тренды плотности/высоты/формы — сравнение первого и последнего кадра БУФЕРА в радиусе 50км (окно растёт по мере наполнения буфера, см. buffer_status). Высота — ординальный индекс по цвету (не метры, официальной таблицы нет). Вероятность (только когда сейчас ясно/переменная облачность и есть значимое приближающееся поле) — эвристическая оценка по близости/размеру/уверенности в скорости, не физическая модель осадков. Линейная экстраполяция, годится на ~1 час."
