@@ -1,12 +1,17 @@
 {
-  "timestamp": "2026-11-28T20:52:42Z",
-  "status": "ok",
+  "timestamp": "2026-11-28T20:57:14Z",
+  "status": "suppressed_known_false_positive",
   "cloud_forecast_timestamp": "2026-11-28T20:30:00.000Z",
-  "target_id": 0,
-  "target_area_km2": 74.7,
-  "target_distance_km": 86.4,
-  "target_bearing_deg": 108.0,
-  "target_compass": "В",
+  "suppressed_target": {
+    "signature": "80_-25",
+    "area_km2": 74.7,
+    "distance_km": 86.4,
+    "bearing_deg": 108.0,
+    "compass": "В",
+    "not_confirmed_streak": 3,
+    "total_not_confirmed": 19,
+    "excluded_since": "2026-11-28T20:52:42Z"
+  },
   "system": {
     "target_id": 2,
     "area_km2": 619.1,
@@ -25,6 +30,7 @@
   "local_suppressed_count": 2,
   "system_candidates": [],
   "system_suppressed_count": 1,
+  "verdict": "Известный шумовой объект в 86км В (~75км²) — подавлено (не подтверждался 3 раз подряд). Отдельно: система синоптического масштаба (619км²) в 128км В (вытянута В-З (87°), похоже на фронт).",
   "frontal_tracks": [
     {
       "track_id": 3579,
@@ -82,39 +88,5 @@
       "front_type": null,
       "front_type_confidence": null
     }
-  ],
-  "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.0
-  },
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-11-28T20:30:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-11-28T20:30:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2026-11-28T16:52:26Z"
-      }
-    },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-11-28T20:52:29Z"
-    },
-    "lightning_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-11-28T20:52:32Z"
-    }
-  },
-  "verdict": "CLM отметил цель в 86км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (619км²) в 128км В (вытянута В-З (87°), похоже на фронт)."
+  ]
 }
