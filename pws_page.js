@@ -16,7 +16,7 @@ const PWS_STATIONS = [
     { id:"IODESS16",  name:"Таирова"         },
     { id:"IODESS31",  name:"Савиньон"        },
     { id:"IODESS37",  name:"Застава"         },
-    { id:"IKRASN91",  name:"пос. Степовое"   },
+    { id:"IKRASN91",  name:"пос. Светлое"   },
 ];
 
 const PWS_REFRESH = 15;
