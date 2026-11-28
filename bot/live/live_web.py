@@ -143,7 +143,7 @@ def build_shadow():
     except Exception: _mt = None
     if _mt is not None and _BSC.get("mt") == _mt: return _BSC["out"]      # кэш: shadow.json 1.7 МБ не разбирать дважды в секунду
     d = jl("shadow.json"); its = d.get("items") if isinstance(d, dict) else None; out = []
-    _bc = jl("shadow_bal.json"); _bc = _bc if isinstance(_bc, dict) else {}; _stf = set(_bc.get("skip_tf", ["5m"])); _srg = set(_bc.get("skip_regime", ["flat"]))
+    _bc = jl("shadow_bal.json"); _bc = _bc if isinstance(_bc, dict) else {}; _pred = SL.skip_pred(_bc, jl("shadow_cfg.json") or {})[0] if SL else (lambda tf, rg, kind: False)
     for i in (its or []):
         st = i.get("status")
         if st not in ("gate", "open", "closed", "filtered"): continue
@@ -164,7 +164,7 @@ def build_shadow():
                 tpe = EC.levels(pp).get("tp")
                 if tpe: r["tp_plan"] = r["tp"]; r["tp"] = tpe
             except Exception: pass
-        if (i.get("tf") in _stf) or ((i.get("rg") or {}).get("regime") in _srg): r["nb"] = 1   # не идёт в баланс (фильтр)
+        if _pred(i.get("tf"), (i.get("rg") or {}).get("regime"), i.get("kind")): r["nb"] = 1   # не идёт в баланс (фильтр)
         out.append(r)
     out.sort(key=lambda x: (x["status"] in ("gate", "open"), x.get("t_out") or x.get("t_sig") or x.get("t_in") or 0), reverse=True)
     _BSC["mt"] = _mt; _BSC["out"] = out[:150]
