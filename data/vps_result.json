@@ -1,7 +1,7 @@
 {
-  "task_id": "c1795870401",
+  "task_id": "c1795883318",
   "returncode": 0,
-  "stdout": "live-web active\nf 4.696 -1.051 1 0 0 None\nn 5.365 8.041 30 2 0 27.224\nl3 4.583 6.969 32 1 32 8.87\nl2 4.658 3.666 28 1 74 5.169\nl1 4.591 1.609 18 1 98 None\nDEPLOY_OK 20261128_125402 /opt/trading-bot/bak_balui_20261128_125402\n",
+  "stdout": "/opt/trading-bot/bak_shadow15_20261123_012302/tg_shadow.py\n/opt/trading-bot/positions/shadow_ledger.py:12:Фильтр обеих линий (shadow_bal.json: skip_tf, skip_regime; по умолчанию [\"5m\"] и [\"flat\"]): сделки с таким тай\n/opt/trading-bot/positions/shadow_ledger.py:112:    skip_tf = set(cfg.get(\"skip_tf\", [\"5m\"])); skip_rg = set(cfg.get(\"skip_regime\", [\"flat\"]))\n/opt/trading-bot/positions/shadow_ledger.py:115:        if r.get(\"tf\") in skip_tf or (r.get(\"rg\") is not None and r.get(\"rg\") in skip_rg): allr.pop(key)\n/opt/trading-bot/positions/shadow_ledger.py:129:    out = {\"t0\": t0, \"start\": start, \"stake\": stake, \"lev\": lev, \"slot_eq\": slot_eq, \"min_slots\": min_slots, \"lines\": lines, \"skip_tf\": sorted(skip_tf),\n  acct-api-regr.service                                      loaded active running Account API (regr)\n  chan-orders-regr.service                                   loaded active running Claude paper limit orders, channels=regr\n  pos-tracker-regr.service                                   loaded active running Paper positions tracker (regr)\n  tg-bot-regr.service                                        loaded active running Telegram bot for Regression account (modes sleep/monitor/auto)\n  tg-shadow-scan.service                                     loaded active running Shadow signals scanner for timeframes without live watching (Regression account)\n",
   "stderr": "",
-  "completed_at_utc": "2026-11-28T12:54:09Z"
+  "completed_at_utc": "2026-11-28T16:29:01Z"
 }
