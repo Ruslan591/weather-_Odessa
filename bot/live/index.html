@@ -406,6 +406,7 @@ function render(){
 function dts(ms){const d=new Date(ms);return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function tms(ms){return new Date(ms).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 const SH_RU={target:'цель',stop:'стоп','trail/BE':'БУ/трейл',time:'время',liquidation:'ликвидация'};
+const BCOL={f:'#4c8dff',n:'#f0b90b',l3:'#2ebd85',l2:'#c77dff',l1:'#ff8a4c'};
 function renderShadow(){ /*SHADOW_V3*/
   const ALL=S.sh||[],A=ALL.filter(p=>p.var!=='B'),Bv=ALL.filter(p=>p.var==='B'),sm=$('#ssum'),el=$('#shad');if(!sm||!el)return;sm.replaceChildren();el.replaceChildren();
   if(!ALL.length){sm.textContent='Теневых сделок пока нет: сигналы «ЗАХОДИТЬ», по которым не открыта сделка, ведутся здесь на бумаге по тем же правилам входа и сопровождения, что ваши ручные';return}
@@ -422,9 +423,9 @@ function renderShadow(){ /*SHADOW_V3*/
     const box=h('div','card');box.style.cssText='margin-top:8px';
     box.append(h('div',null,'💰 Виртуальный баланс'));
     box.append(h('div','mut small','Старт '+BL.start.toFixed(3)+' $ (баланс на момент запуска '+dts(BL.t0)+', не меняется) · ставка '+BL.stake+' $ ×'+BL.lev+' · слотов max('+BL.min_slots+', баланс/'+BL.slot_eq+' $) · цифры живые: к закрытым прибавлен нереализованный результат открытых'));
-    const sk=[].concat(BL.skip_tf||[]).map(x=>'таймфрейм '+x).concat([].concat(BL.skip_regime||[]).map(x=>'режим '+x));
-    if(sk.length)box.append(h('div','mut small','В баланс не берутся сигналы: '+sk.join(', ')+' (в списке теней у них пометка «в/б»). Все расчёты ниже идут по одному журналу сделок, различаются только правилами отбора.'));
-    const COL={f:'#4c8dff',n:'#f0b90b',l3:'#2ebd85',l2:'#c77dff',l1:'#ff8a4c'},NUM={f:'①',n:'②',l3:'③',l2:'④',l1:'⑤'};
+    const sk=[].concat(BL.skip_tf||[]).map(x=>'все '+x).concat([].concat(BL.skip_regime||[]).map(x=>'режим '+x)).concat((BL.skip_flat_tfs||[]).length?['flat на '+BL.skip_flat_tfs.join('/')]:[]).concat((BL.skip_break_tfs||[]).length?['пробои на '+BL.skip_break_tfs.join('/')]:[]);
+    if(sk.length)box.append(h('div','mut small','В баланс не берутся сигналы: '+sk.join(', ')+' (как фильтры бота; в списке теней у них пометка «в/б»; у части сделок до 26.11 тип сигнала неизвестен, там пробойное правило не применяется). Все расчёты ниже идут по одному журналу сделок, различаются только правилами отбора.'));
+    const COL=BCOL,NUM={f:'①',n:'②',l3:'③',l2:'④',l1:'⑤'};
     const TT={f:['С фильтрами входа','только сделки, которые прошли контроль входа (вошли по-настоящему)'],n:['Без фильтра входа','все сигналы, вход по цене сигнала, без правил отбора']};
     for(const L of BL.lines){
       const U=unr(L.open_list),bal=L.bal+U.u,pn=L.pnl+U.u,rl=(L.r!=null?L.r+U.ur:null),m=/^l(\d+)$/.exec(L.k);
@@ -446,7 +447,7 @@ function renderShadow(){ /*SHADOW_V3*/
     const vc=h('div');vc.style.cssText='display:flex;flex-direction:column;align-items:flex-end;line-height:1.15';{const pr=hyp||p.status==='filtered';vc.append(h('b',cls(val),val==null?'—':(pr?'('+sg(val,2)+')':sg(val,2))+' R'));if(usdv!=null)vc.append(h('span','small '+cls(usdv),(pr?'(':'')+sg(usdv,3)+' $'+(pr?')':'')))}
     const why=p.status==='filtered'?'не вошла'+(p.cf_r!=null?', без фильтра '+sg(p.cf_r,2)+' R':''):(p.status==='gate'?'ждёт свечу контроля':'');
     r.onclick=()=>openChart({id:'S'+p.id,sh:1,sym:p.sym,side:p.side,entry:p.entry,exit:p.exit,stop:p.stop,tp:p.tp,t_in:p.t_in,t_out:p.t_out||Date.now(),reason:'👻 тень'+(p.var==='B'?' B':'')+' '+(p.tf||'5m')+', вход '+tms(p.t_in)+', '+(p.status==='filtered'?'без фильтра, ':'')+(SH_RU[p.reason]||p.reason||why),net_pct:p.net_pct,r_mult:p.status==='filtered'?p.cf_r:p.r_mult,closed:1,ch:p.ch,ev:p.ev});
-    r.append(h('span','mut small','👻'+(p.sn||p.id)+(p.var==='B'?'B':'')),h('span','mut small',dts(p.status==='closed'?p.t_out:(p.status==='open'?p.t_in:(p.t_sig||p.t_in)))),h('b',null,p.sym.replace('USDT','')),(()=>{const w=h('div');w.style.cssText='display:flex;flex-direction:column;align-items:flex-start;line-height:1.1';w.append(side(p.side));if(p.nb){const m=h('span','small a','в/б');m.title='вне баланса';m.style.fontSize='11px';w.append(m)}return w})(),h('span','small mut',(p.kind==='break'?'пробой':'отбой')+' '+(p.tf||'5m')),h('span','sp'),h('span','small mut',lab),vc,h('span','mut','📈'));el.append(r)}
+    r.append((()=>{const c=h('div');c.style.cssText='display:flex;flex-direction:column;align-items:flex-start;gap:3px';c.append(h('span','mut small','👻'+(p.sn||p.id)+(p.var==='B'?'B':'')));if(S.bal&&S.bal.lines&&p.var!=='B'){const d=h('div');d.style.cssText='display:flex;gap:3px;flex-wrap:wrap';for(const L of S.bal.lines){if((L.ids||[]).indexOf(String(p.id))>=0){const q=h('span');q.style.cssText='width:11px;height:11px;border-radius:50%;display:inline-block;background:'+(BCOL[L.k]||'#8b94a7');q.title='в балансе: '+L.k;d.append(q)}}if(d.childNodes.length)c.append(d)}return c})(),h('span','mut small',dts(p.status==='closed'?p.t_out:(p.status==='open'?p.t_in:(p.t_sig||p.t_in)))),h('b',null,p.sym.replace('USDT','')),(()=>{const w=h('div');w.style.cssText='display:flex;flex-direction:column;align-items:flex-start;line-height:1.1';w.append(side(p.side));if(p.nb){const m=h('span','small a','в/б');m.title='вне баланса';m.style.fontSize='11px';w.append(m)}return w})(),h('span','small mut',(p.kind==='break'?'пробой':'отбой')+' '+(p.tf||'5m')),h('span','sp'),h('span','small mut',lab),vc,h('span','mut','📈'));el.append(r)}
   if(done.length>(S.shN||15)){const m=h('button','cb','Показать ещё');m.style.margin='8px 0';m.onclick=()=>{S.shN=(S.shN||15)+30;dirty()};el.append(m)}
 }
 function renderArch(){
