@@ -158,6 +158,7 @@ def build_shadow():
              "net_pct": cl.get("net_pct") if done else None, "r_mult": (cl.get("r_mult") if done else None) if st != "filtered" else None, "cf_r": cf.get("r_mult") if (st == "filtered" and done) else None,
              "mfe": i.get("mfe_r"), "mae": i.get("mae_r"), "why": i.get("why"), "tries": o.get("live1m_tries"), "rr": pl.get("rr"),
              "ch": {k: ch[k] for k in ("upper", "lower", "type") if k in ch} or None, "var": i.get("var") or "A", "reg": i.get("reg"), "sn": i.get("sn") or ((i.get("ref") or i["id"]) if i.get("var") == "B" else i["id"]), "ev": _evc(i.get("ev"))}
+        r["cfs"] = cf.get("status") if st == "filtered" else None      # состояние условной сделки: идёт или закрыта
         if EC and src:      # цель на графике = цель движка (exit_cfg), план остаётся в tp_plan
             try:
                 pp = dict(src); pp.setdefault("side", i.get("side")); pp.setdefault("entry", r["entry"])
