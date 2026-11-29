@@ -1,58 +1,49 @@
-[2026-11-29T17:06:02.364595+00:00] Синхронизирую репозиторий...
-[2026-11-29T17:06:02.917138+00:00] Ищу самый свежий опубликованный run+lead ICON-EU...
-[2026-11-29T17:06:03.018401+00:00] run=2026-11-29T12:00:00+00:00 lead=5 valid_time=2026-11-29T17:00:00+00:00
-[2026-11-29T17:06:03.019360+00:00] Тиры к обновлению: ['near', 'far', 'very_far']
-[2026-11-29T17:06:03.019405+00:00] скачиваю pmsl: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/pmsl/icon-eu_europe_regular-lat-lon_single-level_2026112912_005_PMSL.grib2.bz2
-[2026-11-29T17:06:06.314889+00:00] скачиваю fi500: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fi/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_005_500_FI.grib2.bz2
-[2026-11-29T17:06:09.095071+00:00] скачиваю fi1000: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fi/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_005_1000_FI.grib2.bz2
-[2026-11-29T17:06:13.795391+00:00] скачиваю u850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/u/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_005_850_U.grib2.bz2
-[2026-11-29T17:06:16.764453+00:00] скачиваю v850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/v/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_005_850_V.grib2.bz2
-[2026-11-29T17:06:20.099750+00:00] скачиваю relhum850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/relhum/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_005_850_RELHUM.grib2.bz2
-[2026-11-29T17:06:23.231993+00:00] скачиваю t850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/t/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_005_850_T.grib2.bz2
-[2026-11-29T17:06:26.179844+00:00] скачиваю fr_land: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fr_land/icon-eu_europe_regular-lat-lon_time-invariant_2026112912_FR_LAND.grib2.bz2
-[2026-11-29T17:06:29.974992+00:00] скачиваю fr_lake: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fr_lake/icon-eu_europe_regular-lat-lon_time-invariant_2026112912_FR_LAKE.grib2.bz2
-[2026-11-29T17:06:33.166458+00:00] скачиваю hsurf: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/hsurf/icon-eu_europe_regular-lat-lon_time-invariant_2026112912_HSURF.grib2.bz2
-[2026-11-29T17:06:36.761362+00:00] Скачано всего ~8.12 МБ (на все три тира сразу)
-[2026-11-29T17:06:36.816070+00:00] L/H диагностика [L]: окно 500км, порог 1.5 гПа, выделенность p50=4.43 p90=8.14 p99=12.16 max=15.27, найдено 2
-[2026-11-29T17:06:36.839883+00:00] L/H диагностика [H]: окно 1200км, порог 1.0 гПа, выделенность p50=8.51 p90=15.53 p99=19.61 max=20.49, найдено 2
-[2026-11-29T17:06:36.839942+00:00] L/H: найдено 4 центров в области
-[2026-11-29T17:06:37.608519+00:00] фронты: сегментов 11, суммарно 6265 км; |∇θe850| К/100км p50=1.28 p90=3.71 max=13.16; порог(адапт.) 4.00 (перцентиль 88.0, p99=7.40), валидных точек 12.4%
-[2026-11-29T17:06:37.608952+00:00] [near] считаю P_front...
-[2026-11-29T17:06:37.842613+00:00] [near] запрашиваю EUMETSAT GeoColour...
-[2026-11-29T17:06:37.988067+00:00] [near]  2026-11-29T16:50:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:38.104325+00:00] [near]  2026-11-29T16:45:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:38.225110+00:00] [near]  2026-11-29T16:55:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:38.512840+00:00] [near]  точного кадра не было, использован ближайший: 2026-11-29T16:40:00Z (-20 мин)
-[2026-11-29T17:06:38.938263+00:00] [near] ИК сохранён (5 КБ)
-[2026-11-29T17:06:38.938297+00:00] [near] рендерю изобары и P_front...
-[2026-11-29T17:06:39.113535+00:00] изобары: над рельефом (>800 м) продолжено 44813 клеток
-[2026-11-29T17:06:39.151279+00:00] изобары: оставлено 11 линий, отброшено 0 мелких/над-горных фрагментов
-[2026-11-29T17:06:39.151339+00:00] L/H: нарисовано 0 центров
-[2026-11-29T17:06:39.267149+00:00] [near] фронты: 0 линий в кадре
-[2026-11-29T17:06:39.267871+00:00] [far] считаю P_front...
-[2026-11-29T17:06:39.501830+00:00] [far] запрашиваю EUMETSAT GeoColour...
-[2026-11-29T17:06:39.685047+00:00] [far]  2026-11-29T16:50:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:39.806100+00:00] [far]  2026-11-29T16:45:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:39.911661+00:00] [far]  2026-11-29T16:55:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:40.624326+00:00] [far]  точного кадра не было, использован ближайший: 2026-11-29T16:40:00Z (-20 мин)
-[2026-11-29T17:06:41.103376+00:00] [far] ИК сохранён (52 КБ)
-[2026-11-29T17:06:41.103410+00:00] [far] рендерю изобары и P_front...
-[2026-11-29T17:06:41.257334+00:00] изобары: над рельефом (>800 м) продолжено 44813 клеток
-[2026-11-29T17:06:41.325000+00:00] изобары: оставлено 24 линий, отброшено 5 мелких/над-горных фрагментов
-[2026-11-29T17:06:41.325543+00:00] L/H: нарисовано 2 центров
-[2026-11-29T17:06:42.311866+00:00] [far] фронты: 4 линий в кадре
-[2026-11-29T17:06:42.312965+00:00] [very_far] считаю P_front...
-[2026-11-29T17:06:42.547575+00:00] [very_far] запрашиваю EUMETSAT GeoColour...
-[2026-11-29T17:06:43.703561+00:00] [very_far]  2026-11-29T16:50:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:43.807026+00:00] [very_far]  2026-11-29T16:45:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:44.160947+00:00] [very_far]  2026-11-29T16:55:00Z недоступен (попытка 1: HTTP 200, content-type='text/xml;charset=UTF-8', len=472: <?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.3.0" xmlns="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ogc https://view.eumetsat.int/geoserver/schemas/wms/1.3.0/exceptions_1_3_0.xsd">   <Servic); пробую раньше
-[2026-11-29T17:06:45.492885+00:00] [very_far]  точного кадра не было, использован ближайший: 2026-11-29T16:40:00Z (-20 мин)
-[2026-11-29T17:06:45.916074+00:00] [very_far] ИК сохранён (61 КБ)
-[2026-11-29T17:06:45.916109+00:00] [very_far] рендерю изобары и P_front...
-[2026-11-29T17:06:46.073160+00:00] изобары: над рельефом (>800 м) продолжено 44813 клеток
-[2026-11-29T17:06:46.174465+00:00] изобары: оставлено 36 линий, отброшено 8 мелких/над-горных фрагментов
-[2026-11-29T17:06:46.175041+00:00] L/H: нарисовано 2 центров
-[2026-11-29T17:06:47.204006+00:00] [very_far] фронты: 9 линий в кадре
-[2026-11-29T17:06:47.646007+00:00] [near] удалён старый снимок 2026-11-28T17:00:00+00:00
-[2026-11-29T17:06:47.647655+00:00] [far] удалён старый снимок 2026-11-28T17:00:00+00:00
-[2026-11-29T17:06:47.649215+00:00] [very_far] удалён старый снимок 2026-11-28T17:00:00+00:00
+[2026-11-29T18:06:02.200677+00:00] Синхронизирую репозиторий...
+[2026-11-29T18:06:02.716018+00:00] Ищу самый свежий опубликованный run+lead ICON-EU...
+[2026-11-29T18:06:02.864568+00:00] run=2026-11-29T12:00:00+00:00 lead=6 valid_time=2026-11-29T18:00:00+00:00
+[2026-11-29T18:06:02.865518+00:00] Тиры к обновлению: ['near', 'far', 'very_far']
+[2026-11-29T18:06:02.865564+00:00] скачиваю pmsl: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/pmsl/icon-eu_europe_regular-lat-lon_single-level_2026112912_006_PMSL.grib2.bz2
+[2026-11-29T18:06:06.167060+00:00] скачиваю fi500: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fi/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_006_500_FI.grib2.bz2
+[2026-11-29T18:06:09.111256+00:00] скачиваю fi1000: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fi/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_006_1000_FI.grib2.bz2
+[2026-11-29T18:06:11.762319+00:00] скачиваю u850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/u/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_006_850_U.grib2.bz2
+[2026-11-29T18:06:14.963163+00:00] скачиваю v850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/v/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_006_850_V.grib2.bz2
+[2026-11-29T18:06:17.720328+00:00] скачиваю relhum850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/relhum/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_006_850_RELHUM.grib2.bz2
+[2026-11-29T18:06:20.760267+00:00] скачиваю t850: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/t/icon-eu_europe_regular-lat-lon_pressure-level_2026112912_006_850_T.grib2.bz2
+[2026-11-29T18:06:24.250892+00:00] скачиваю fr_land: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fr_land/icon-eu_europe_regular-lat-lon_time-invariant_2026112912_FR_LAND.grib2.bz2
+[2026-11-29T18:06:27.174585+00:00] скачиваю fr_lake: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/fr_lake/icon-eu_europe_regular-lat-lon_time-invariant_2026112912_FR_LAKE.grib2.bz2
+[2026-11-29T18:06:30.135588+00:00] скачиваю hsurf: https://opendata.dwd.de/weather/nwp/icon-eu/grib/12/hsurf/icon-eu_europe_regular-lat-lon_time-invariant_2026112912_HSURF.grib2.bz2
+[2026-11-29T18:06:32.992648+00:00] Скачано всего ~8.13 МБ (на все три тира сразу)
+[2026-11-29T18:06:33.046609+00:00] L/H диагностика [L]: окно 500км, порог 1.5 гПа, выделенность p50=4.40 p90=8.27 p99=12.08 max=14.76, найдено 2
+[2026-11-29T18:06:33.069982+00:00] L/H диагностика [H]: окно 1200км, порог 1.0 гПа, выделенность p50=8.43 p90=15.77 p99=19.38 max=20.32, найдено 2
+[2026-11-29T18:06:33.070063+00:00] L/H: найдено 4 центров в области
+[2026-11-29T18:06:33.821973+00:00] фронты: сегментов 10, суммарно 5335 км; |∇θe850| К/100км p50=1.30 p90=3.69 max=13.47; порог(адапт.) 4.00 (перцентиль 88.0, p99=7.34), валидных точек 12.4%
+[2026-11-29T18:06:33.822333+00:00] [near] считаю P_front...
+[2026-11-29T18:06:34.086206+00:00] [near] запрашиваю EUMETSAT GeoColour...
+[2026-11-29T18:06:34.399949+00:00] [near]  точного кадра не было, использован ближайший: 2026-11-29T17:50:00Z (-10 мин)
+[2026-11-29T18:06:34.576136+00:00] [near] ИК сохранён (5 КБ)
+[2026-11-29T18:06:34.576168+00:00] [near] рендерю изобары и P_front...
+[2026-11-29T18:06:34.828418+00:00] изобары: над рельефом (>800 м) продолжено 44813 клеток
+[2026-11-29T18:06:34.866062+00:00] изобары: оставлено 11 линий, отброшено 0 мелких/над-горных фрагментов
+[2026-11-29T18:06:34.866121+00:00] L/H: нарисовано 0 центров
+[2026-11-29T18:06:34.982220+00:00] [near] фронты: 0 линий в кадре
+[2026-11-29T18:06:34.982714+00:00] [far] считаю P_front...
+[2026-11-29T18:06:35.212668+00:00] [far] запрашиваю EUMETSAT GeoColour...
+[2026-11-29T18:06:36.057304+00:00] [far]  точного кадра не было, использован ближайший: 2026-11-29T17:50:00Z (-10 мин)
+[2026-11-29T18:06:36.398942+00:00] [far] ИК сохранён (52 КБ)
+[2026-11-29T18:06:36.398976+00:00] [far] рендерю изобары и P_front...
+[2026-11-29T18:06:36.552757+00:00] изобары: над рельефом (>800 м) продолжено 44813 клеток
+[2026-11-29T18:06:36.618759+00:00] изобары: оставлено 25 линий, отброшено 6 мелких/над-горных фрагментов
+[2026-11-29T18:06:36.619363+00:00] L/H: нарисовано 2 центров
+[2026-11-29T18:06:37.597313+00:00] [far] фронты: 3 линий в кадре
+[2026-11-29T18:06:37.598762+00:00] [very_far] считаю P_front...
+[2026-11-29T18:06:37.838057+00:00] [very_far] запрашиваю EUMETSAT GeoColour...
+[2026-11-29T18:06:38.541975+00:00] [very_far]  точного кадра не было, использован ближайший: 2026-11-29T17:50:00Z (-10 мин)
+[2026-11-29T18:06:38.864734+00:00] [very_far] ИК сохранён (60 КБ)
+[2026-11-29T18:06:38.864769+00:00] [very_far] рендерю изобары и P_front...
+[2026-11-29T18:06:39.022622+00:00] изобары: над рельефом (>800 м) продолжено 44813 клеток
+[2026-11-29T18:06:39.136509+00:00] изобары: оставлено 37 линий, отброшено 5 мелких/над-горных фрагментов
+[2026-11-29T18:06:39.137071+00:00] L/H: нарисовано 2 центров
+[2026-11-29T18:06:40.351284+00:00] [very_far] фронты: 8 линий в кадре
+[2026-11-29T18:06:40.933516+00:00] [near] удалён старый снимок 2026-11-28T18:00:00+00:00
+[2026-11-29T18:06:40.940134+00:00] [far] удалён старый снимок 2026-11-28T18:00:00+00:00
+[2026-11-29T18:06:40.942513+00:00] [very_far] удалён старый снимок 2026-11-28T18:00:00+00:00
