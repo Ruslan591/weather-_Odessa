@@ -113,18 +113,15 @@ def build_board(ok, now):
         if g is not None and g >= 3:
             wl += ", порывы до %s" % ch.f0(g)
         L.append(wl)
-    parts = []
     if rh is not None:
-        parts.append("💧 влажность %s%%" % ch.f0(rh))
+        L.append("💧 влажность %s%%" % ch.f0(rh))
     if p is not None:
         dp = [d for d in (ch.delta(s["obs"], "p", 180) for s in ok) if d is not None]
         s_ = "🧭 давление %s гПа" % ch.f0(p)
         if len(dp) >= 3:
             d = statistics.median(dp)
             s_ += " (%s)" % ("без изменений" if abs(d) < 0.3 else ("↓ %s за 3 ч" % ch.f1(abs(d)) if d < 0 else "↑ %s за 3 ч" % ch.f1(d)))
-        parts.append(s_)
-    if parts:
-        L.append(" · ".join(parts))
+        L.append(s_)
     rain = [s for s in ok if s.get("int") and s["int"] >= 0.1]
     if rain and all(s["sid"] in ch.RAIN_UNRELIABLE for s in rain):
         rain = []   # один ненадёжный датчик дождя не считается
