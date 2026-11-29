@@ -55,8 +55,11 @@
   "cloud_mass_compass": "СВ",
   "cloud_mass_area_km2": 207134,
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура 80_10), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 1,
+    "target_area_km2": 69.4,
+    "roi_cloud_fraction": 0.196,
+    "verdict": "GeoColour НЕ подтверждает: в ROI CLM-цели облачность не преобладает — возможно расхождение слоёв"
   },
   "system_analysis_all": [
     {
@@ -66,15 +69,21 @@
       "confirmed": true
     },
     {
-      "target_id": 2,
+      "target_id": 3,
       "available": true,
-      "roi_cloud_fraction": 0.991,
+      "roi_cloud_fraction": 0.992,
       "confirmed": true
     }
   ],
   "local_analysis_all": [
     {
       "target_id": 1,
+      "available": true,
+      "roi_cloud_fraction": 0.196,
+      "confirmed": false
+    },
+    {
+      "target_id": 2,
       "available": true,
       "roi_cloud_fraction": 0.145,
       "confirmed": false
