@@ -120,6 +120,9 @@ def build_board(ok, now):
         if g is not None and g >= 3:
             wl += ", порывы до %s" % ch.f0(g)
         L.append(wl)
+        if t <= 10:
+            # в движении: скорость скутера (40) и мотоцикла (60 км/ч) прибавляется к ветру, как на pws.html
+            L.append("🛵 в движении: скутер %s°, мотоцикл %s°" % (tv(feels(t, w + 40 / 3.6, rh)), tv(feels(t, w + 60 / 3.6, rh))))
     if rh is not None:
         L.append("💧 влажность %s%%" % ch.f0(rh))
     if p is not None:
@@ -168,7 +171,7 @@ def load_bs():
         return {}
 
 
-EMO = ("💨", "💧", "🧭", "🌧", "☂", "🏘")
+EMO = ("💨", "🛵", "💧", "🧭", "🌧", "☂", "🏘")
 
 
 def render_png(text):
