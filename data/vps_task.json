@@ -1,1 +1,1 @@
-{"task_id": "tls733a", "cmd": "{ curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/tl_s733_1.py | /opt/trading-bot/venv/bin/python - ; } 2>&1 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\"", "timeout": 200}
+{"task_id": "tls733b", "cmd": "{ curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/tl_s733_2.py | /opt/trading-bot/venv/bin/python - ; } 2>&1 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\" | grep -E \"STOP MOVES|  stop |WORST|EXIT\"", "timeout": 200}
