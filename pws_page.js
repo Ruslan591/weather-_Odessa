@@ -319,6 +319,24 @@ function clearskyIrradiance(elevDeg){
    ТЕМПЕРАТУРА ШАРОВОГО ТЕРМОМЕТРА
    Liljegren et al. (2008) + kt-коррекция прямой/рассеянной радиации
 ========================================================= */
+/* Охлаждение ветром (JAG/TI, Environment Canada / NWS): действует при T <= 10 °C и ветре > 4.8 км/ч,
+   иначе равно температуре воздуха. Зимняя пара к WBGT. */
+function calcWindChill(ta, windMs){
+    if(ta == null) return null;
+    const v = (windMs ?? 0) * 3.6;
+    if(ta > 10 || v <= 4.8) return ta;
+    const k = Math.pow(v, 0.16);
+    return 13.12 + 0.6215*ta - 11.37*k + 0.3965*ta*k;
+}
+function windChillLevel(wc){
+    const r = Math.round(wc);
+    return r >= 0   ? { label:"Нет риска обморожения", note:"",                                                                         color:"#4caf50" }
+         : r >= -9  ? { label:"Низкий риск",          note:"Небольшой дискомфорт",                                                     color:"#ffd166" }
+         : r >= -27 ? { label:"Умеренный риск",       note:"Дискомфорт; при долгом пребывании без защиты возможны переохлаждение и обморожение", color:"#ff9800" }
+         : r >= -39 ? { label:"Высокий риск",         note:"Открытая кожа может замёрзнуть за 10–30 минут",                            color:"#f44336" }
+         :            { label:"Очень высокий риск",   note:"Открытая кожа может замёрзнуть за 5–10 минут и быстрее",                  color:"#9c27b0" };
+}
+
 function calcGlobeTemp(ta, sr, wind, elev, rh){
     if(ta == null) return null;
     const v = Math.max(wind ?? 0.5, 1.0);
@@ -769,10 +787,7 @@ const srHtml = p.solarRad != null ? `
         })();
         const avgNote = p.stationID === AVG_STATION_ID
             ? '<div style="font-size:10px;color:#666;margin-top:4px;">Среднее по станциям города</div>' : "";
-        wbgtHtml = `
-        <div style="margin-top:8px;border-top:1px solid #1e1e1e;padding-top:8px;">
-            <div class="districtLine"><span>Tw (влажный термометр)</span><span>${fmt1(tw,"°C")}</span></div>
-            <div class="districtLine"><span>Температура чёрного шара</span><span>${fmt1(tg,"°C")}</span></div>
+        const wbgtIndexHtml = `
             <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px;">
                 <span style="font-size:13px;font-weight:600;color:#888;">WBGT</span>
                 <span style="font-size:26px;font-weight:800;color:${iso.color};">${wbgt.toFixed(1)}°C</span>
@@ -790,7 +805,50 @@ const srHtml = p.solarRad != null ? `
             <div style="text-align:center;padding:6px 10px;border-radius:8px;
                         background:${iso.color}22;border:1px solid ${iso.color}55;">
                 <span style="color:${iso.color};font-weight:700;font-size:14px;">ISO 7243 · ${iso.label}</span>
+            </div>`;
+        // зима: при T <= 10 °C вместо WBGT (ISO 7243, только жара) показываем охлаждение ветром
+        const wcVal  = p.wcPrecomputed != null ? p.wcPrecomputed : calcWindChill(p.temp, p.windSpeedMs ?? 0);
+        const isCold = p.temp != null && p.temp <= 10 && wcVal != null;
+        let coldIndexHtml = "";
+        if(isCold){
+            const wl = windChillLevel(wcVal);
+            const wcZones = [[0,0],[-10,25],[-28,50],[-40,75],[-55,100]];
+            const wcPct = (() => {
+                if(wcVal >= 0)   return 0;
+                if(wcVal <= -55) return 100;
+                for(let i = 1; i < wcZones.length; i++){
+                    const [v0,p0] = wcZones[i-1], [v1,p1] = wcZones[i];
+                    if(wcVal >= v1) return p0 + (wcVal-v0)/(v1-v0)*(p1-p0);
+                }
+                return 100;
+            })();
+            coldIndexHtml = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px;">
+                <span style="font-size:13px;font-weight:600;color:#888;">Охлаждение ветром</span>
+                <span style="font-size:26px;font-weight:800;color:${wl.color};">${wcVal.toFixed(1)}°C</span>
             </div>
+            <div style="position:relative;height:8px;border-radius:4px;
+                        background:linear-gradient(to right,#4caf50,#ffd166,#ff9800,#f44336,#9c27b0);
+                        margin-bottom:4px;">
+                <div style="position:absolute;top:-3px;left:calc(${wcPct}% - 7px);
+                            width:14px;height:14px;border-radius:50%;
+                            background:${wl.color};border:2px solid #111;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:#444;margin-bottom:8px;">
+                <span>0°</span><span>−10°</span><span>−28°</span><span>−40°</span><span>−55°</span>
+            </div>
+            <div style="text-align:center;padding:6px 10px;border-radius:8px;
+                        background:${wl.color}22;border:1px solid ${wl.color}55;">
+                <span style="color:${wl.color};font-weight:700;font-size:14px;">Wind chill · ${wl.label}</span>
+            </div>
+            ${wl.note ? `<div style="font-size:11px;color:#888;margin-top:6px;text-align:center;">${wl.note}</div>` : ""}
+            <div style="font-size:10px;color:#666;margin-top:4px;">Шкала Environment Canada (индекс охлаждения ветром)</div>`;
+        }
+        wbgtHtml = `
+        <div style="margin-top:8px;border-top:1px solid #1e1e1e;padding-top:8px;">
+            <div class="districtLine"><span>Tw (влажный термометр)</span><span>${fmt1(tw,"°C")}</span></div>
+            <div class="districtLine"><span>Температура чёрного шара</span><span>${fmt1(tg,"°C")}</span></div>
+            ${isCold ? coldIndexHtml : wbgtIndexHtml}
             ${avgNote}
         </div>`;
     }
@@ -893,6 +951,7 @@ async function fetchStationAverage(){
         humidity:avg(humidityVals), uv:avg(ok.map(p=>p.uv)),
         solarRad:avg(ok.map(p=>p.solarRad)), windSpeedMs:round1(avg(ok.map(p=>p.windSpeedMs))),
         windGustMs:round1(avg(ok.map(p=>p.windGustMs))),
+        wcPrecomputed:   (() => { const w = ok.map(p => calcWindChill(p.temp, p.windSpeedMs)).filter(v => v != null); return w.length ? round1(avg(w)) : null; })(),
         tgPrecomputed:   heatResults.length ? round1(avg(heatResults.map(h=>h.tg)))   : null,
         wbgtPrecomputed: heatResults.length ? round1(avg(heatResults.map(h=>h.wbgt))) : null,
         twPrecomputed:   heatResults.length ? round1(avg(heatResults.map(h=>h.tw)))   : null,
