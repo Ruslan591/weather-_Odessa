@@ -1,6 +1,6 @@
 import json, time, urllib.request
 d = json.load(open('/opt/trading-bot/positions_regr/shadow.json'))
-it = [x for x in d['items'] if x.get('sn') == 733][0]
+it = [x for x in d['items'] if x.get('sn') == 733 or x.get('id') == 733 or str(x.get('sn')) == '733'][0]
 ms = lambda t: time.strftime('%m-%d %H:%M:%S', time.gmtime(t/1000))
 for k in ['id','sn','sym','side','tf','kind','status','t_sig','t0','t_end','why','target','mid']:
     print(k, it.get(k))
