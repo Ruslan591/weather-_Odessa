@@ -15,7 +15,10 @@ STOPS = [(0, (120, 60, 200)), (.12, (60, 90, 230)), (.33, (70, 170, 255)), (.5, 
 
 def F(sz, b=False, i=False):
     n = "DejaVuSans-Oblique.ttf" if i else ("DejaVuSans-Bold.ttf" if b else "DejaVuSans.ttf")
-    return ImageFont.truetype(FD + n, int(sz * S))
+    try:
+        return ImageFont.truetype(FD + n, int(sz * S))
+    except OSError:   # на VPS может не быть курсива: берём обычный
+        return ImageFont.truetype(FD + "DejaVuSans.ttf", int(sz * S))
 
 
 def gc(t):
