@@ -6,7 +6,9 @@
 Состояние: /opt/weather-tg/board_state.json (message_id). Если сообщение удалено, создаётся и закрепляется заново.
 Запуск: python3 weather_tg_board.py [--dry]
 """
+import html as _html
 import json
+import re
 import math
 import os
 import statistics
@@ -23,6 +25,8 @@ import weather_tg_channel as ch  # noqa: E402
 KYIV = ch.KYIV
 BOARD_STATE = os.path.join(ch.BASE, "board_state.json")
 FRESH_MIN = 45
+BOARD_IMAGE = True   # табло картинкой (weather_tg_boardimg.py); False = прежний текст
+LAST = {}
 # шкала ощущаемой: 10 сегментов от −20 до +40 °C (по 6 °C)
 SEGS = ["🟪", "🟦", "🟦", "🟦", "🟩", "🟩", "🟨", "🟧", "🟥", "🟥"]
 CATS = [(-100, "сильный мороз"), (-20, "мороз"), (-10, "морозно"), (0, "холодно"), (6, "прохладно"), (14, "умеренно"),
@@ -99,8 +103,11 @@ def build_board(ok, now):
     L = ["📡 <b>Одесса сейчас</b> · %s" % ln.strftime("%H:%M"), ""]
     L.append("🌡 <b>%s°</b> · ощущается как <b>%s°</b>" % (tv(t, 1), tv(f)))
     L.append("%s %s" % (bar, cat))
+    LAST.clear()
+    LAST.update(time=ln.strftime("%H:%M"), t=tv(t, 1) + "°", f=tv(f) + "°", cat=cat, fv=f, dist=None)
     if len(temps) >= 3 and temps[-1] - temps[0] >= 1.0:
         L.append("<i>по районам от %s° до %s°</i>" % (tv(temps[0], 1), tv(temps[-1], 1)))
+        LAST["dist"] = "по районам от %s° до %s°" % (tv(temps[0], 1), tv(temps[-1], 1))
     L.append("")
     items = [(s["dir"], s["wind"]) for s in ok if s.get("dir") is not None and s.get("wind") is not None]
     md = ch.mean_dir(items) if items else None
@@ -161,6 +168,71 @@ def load_bs():
         return {}
 
 
+EMO = ("💨", "💧", "🧭", "🌧", "☂", "🏘")
+
+
+def render_png(text):
+    """Картинка табло из тех же строк, что и текст. Возвращает (png, подпись)."""
+    import weather_tg_boardimg as bi
+    lines, foot = [], ""
+    for raw in text.split("\n"):
+        l = _html.unescape(re.sub(r"<[^>]+>", "", raw)).strip()
+        if l.startswith(EMO):
+            lines.append(l[1:].lstrip())
+        elif l.startswith("за сутки"):
+            lines.append(l)
+        elif raw.startswith("<i>Частные"):
+            foot = l
+    cap = "Одесса сейчас · %s · ощущается %s" % (LAST["time"], LAST["f"])
+    return bi.render(dict(LAST), lines, foot), cap
+
+
+def photo_api(env, method, fields, png, extra_media=None):
+    b = "----wtb%d" % int(time.time() * 1000)
+    parts = []
+    for k, v in fields.items():
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode("utf-8"))
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"board.png\"\r\nContent-Type: image/png\r\n\r\n" % b).encode() + png + b"\r\n")
+    parts.append(("--%s--\r\n" % b).encode())
+    req = urllib.request.Request("https://api.telegram.org/bot%s/%s" % (env["WEATHER_TG_TOKEN"], method), data=b"".join(parts),
+                                 headers={"Content-Type": "multipart/form-data; boundary=" + b})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read().decode())
+        except Exception:
+            return {"ok": False, "description": "HTTP %s" % e.code}
+    except Exception as e:
+        return {"ok": False, "description": type(e).__name__}
+
+
+def main_photo(env, bs, png, cap, now):
+    chat = env["WEATHER_TG_CHAT_ID"]
+    mid = bs.get("message_id")
+    if mid and bs.get("kind") == "photo":
+        media = json.dumps({"type": "photo", "media": "attach://photo", "caption": cap}, ensure_ascii=False)
+        r = photo_api(env, "editMessageMedia", {"chat_id": chat, "message_id": mid, "media": media}, png)
+        if r.get("ok") or "not modified" in str(r.get("description", "")):
+            return 0
+        ch.log("board: правка картинки не удалась (%s), создаю заново" % r.get("description"))
+    r = photo_api(env, "sendPhoto", {"chat_id": chat, "caption": cap, "disable_notification": "true"}, png)
+    if not r.get("ok"):
+        ch.log("board: sendPhoto не удался: %s" % r.get("description"))
+        return 1
+    new = r["result"]["message_id"]
+    pr = api(env, "pinChatMessage", {"chat_id": chat, "message_id": new, "disable_notification": "true"})
+    if not pr.get("ok"):
+        ch.log("board: не закрепилось: %s" % pr.get("description"))
+    if mid:
+        dr = api(env, "deleteMessage", {"chat_id": chat, "message_id": mid})
+        ch.log("board: старое сообщение %s удалено: %s" % (mid, dr.get("ok")))
+    json.dump({"message_id": new, "kind": "photo", "created": now.isoformat()}, open(BOARD_STATE, "w", encoding="utf-8"))
+    ch.log("board: создана картинка %s (закреплено: %s)" % (new, pr.get("ok")))
+    return 0
+
+
 def main():
     dry = "--dry" in sys.argv
     env = ch.load_env()
@@ -174,10 +246,27 @@ def main():
         return 1
     if dry:
         print(text)
+        try:
+            png, cap = render_png(text)
+            open("/tmp/board_dry.png", "wb").write(png)
+            print("png %d байт, подпись: %s" % (len(png), cap))
+        except Exception as e:
+            print("png не собран: %r" % e)
         return 0
     bs = load_bs()
     chat = env["WEATHER_TG_CHAT_ID"]
     mid = bs.get("message_id")
+    if BOARD_IMAGE:
+        try:
+            png, cap = render_png(text)
+        except Exception as e:
+            png = None
+            ch.log("board: картинка не собралась (%s)" % type(e).__name__)
+        if png:
+            return main_photo(env, bs, png, cap, now)
+        if bs.get("kind") == "photo":
+            ch.log("board: нет картинки, сообщение не обновлено")
+            return 1
     if mid:
         r = api(env, "editMessageText", {"chat_id": chat, "message_id": mid, "text": text, "parse_mode": "HTML", "disable_web_page_preview": "true"})
         if r.get("ok") or "not modified" in str(r.get("description", "")):
