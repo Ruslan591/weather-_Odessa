@@ -46,3 +46,11 @@
 - Скрипт анализа класть в scripts/ и запускать через мост: `curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/<имя>.py | python3 -`. raw кэширует файл по пути минут на 5, параметр ?x= не помогает: после правки скрипта брать НОВОЕ имя файла.
 - `git fetch` на VPS в клоне /opt/weather-pipeline/repo падает с «cannot lock ref», цепочку с && не строить на нём.
 - shadow.json: items[] (168 на 22.11), статусы closed/filtered/taken/void/open; у новых теней позиция в it.p (entry, R_pct, r_mult, net_pct, reason, mfe_pct, mae_pct, fee_in/fee_tp, sw_hist, ext_hist), копия без правил it.pb, холостой прогон отфильтрованных it.cf, вариант it.var (A/B), показываемый номер it.sn.
+
+
+## Инцидент 2026-11-30: пайплайны VPS не пушили сутки (токен)
+- Симптом: сайт без обновлений SYNOP, BUFR, моделей Open-Meteo более суток; последний коммит weather-odessa-vps в 2026-11-30 00:00 UTC. Мост при этом работал (у него свой файл токена /etc/vps-github-bridge/token).
+- Причина: /root/.git-credentials (credential.helper store в /root/.gitconfig, под root крутятся все cron-пайплайны) стал пустым, 0 байт, mtime 2026-11-30 00:02, при замене токена. В /var/log/vps-pipeline.log: `push attempt failed: could not read Username for 'https://github.com'`, коммиты копились локально (ahead N).
+- Лечение: восстановить файл строкой `https://Ruslan591:<ТОКЕН>@github.com` (права 600) прямо на VPS из /etc/vps-github-bridge/token, без передачи токена через репозиторий. Проверка: `git ls-remote origin refs/heads/main` под root, затем свежие коммиты weather-odessa-vps (пошли через ~2 мин).
+- При следующей замене токена обновлять ОБА места: /etc/vps-github-bridge/token (строка GITHUB_TOKEN=...) и /root/.git-credentials. /home/ubuntu/.git-credentials со старым токеном (30.09) не используется.
+- Диагностика: `ls -la /root/.git-credentials` (размер 0 = проблема), `grep -c "could not read Username" /var/log/vps-pipeline.log`, `git log origin/main..HEAD`.
