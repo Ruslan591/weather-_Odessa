@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-30T23:30:00.000Z",
+  "timestamp": "2026-11-30T23:40:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -14,111 +14,99 @@
   "valid": false,
   "verdict": "недостаточно контраста для оценки (вероятно, однородная сцена)",
   "area_fraction_over_time": [
-    0.158,
     0.114,
     0.085,
     0.076,
     0.069,
-    0.037
+    0.037,
+    0.016
   ],
-  "area_trend_delta": -0.122,
-  "area_trend_verdict": "сокращается",
+  "area_trend_delta": -0.098,
+  "area_trend_verdict": "без существенных изменений",
   "mean_brightness_over_time": [
-    104.3,
     103.8,
     103.4,
     102.9,
     102.4,
-    101.6
+    101.6,
+    100.4
   ],
-  "brightness_trend_delta": -2.7,
+  "brightness_trend_delta": -3.4,
   "station_state": "clear",
   "station_area_fraction": 0.0,
   "cloud_mass_distance_km": null,
-  "cloud_mass_contrast_sigma": 0.76,
+  "cloud_mass_contrast_sigma": 0.75,
   "cloud_mass_verdict": "значимой облачной массы в поле зрения нет (кадр однородный)",
-  "temperature_trend_verdict": "без существенных изменений",
+  "temperature_trend_verdict": "потепление верхней границы (возможно ослабление конвекции)",
   "target_confirmation": {
     "confirmed": false,
-    "target_id": 4,
-    "target_area_km2": 128.1,
-    "roi_contrast_sigma": -2.31,
+    "target_id": 2,
+    "target_area_km2": 96.1,
+    "roi_contrast_sigma": -0.2,
     "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": -0.86,
+      "roi_contrast_sigma": -1.05,
       "confirmed": false
     },
     {
       "target_id": 1,
       "available": true,
-      "roi_contrast_sigma": 0.11,
+      "roi_contrast_sigma": 0.04,
       "confirmed": false
     },
     {
-      "target_id": 2,
+      "target_id": 4,
       "available": true,
-      "roi_contrast_sigma": -2.52,
-      "confirmed": false
-    },
-    {
-      "target_id": 3,
-      "available": true,
-      "roi_contrast_sigma": -0.5,
+      "roi_contrast_sigma": -2.66,
       "confirmed": false
     },
     {
       "target_id": 6,
       "available": true,
-      "roi_contrast_sigma": -0.34,
-      "confirmed": false
-    }
-  ],
-  "local_analysis_all": [
-    {
-      "target_id": 4,
-      "available": true,
-      "roi_contrast_sigma": -2.31,
-      "confirmed": false
-    },
-    {
-      "target_id": 5,
-      "available": true,
-      "roi_contrast_sigma": -0.65,
+      "roi_contrast_sigma": -0.17,
       "confirmed": false
     },
     {
       "target_id": 7,
       "available": true,
-      "roi_contrast_sigma": 0.61,
+      "roi_contrast_sigma": 0.72,
+      "confirmed": false
+    }
+  ],
+  "local_analysis_all": [
+    {
+      "target_id": 2,
+      "available": true,
+      "roi_contrast_sigma": -0.2,
+      "confirmed": false
+    },
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_contrast_sigma": 0.02,
+      "confirmed": false
+    },
+    {
+      "target_id": 5,
+      "available": true,
+      "roi_contrast_sigma": -2.15,
       "confirmed": false
     },
     {
       "target_id": 8,
       "available": true,
-      "roi_contrast_sigma": 0.66,
+      "roi_contrast_sigma": -0.03,
       "confirmed": false
     },
     {
       "target_id": 9,
       "available": true,
       "roi_contrast_sigma": 0.8,
-      "confirmed": true
-    },
-    {
-      "target_id": 10,
-      "available": true,
-      "roi_contrast_sigma": 0.05,
       "confirmed": false
-    },
-    {
-      "target_id": 11,
-      "available": true,
-      "roi_contrast_sigma": 0.87,
-      "confirmed": true
     }
   ],
   "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
