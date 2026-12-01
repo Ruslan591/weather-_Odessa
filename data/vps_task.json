@@ -1,1 +1,1 @@
-{"task_id": "nearg2", "cmd": "cd /opt/trading-bot/positions && grep -n \"be_px\\|\\\"tp\\\"\\|lock_px\\|be_r\\|def step\\|def _step_raw\\|def kl\\|trail_dist\\|trail_act\" pos.py | head -60 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\"", "timeout": 60}
+{"task_id": "nearsim1", "cmd": "nohup sh -c \"curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/near2.py -o /tmp/near2.py; cd /opt/trading-bot/positions; /opt/trading-bot/venv/bin/python /tmp/near2.py > /tmp/near2.out 2>&1\" > /dev/null 2>&1 &", "timeout": 30}
