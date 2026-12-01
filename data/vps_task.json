@@ -1,1 +1,1 @@
-{"task_id": "shift5", "cmd": "systemctl is-active tg-chron live-web tg-shadow-shift; journalctl -u tg-chron --since \"-3min\" --no-pager | grep -ci \"error\\|traceback\"; journalctl -u live-web --since \"-2min\" --no-pager | grep -ci \"error\\|traceback\"; curl -s -o /dev/null -w \"%{http_code}\\n\" http://127.0.0.1:18111/", "timeout": 40}
+{"task_id": "ui1", "cmd": "cd /opt/trading-bot/live && grep -c \"g0:\\|g1:\" index.html; grep -n \"@app.get\\|add_get\\|router.add\\|web.get\" live_web.py | head -12 | cut -c1-160; base64 -w0 index.html", "timeout": 60}
