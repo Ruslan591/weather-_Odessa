@@ -1,1 +1,1 @@
-{"task_id": "nearf2", "cmd": "LC_ALL=C tr -cd \"\\11\\12\\40-\\176\" < /tmp/near3.out | tail -120; ls -la /tmp/near2_cache.json", "timeout": 40}
+{"task_id": "nearchk1", "cmd": "cd /opt/trading-bot/positions; /opt/trading-bot/venv/bin/python /tmp/near2.py 2>&1 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\" | grep -A16 \"tf 1h/4h\\|baseline reproduces\\|^trades\"", "timeout": 200}
