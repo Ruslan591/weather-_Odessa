@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-01T07:49:28Z",
+  "timestamp": "2026-12-01T07:53:24Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-01T07:15:00.000Z",
-  "target_id": 2,
-  "target_area_km2": 53.4,
-  "target_distance_km": 180.9,
-  "target_bearing_deg": 135.0,
-  "target_compass": "ЮВ",
+  "target_id": 3,
+  "target_area_km2": 112.1,
+  "target_distance_km": 314.0,
+  "target_bearing_deg": 32.0,
+  "target_compass": "СВ",
   "system": {
     "target_id": 0,
     "area_km2": 72616.5,
@@ -82,7 +82,124 @@
     }
   ],
   "system_suppressed_count": 0,
-  "frontal_tracks": [],
+  "frontal_tracks": [
+    {
+      "track_id": 3625,
+      "first_seen": "2026-12-01T05:45:00.000Z",
+      "last_seen": "2026-12-01T07:15:00.000Z",
+      "points_count": 4,
+      "age_minutes": 90.0,
+      "distance_from_odessa_km": 219.4,
+      "dx_km": -203.7,
+      "dy_km": 81.4,
+      "area_km2": 365.6,
+      "axis_deg": 79.0,
+      "aspect_ratio": 2.84,
+      "velocity_kmh": 107.9,
+      "movement_bearing_deg": 227.2,
+      "movement_bearing_compass": "ЮЗ",
+      "axis_rotation_deg": 29.0,
+      "tile": "west",
+      "ahead_station": {
+        "name": "NEGRESTI",
+        "ctry": "RO",
+        "lat": 46.85,
+        "lon": 27.45,
+        "elev_m": "+0131.0",
+        "dist_km_from_odessa": 257.5,
+        "wmo_synop_id": "15113",
+        "icao": null,
+        "usaf_raw": "151130",
+        "source": "synop",
+        "along_km": 61.8,
+        "perp_km": -8.4,
+        "dist_km": 62.3
+      },
+      "behind_station": {
+        "name": "BRAVICEA",
+        "ctry": "MD",
+        "lat": 47.367,
+        "lon": 28.433,
+        "elev_m": "+0078.0",
+        "dist_km_from_odessa": 205.3,
+        "wmo_synop_id": "33749",
+        "icao": null,
+        "usaf_raw": "337490",
+        "source": "synop",
+        "along_km": -32.7,
+        "perp_km": 0.6,
+        "dist_km": 32.7
+      },
+      "direction_compass": "З",
+      "current_target_id": 0,
+      "has_precip": false,
+      "has_lightning": false,
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    },
+    {
+      "track_id": 3631,
+      "first_seen": "2026-12-01T06:45:00.000Z",
+      "last_seen": "2026-12-01T07:15:00.000Z",
+      "points_count": 4,
+      "age_minutes": 30.0,
+      "distance_from_odessa_km": 386.5,
+      "dx_km": -361.91,
+      "dy_km": 135.67,
+      "area_km2": 6921.0,
+      "axis_deg": 113.0,
+      "aspect_ratio": 3.28,
+      "velocity_kmh": 31.6,
+      "movement_bearing_deg": 52.0,
+      "movement_bearing_compass": "СВ",
+      "axis_rotation_deg": 25.0,
+      "tile": "west",
+      "ahead_station": {
+        "name": "STEFAN CEL MARE / SUCEAVA",
+        "ctry": "RO",
+        "lat": 47.688,
+        "lon": 26.354,
+        "elev_m": "+0419.1",
+        "dist_km_from_odessa": 362.1,
+        "wmo_synop_id": "15023",
+        "icao": "LRSV",
+        "usaf_raw": "150230",
+        "source": "synop+metar",
+        "along_km": 20.2,
+        "perp_km": -11.7,
+        "dist_km": 23.3
+      },
+      "behind_station": {
+        "name": "BATOS",
+        "ctry": "RO",
+        "lat": 46.883,
+        "lon": 24.65,
+        "elev_m": "+0448.0",
+        "dist_km_from_odessa": 469.5,
+        "wmo_synop_id": "15124",
+        "icao": null,
+        "usaf_raw": "151240",
+        "source": "synop",
+        "along_km": -138.0,
+        "perp_km": -1.9,
+        "dist_km": 138.0
+      },
+      "direction_compass": "З",
+      "current_target_id": 1,
+      "has_precip": false,
+      "has_lightning": false,
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
+  "also_suppressed_nearby": {
+    "signature": "125_-130",
+    "area_km2": 53.4
+  },
   "target_phase": {
     "label": "безоблачно",
     "cloud_fraction": 0.043
@@ -90,31 +207,31 @@
   "existence": {
     "modules": {
       "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-01T07:20:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-01T07:30:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-01T07:20:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-01T07:30:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-01T07:49:03Z"
       }
     },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
+    "votes_confirmed": 2,
+    "votes_not_confirmed": 1,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-01T07:37:46Z"
+      "timestamp": "2026-12-01T07:53:09Z"
     },
     "lightning_forecast": {
       "confirmed": false,
       "timestamp": "2026-12-01T07:49:15Z"
     }
   },
-  "verdict": "CLM отметил цель в 181км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (72616км²) в 48км С (площадь/форма ненадёжны — объект упирается в границы окна обзора, средняя водяная)."
+  "verdict": "Цель в 314км СВ, безоблачно — каналы расходятся: ir_motion/geocolour_motion подтверждают, cloud_phase_type нет. Отдельно: система синоптического масштаба (72616км²) в 48км С (площадь/форма ненадёжны — объект упирается в границы окна обзора, средняя водяная)."
 }
