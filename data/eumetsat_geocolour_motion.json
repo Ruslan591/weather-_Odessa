@@ -56,37 +56,37 @@
   "cloud_mass_area_km2": 188993,
   "target_confirmation": {
     "confirmed": true,
-    "target_id": 3,
-    "target_area_km2": 112.1,
+    "target_id": 0,
+    "target_area_km2": 81.4,
     "roi_cloud_fraction": 1.0,
     "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis_all": [
     {
-      "target_id": 0,
+      "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 0.824,
+      "roi_cloud_fraction": 0.822,
       "confirmed": true
     },
     {
-      "target_id": 1,
+      "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.538,
+      "roi_cloud_fraction": 0.58,
       "confirmed": true
     }
   ],
   "local_analysis_all": [
     {
-      "target_id": 2,
+      "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.556,
+      "roi_cloud_fraction": 1.0,
       "confirmed": true
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_cloud_fraction": 1.0,
-      "confirmed": true
+      "roi_cloud_fraction": 0.216,
+      "confirmed": false
     }
   ],
   "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
