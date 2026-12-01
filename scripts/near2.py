@@ -7,8 +7,8 @@ except Exception: pass
 STEP = getattr(pos, "_step_raw", pos.step)
 SH = {"tp": 0, "be": 0}
 _orig = exit_cfg.levels
-def lv(p):
-    L = dict(_orig(p)); side = 1 if p["side"] == "long" else -1; tk = p.get("_tick") or 0
+def lv(p, *a, **kw):
+    L = dict(_orig(p, *a, **kw)); side = 1 if p["side"] == "long" else -1; tk = p.get("_tick") or 0
     if L.get("tp") is not None and SH["tp"]: L["tp"] = L["tp"] - side * SH["tp"] * tk
     if L.get("be_px") is not None and SH["be"]: L["be_px"] = L["be_px"] - side * SH["be"] * tk
     return L
@@ -53,9 +53,13 @@ def sim(s, ks, shtp, shbe):
     return p
 base = {}; kl_ok = {}
 t0 = time.time(); bad = 0
+CF = "/tmp/near2_cache.json"
+if os.path.exists(CF): cache = json.load(open(CF))
 for i, s in trades:
+    if i in cache: continue
     try: cache[i] = candles(s)
     except Exception as e: cache[i] = []; print("kl fail", i, str(e)[:60], flush=True)
+json.dump(cache, open(CF, "w"))
 print("candles loaded", round(time.time() - t0), "s", flush=True)
 match = 0; res = {}
 VAR = [(0, 0)] + [(a, 0) for a in (5, 10, 20)] + [(0, c) for c in (5, 10, 20, 30)] + [(5, 5), (10, 10), (10, 20), (20, 20)]
