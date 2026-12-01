@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-01T06:42:20Z",
+  "timestamp": "2026-12-01T06:47:28Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-01T06:15:00.000Z",
   "target_id": 1,
@@ -18,8 +18,8 @@
     "elongation_axis_compass": "СВ-ЮЗ",
     "frontlike": false,
     "window_spanning": true,
-    "phase_label": "безоблачно",
-    "cloud_fraction": 0.4,
+    "phase_label": "средняя водяная",
+    "cloud_fraction": 0.23,
     "has_precip": false,
     "has_lightning": false
   },
@@ -35,11 +35,11 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "phase_label": "безоблачно",
-      "type_label": "плотная/высокая",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": true,
-      "geocolour_confirmed": false
+      "geocolour_confirmed": true
     },
     {
       "target_id": 2,
@@ -59,6 +59,23 @@
       "geocolour_confirmed": false
     },
     {
+      "target_id": 3,
+      "area_km2": 108.1,
+      "distance_km": 210.1,
+      "bearing_deg": 312.0,
+      "compass": "СЗ",
+      "elongation_aspect_ratio": 1.77,
+      "elongation_axis_deg": 88.0,
+      "elongation_axis_compass": "В-З",
+      "frontlike": false,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
+      "has_precip": false,
+      "has_lightning": false,
+      "ir_confirmed": true,
+      "geocolour_confirmed": false
+    },
+    {
       "target_id": 4,
       "area_km2": 201.5,
       "distance_km": 222.8,
@@ -68,15 +85,15 @@
       "elongation_axis_deg": 71.0,
       "elongation_axis_compass": "В-З",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": true,
-      "geocolour_confirmed": false
+      "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 1,
+  "local_suppressed_count": 0,
   "system_candidates": [
     {
       "target_id": 0,
@@ -89,7 +106,7 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": true,
-      "phase_label": "безоблачно",
+      "phase_label": "средняя водяная",
       "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
@@ -192,7 +209,7 @@
   ],
   "target_phase": {
     "label": "безоблачно",
-    "cloud_fraction": 1.0
+    "cloud_fraction": 0.233
   },
   "existence": {
     "modules": {
@@ -201,12 +218,12 @@
         "timestamp": "2026-12-01T06:20:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-01T06:10:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-01T06:20:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": true,
-        "timestamp": "2026-12-01T06:32:06Z"
+        "confirmed": false,
+        "timestamp": "2026-12-01T06:47:04Z"
       }
     },
     "votes_confirmed": 2,
@@ -220,8 +237,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-01T06:37:40Z"
+      "timestamp": "2026-12-01T06:47:16Z"
     }
   },
-  "verdict": "Цель в 194км С, безоблачно — каналы расходятся: ir_motion/cloud_phase_type подтверждают, geocolour_motion нет. Отдельно: система синоптического масштаба (120779км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "Цель в 194км С, безоблачно — каналы расходятся: ir_motion/geocolour_motion подтверждают, cloud_phase_type нет. Отдельно: система синоптического масштаба (120779км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, средняя водяная)."
 }
