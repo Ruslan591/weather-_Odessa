@@ -1,7 +1,7 @@
 {
-  "task_id": "unit1",
+  "task_id": "nearf1",
   "returncode": 0,
-  "stdout": "[Unit]\nDescription=Shadow signals scanner for timeframes without live watching (Regression account)\nAfter=network-online.target\n[Service]\nUser=tbot\nEnvironment=POS_DIR=/opt/trading-bot/positions_regr\nEnvironment=CHAN_SRC=regr\nEnvironment=CHAN_EDGE=1\nEnvironment=TG_GATE=1\nEnvironment=PYTHONUNBUFFERED=1\nWorkingDirectory=/opt/tg-notify\nExecStart=/opt/trading-bot/venv/bin/python /opt/tg-notify/tg_shadow_scan.py\nRestart=always\nRestartSec=20\nNice=15\nCPUQuota=60%\nMemoryMax=1200M\n[Install]\nWantedBy=multi-user.target\nchan.log\nchan_cfg.json\nchan_events.json\nchan_missed.json\nchan_state.json\ndecisions.jsonl\ndecisions.jsonl.bak_replay_20261112_072201\nexit_cfg.json\norders.json\npairs.json\npositions.json\npositions.lock\nradar_state.json\nreach_samples.jsonl\nreach_seen.json\nshadow.json\nshadow.json.bak_20261120_212003\nshadow_bal.json\nshadow_bal_trades.json\nshadow_cfg.json\nshadow_cfg.json.bak_20261128_182602\nshadow_cfg.json.bak_w_20261126\nshadow_in.jsonl\nshadow_in.off\nshadow_notes.jsonl\nshadow_paths.jsonl\nshadow_scan\nsr.log\ntg_btc1m_last.json\ntg_chats_seen.json\ntg_chron.json\ntg_corr.json\ntg_digest.json\ntg_inbox.jsonl\ntg_inbox.off\ntg_journal.json\ntg_learn.jsonl\ntg_learn_brk.jsonl\ntg_live.json\ntg_live1m.json\nbal_lines.json\nfapi_filters.json\nshadow_bal_trades.json\n",
+  "stdout": "",
   "stderr": "",
-  "completed_at_utc": "2026-12-01T17:37:02Z"
+  "completed_at_utc": "2026-12-01T22:48:02Z"
 }
