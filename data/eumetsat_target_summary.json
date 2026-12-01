@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-01T14:17:41Z",
+  "timestamp": "2026-12-01T14:28:30Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-01T13:45:00.000Z",
-  "target_id": 9,
-  "target_area_km2": 68.0,
-  "target_distance_km": 127.2,
-  "target_bearing_deg": 234.0,
-  "target_compass": "ЮЗ",
+  "target_id": 11,
+  "target_area_km2": 85.4,
+  "target_distance_km": 151.9,
+  "target_bearing_deg": 106.0,
+  "target_compass": "В",
   "system": {
     "target_id": 0,
     "area_km2": 80362.1,
@@ -19,7 +19,7 @@
     "frontlike": false,
     "window_spanning": true,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.001,
+    "cloud_fraction": 0.0,
     "has_precip": false,
     "has_lightning": false
   },
@@ -32,7 +32,7 @@
       "track_id": 3640,
       "first_seen": "2026-12-01T12:45:00.000Z",
       "last_seen": "2026-12-01T13:45:00.000Z",
-      "points_count": 4,
+      "points_count": 6,
       "age_minutes": 60.0,
       "distance_from_odessa_km": 117.6,
       "dx_km": 110.75,
@@ -77,12 +77,46 @@
       },
       "direction_compass": "В",
       "current_target_id": 7,
-      "has_precip": null,
-      "has_lightning": null,
-      "ahead_obs": null,
-      "behind_obs": null,
-      "front_type": null,
-      "front_type_confidence": null
+      "has_precip": false,
+      "has_lightning": false,
+      "ahead_obs": {
+        "obs_time": "2026-12-01T12:00:00Z",
+        "raw": "33837,2026,12,01,12,00,AAXX 01121 33837 42583 30205 11021 21074 30329 40384 58017 83500==",
+        "temp": -2.1,
+        "station_pressure": 1032.9,
+        "sea_pressure": 1038.4,
+        "pressure_tendency_code": "8",
+        "pressure_tendency_value": -1.7,
+        "total_cloud_okta": 3,
+        "wind_dir_deg": 20,
+        "wind_speed_ms": 5,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": null,
+        "present_weather_label": null,
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "behind_obs": {
+        "obs_time": "2026-12-01T12:00:00Z",
+        "raw": "33902,2026,12,01,12,00,AAXX 01121 33902 42960 00407 11015 21096 30316 40379 57017==",
+        "temp": -1.5,
+        "station_pressure": 1031.6,
+        "sea_pressure": 1037.9,
+        "pressure_tendency_code": "7",
+        "pressure_tendency_value": -1.7,
+        "total_cloud_okta": 0,
+        "wind_dir_deg": 40,
+        "wind_speed_ms": 7,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": null,
+        "present_weather_label": null,
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "front_type": "warm",
+      "front_type_confidence": "station"
     }
   ],
   "also_suppressed_nearby": {
@@ -97,15 +131,15 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-01T13:50:00.000Z"
+        "timestamp": "2026-12-01T14:00:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-01T13:50:00.000Z"
+        "timestamp": "2026-12-01T14:00:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2026-12-01T14:07:31Z"
+        "timestamp": "2026-12-01T14:27:18Z"
       }
     },
     "votes_confirmed": 0,
@@ -115,12 +149,12 @@
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-01T14:08:10Z"
+      "timestamp": "2026-12-01T14:27:58Z"
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-01T14:17:06Z"
+      "timestamp": "2026-12-01T14:28:00Z"
     }
   },
-  "verdict": "CLM отметил цель в 127км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (80362км²) в 13км Ю (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "CLM отметил цель в 152км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (80362км²) в 13км Ю (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
