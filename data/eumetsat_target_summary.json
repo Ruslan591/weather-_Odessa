@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-01T13:24:22Z",
+  "timestamp": "2026-12-01T13:28:03Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-01T12:00:00.000Z",
   "target_id": 1,
@@ -18,8 +18,8 @@
     "elongation_axis_compass": "В-З",
     "frontlike": false,
     "window_spanning": true,
-    "phase_label": "средняя водяная",
-    "cloud_fraction": 0.854,
+    "phase_label": "безоблачно",
+    "cloud_fraction": 0.379,
     "has_precip": false,
     "has_lightning": false
   },
@@ -34,8 +34,8 @@
       "elongation_axis_deg": 24.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -51,8 +51,8 @@
       "elongation_axis_deg": 63.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -68,8 +68,8 @@
       "elongation_axis_deg": 66.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -102,8 +102,8 @@
       "elongation_axis_deg": 48.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -123,7 +123,7 @@
       "elongation_axis_compass": "В-З",
       "frontlike": false,
       "window_spanning": true,
-      "phase_label": "средняя водяная",
+      "phase_label": "безоблачно",
       "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
@@ -141,7 +141,7 @@
       "elongation_axis_compass": "ЮВ-СЗ",
       "frontlike": false,
       "window_spanning": false,
-      "phase_label": "гроза",
+      "phase_label": "смешанная фаза",
       "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
@@ -209,8 +209,8 @@
     }
   ],
   "target_phase": {
-    "label": "средняя водяная",
-    "cloud_fraction": 1.0
+    "label": "безоблачно",
+    "cloud_fraction": 0.177
   },
   "existence": {
     "modules": {
@@ -223,23 +223,23 @@
         "timestamp": "2026-12-01T13:00:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": true,
-        "timestamp": "2026-12-01T12:12:18Z"
+        "confirmed": false,
+        "timestamp": "2026-12-01T13:27:08Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-01T13:10:27Z"
+      "timestamp": "2026-12-01T13:27:37Z"
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-01T13:10:55Z"
+      "timestamp": "2026-12-01T13:27:40Z"
     }
   },
-  "verdict": "Цель в 36км ЮЗ, средняя водяная — каналы расходятся: cloud_phase_type подтверждают, ir_motion/geocolour_motion нет. Отдельно: система синоптического масштаба (83885км²) в 6км ЮВ (площадь/форма ненадёжны — объект упирается в границы окна обзора, средняя водяная)."
+  "verdict": "CLM отметил цель в 36км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (83885км²) в 6км ЮВ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
