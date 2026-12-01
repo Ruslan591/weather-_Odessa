@@ -1,1 +1,1 @@
-{"task_id": "nearsim1", "cmd": "nohup sh -c \"curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/near2.py -o /tmp/near2.py; cd /opt/trading-bot/positions; /opt/trading-bot/venv/bin/python /tmp/near2.py > /tmp/near2.out 2>&1\" > /dev/null 2>&1 &", "timeout": 30}
+{"task_id": "nearsim2", "cmd": "cat /tmp/near2.out | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\" | tail -60", "timeout": 40}
