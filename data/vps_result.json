@@ -1,7 +1,7 @@
 {
-  "task_id": "shift1",
-  "returncode": 0,
-  "stdout": "Created symlink /etc/systemd/system/multi-user.target.wants/tg-shadow-shift.service  /etc/systemd/system/tg-shadow-shift.service.\nactive\nDec 01 23:38:03 weather-odessa-vps systemd[1]: Started tg-shadow-shift.service - Shadow shift group 1h/4h (target and breakeven closer, replay on 1m candles).\nDec 01 23:38:03 weather-odessa-vps python[1098270]: 23:38:03 shadow_shift ,  /opt/trading-bot/live/data/shadow_shift.json\ntotal 132\ndrwxr-xr-x 2 tbot tbot  4096 Dec  1 22:52 .\ndrwxr-xr-x 4 root root  4096 Nov 26 20:10 ..\n-rw-r--r-- 1 tbot tbot 13859 Dec  1 22:38 bal_lines.json\n-rw-r--r-- 1 tbot tbot 15293 Dec  1 20:42 fapi_filters.json\n-rw-r--r-- 1 tbot tbot 93042 Dec  1 22:52 shadow_bal_trades.json\n  live-web.service                                           loaded active running Live page of the bot (read-only WebSocket)\n  tg-chron.service                                           loaded active running Telegram chronicle of positions and shadows (line 4)\n  tg-shadow-scan.service                                     loaded active running Shadow signals scanner for timeframes without live watching (Regression account)\n  tg-shadow-shift.service                                    loaded active running Shadow shift group 1h/4h (target and breakeven closer, replay on 1m candles)\nDEPLOYED\n",
-  "stderr": "",
-  "completed_at_utc": "2026-12-01T23:38:23Z"
+  "task_id": "shift2",
+  "returncode": 2,
+  "stdout": "Dec 01 23:38:03 weather-odessa-vps systemd[1]: Started tg-shadow-shift.service - Shadow shift group 1h/4h (target and breakeven closer, replay on 1m candles).\nDec 01 23:38:03 weather-odessa-vps python[1098270]: 23:38:03 shadow_shift ,  /opt/trading-bot/live/data/shadow_shift.json\n",
+  "stderr": "ls: cannot access '/opt/trading-bot/live/data/shadow_shift.json': No such file or directory\n",
+  "completed_at_utc": "2026-12-01T23:39:01Z"
 }
