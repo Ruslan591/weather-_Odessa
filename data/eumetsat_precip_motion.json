@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-01T20:47:15Z",
+  "timestamp": "2026-12-01T20:57:15Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -12,17 +12,17 @@
   },
   "current_state": "no_precip",
   "target_type": "precip_mass",
-  "distance_km_now": 161.5,
-  "bearing_deg": 158.0,
+  "distance_km_now": 159.3,
+  "bearing_deg": 163.0,
   "compass": "Ю",
-  "blob_area_km2": 825.0,
-  "speed_kmh": 60.5,
-  "direction_compass": "Ю",
-  "cpa_km": 161.5,
+  "blob_area_km2": 1106.0,
+  "speed_kmh": 65.1,
+  "direction_compass": "З",
+  "cpa_km": 149.8,
   "eta_min": null,
-  "verdict": "удаляется",
+  "verdict": "пройдёт мимо, город, скорее всего, не заденет",
   "frame_pairs_used": 5,
-  "probability_percent": 42,
+  "probability_percent": 48,
   "probability_note": "эвристика (близость точки сближения + размер поля + уверенность в скорости), не физическая модель осадков",
   "method_note": "Буфер 6/6 масок mtg_fd:h40b (шаг 10 мин, crs=EPSG:4326, всегда явный TIME из GetCapabilities — не floor(now)), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Presence = непрозрачный пиксель. Край ищется только среди связных областей >= 40px (~53км²). Скорость — из реальных интервалов буфера (не фиксированный шаг). Линейная экстраполяция, годится на ~1 час."
 }
