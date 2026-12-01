@@ -1,1 +1,1 @@
-{"task_id": "nearsim3", "cmd": "cat /tmp/near2.out | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\" | tail -80", "timeout": 40}
+{"task_id": "nearsim4", "cmd": "cat /tmp/near2.out | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\" | tail -80; ps aux | grep near2 | head -3 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\"", "timeout": 40}
