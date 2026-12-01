@@ -1,7 +1,7 @@
 {
-  "task_id": "bunch1",
+  "task_id": "excfg1",
   "returncode": 0,
-  "stdout": "\n=== set all n= 35\ntp in R: median 1.74 min 0.98 max 7.21 | be in R: median 1.00 min 1.00 max 1.00\nMFE / dist_to_TP   n=35 | 0.00-0.50:26 0.50-0.70:3 0.70-0.80:1 0.80-0.90:3 0.90-1.00:1 1.00-1.10:0 1.10-1.20:1 1.20-1.50:0 1.50-2.00:0 2.00-99.00:0\nMFE / dist_to_BE   n=35 | 0.00-0.50:14 0.50-0.70:3 0.70-0.80:1 0.80-0.90:2 0.90-1.00:1 1.00-1.10:2 1.10-1.20:3 1.20-1.50:2 1.50-2.00:7 2.00-99.00:0\ntrades with MFE below 0: 0\nnever reached BE: 21 | of them within 10% of BE distance: 1, within 20%: 3\nnever reached TP: 34 | within 10%: 1, within 20%: 4\n\n=== set l4 n= 9\ntp in R: median 1.80 min 0.98 max 7.21 | be in R: median 1.00 min 1.00 max 1.00\nMFE / dist_to_TP   n=9 | 0.00-0.50:5 0.50-0.70:1 0.70-0.80:0 0.80-0.90:2 0.90-1.00:0 1.00-1.10:0 1.10-1.20:1 1.20-1.50:0 1.50-2.00:0 2.00-99.00:0\nMFE / dist_to_BE   n=9 | 0.00-0.50:2 0.50-0.70:1 0.70-0.80:0 0.80-0.90:1 0.90-1.00:1 1.00-1.10:1 1.10-1.20:1 1.20-1.50:0 1.50-2.00:2 2.00-99.00:0\ntrades with MFE below 0: 0\nnever reached BE: 5 | of them within 10% of BE distance: 1, within 20%: 2\nnever reached TP: 8 | within 10%: 0, within 20%: 2\n",
+  "stdout": "{\n \"stop\": {\n  \"mode\": \"rule\",\n  \"val\": 0.6\n },\n \"be\": {\n  \"on\": 1,\n  \"trig\": \"r\",\n  \"val\": 1.0,\n  \"lock_unit\": \"pct\",\n  \"lock_val\": 0.5\n },\n \"trail\": {\n  \"on\": 1,\n  \"start\": \"be\",\n  \"start_val\": 1.0,\n  \"unit\": \"atr\",\n  \"val\": 1.5\n },\n \"tp1\": {\n  \"on\": 0,\n  \"unit\": \"r\",\n  \"val\": 1.0,\n  \"part\": 50.0\n },\n \"tp\": {\n  \"mode\": \"r\",\n  \"val\": 2.0\n },\n \"sr\": {\n  \"on\": 1\n },\n \"maxh\": null\n}",
   "stderr": "",
-  "completed_at_utc": "2026-12-01T23:23:02Z"
+  "completed_at_utc": "2026-12-01T23:24:01Z"
 }
