@@ -1,1 +1,1 @@
-{"task_id": "t1203g", "cmd": "(cd /opt/trading-bot/live && grep -n -E 'build_shadow|\"ev\"|cf' live_web.py | head -40; echo ---; grep -n -E 'EK=|EK =|CH.ev|\\.ev\\b' index.html | cut -c1-300 | head -20) 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 120}
+{"task_id": "t1203h", "cmd": "(cd /opt/trading-bot/live && grep -n -B1 -A8 'def _evc' live_web.py; echo ----; sed -n 333,345p index.html | cut -c1-1400) 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 120}
