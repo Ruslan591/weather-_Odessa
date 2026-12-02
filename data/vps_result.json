@@ -1,7 +1,7 @@
 {
-  "task_id": "d783a344924",
-  "returncode": 0,
-  "stdout": "0\n228:def env_flag(name):\n229-    try:\n230-        with open(PIPELINE_ENV, encoding=\"utf-8\") as f:\n231-            for line in f:\n232-                if line.startswith(name + \"=\"):\n233-                    return line.strip().split(\"=\", 1)[1].strip().strip('\"').strip(\"'\").lower() in (\"1\", \"true\", \"yes\", \"on\")\n234-    except Exception:\n235-        pass\n236-    return os.environ.get(name, \"\").lower() in (\"1\", \"true\", \"yes\", \"on\")\n",
+  "task_id": "d2f8ab23e53",
+  "returncode": 1,
+  "stdout": "16:PIPELINE_ENV = \"/opt/weather-pipeline/repo/.env\"\n104:        with open(PIPELINE_ENV, encoding=\"utf-8\") as f:\ne2scrub_all\nsysstat\nweather-tg\n*/10 * * * * root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_channel.py >> run.log 2>&1\n6,16,26,36 3,4 * * * root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_issue.py morning >> run.log 2>&1\n6,16,26,36 18,19 * * * root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_issue.py evening >> run.log 2>&1\n*/15 * * * * root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_board.py >> run.log 2>&1\n30 9,10 * * 5 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py weekend >> run.log 2>&1\n30 15,16 * * 5,6,0 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py week >> run.log 2>&1\n30 6,7 * * 0 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_2weeks.py >> run.log 2>&1\n30 6,7 * * 3 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py rest >> run.log 2>&1\n30 9,10 * * 4 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py rest >> run.log 2>&1\n/usr/bin/flock\n/usr/bin/python3\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-02T16:52:02Z"
+  "completed_at_utc": "2026-12-02T16:53:02Z"
 }
