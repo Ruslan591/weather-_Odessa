@@ -1,7 +1,7 @@
 {
-  "task_id": "diag-models-1202k",
+  "task_id": "d783a344924",
   "returncode": 0,
-  "stdout": "['Arpge', 'ECMWF IFS', 'GFS', 'GRAPES', 'UKMO']\nWed Dec  2 12:32:01 UTC 2026\n",
+  "stdout": "0\n228:def env_flag(name):\n229-    try:\n230-        with open(PIPELINE_ENV, encoding=\"utf-8\") as f:\n231-            for line in f:\n232-                if line.startswith(name + \"=\"):\n233-                    return line.strip().split(\"=\", 1)[1].strip().strip('\"').strip(\"'\").lower() in (\"1\", \"true\", \"yes\", \"on\")\n234-    except Exception:\n235-        pass\n236-    return os.environ.get(name, \"\").lower() in (\"1\", \"true\", \"yes\", \"on\")\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-02T12:32:01Z"
+  "completed_at_utc": "2026-12-02T16:52:02Z"
 }
