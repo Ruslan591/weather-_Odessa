@@ -45,6 +45,26 @@ def log_request(model, status, usage=None):
         pass
 
 
+# ---- подробный журнал вызовов (2026-12-02): что ушло, что вернулось, сколько заняло; читает weather_tg_admin.py (кнопки служебного канала) ----
+CALLS_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gemini_calls.jsonl")
+
+
+def log_detail(rec):
+    try:
+        rec = dict(rec)
+        rec.setdefault("ts", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        rec.setdefault("purpose", PURPOSE)
+        with open(CALLS_LOG, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        if os.path.getsize(CALLS_LOG) > 700000:
+            with open(CALLS_LOG, encoding="utf-8") as f:
+                keep = f.readlines()[-250:]
+            with open(CALLS_LOG, "w", encoding="utf-8") as f:
+                f.writelines(keep)
+    except Exception:
+        pass
+
+
 # ---- блокировка моделей Gemini (2026-12-02): исчерпанную или сбойную модель не дёргаем до срока, иначе каждый 503/ERR тратит суточную квоту (20/сутки на модель) ----
 BLOCK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gemini_block.json")
 
@@ -143,6 +163,7 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
         if bu > time.time():
             last = "%s пропущена (блок ещё %d мин)" % (model, int((bu - time.time()) // 60) + 1)
             ERRS.append(last)
+            log_detail({"model": model, "status": "skip", "err": last})
             continue
         for attempt in (1, 2):
             rem = left()
@@ -152,6 +173,7 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
                     "generationConfig": {"responseMimeType": "application/json"}}
             if thinking:
                 body["generationConfig"]["thinkingConfig"] = thinking
+            t0 = time.time()
             url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s" % (model, key)
             try:
                 req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
@@ -160,7 +182,11 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
                 log_request(model, 200, resp.get("usageMetadata"))
                 set_block(model, None)
                 parts = resp["candidates"][0]["content"]["parts"]
-                return json.loads("".join(p.get("text", "") for p in parts if not p.get("thought"))), model
+                rtxt = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                um = resp.get("usageMetadata") or {}
+                log_detail({"model": model, "status": 200, "ms": int((time.time() - t0) * 1000), "in": um.get("promptTokenCount"), "out": um.get("candidatesTokenCount"),
+                            "think": um.get("thoughtsTokenCount"), "sys": len(system), "pr": len(prompt), "prompt": prompt[:1500], "resp": rtxt[:1500]})
+                return json.loads(rtxt), model
             except urllib.error.HTTPError as e:
                 last = "%s HTTP %s" % (model, e.code)
                 log_request(model, e.code)
@@ -169,6 +195,7 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
                 except Exception:
                     raw = ""
                 ebody = raw.lower()
+                log_detail({"model": model, "status": e.code, "ms": int((time.time() - t0) * 1000), "attempt": attempt, "err": raw[:200], "pr": len(prompt)})
                 if e.code == 429:
                     last += " " + quota_info(raw)
                 ERRS.append(last)
@@ -185,6 +212,7 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
             except Exception as e:
                 last = "%s %s" % (model, str(e)[:100])
                 log_request(model, "ERR")
+                log_detail({"model": model, "status": "ERR", "ms": int((time.time() - t0) * 1000), "attempt": attempt, "err": str(e)[:150]})
                 set_block(model, time.time() + 300)
                 ERRS.append(last)
                 break
@@ -209,6 +237,7 @@ def claude_json(model, max_tokens=1500):
         if not key:
             raise RuntimeError("нет ANTHROPIC_API_KEY")
         rem = left()
+        t0 = time.time()
         body = {"model": model, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": prompt}]}
         req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(), method="POST",
                                      headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
@@ -216,10 +245,16 @@ def claude_json(model, max_tokens=1500):
             with urllib.request.urlopen(req, timeout=min(90, rem) if rem else 90) as r:
                 resp = json.loads(r.read().decode())
         except urllib.error.HTTPError as e:
-            raise RuntimeError("%s HTTP %s %s" % (model, e.code, e.read().decode("utf-8", "ignore")[:160]))
+            eb = e.read().decode("utf-8", "ignore")[:160]
+            log_request(model, e.code)
+            log_detail({"model": model, "status": e.code, "ms": int((time.time() - t0) * 1000), "err": eb})
+            raise RuntimeError("%s HTTP %s %s" % (model, e.code, eb))
         txt = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
         u = resp.get("usage", {})
         USAGE.append((model, u.get("input_tokens", 0), u.get("output_tokens", 0)))
+        log_request(model, 200, {"promptTokenCount": u.get("input_tokens", 0), "candidatesTokenCount": u.get("output_tokens", 0)})
+        log_detail({"model": model, "status": 200, "ms": int((time.time() - t0) * 1000), "in": u.get("input_tokens"), "out": u.get("output_tokens"),
+                    "sys": len(system), "pr": len(prompt), "prompt": prompt[:1500], "resp": txt[:1500]})
         a, b = txt.find("{"), txt.rfind("}")
         return json.loads(txt[a:b + 1]), model
     return call
@@ -356,14 +391,17 @@ STYLE_RULES = (
     "допустимы мягкие формы вроде «стоит одеться по погоде», «зонт пригодится». "
     "СТРОГО ИЗБЕГАЙ: уменьшительно-ласкательных слов и бытовых штампов («ветерок», «ветерком», «морозец», «солнышко», «погода радует»); "
     "восклицательных знаков; лишних эмодзи-реакций; канцелярских оборотов («отмечается», «наблюдается», «в связи с чем рекомендуется»). "
-    "ОБРАЗЕЦ ТОНА (не копируй дословно): вместо «Держится лёгкий мороз с северным ветерком — утепляйтесь» пиши "
-    "«Небольшая облачность, сухо. Мороз слабый, но из-за северного ветра ощущается прохладнее — стоит одеться по погоде». "
+    "ПОРЯДОК ИЗЛОЖЕНИЯ: сначала небо и осадки, затем температура, затем одной фразой то, как на ощущения влияет ветер; готовых формул не используй, каждый раз формулируй заново. "
+    "СОГЛАСОВАННОСТЬ: текст не должен противоречить ни сам себе, ни сводке. Ветер описывай один раз и одинаково во всех частях текста: если он ощутимый, нигде не пиши «безветрие» или «воздух почти не движется». "
+    "Для температуры выбирай одно определение («слабый мороз» или «морозно», но не оба сразу). Не повторяй одну мысль разными словами (облачность и прояснения называй один раз). "
+    "Время суток бери по времени сводки: наблюдения на 17:00 это вечер, слово «ночью» только про ночной период из данных. "
+    "Не пиши расплывчатое «колеблется от … до …»: дай диапазон числами или одну точную формулировку. Без поэтических оборотов. "
     "НАПРАВЛЕНИЕ ВЕТРА никогда не сокращай, пиши полностью словами: северный, северо-восточный, восточный, юго-восточный, южный, юго-западный, "
     "западный, северо-западный. Если в данных направление дано буквами (С, СВ, В, ЮВ, Ю, ЮЗ, З, СЗ), расшифруй его; сокращений вроде «СВ», «ЮЗ», «С-В» в тексте быть не должно. ")
 
 # слова и обороты, запрещённые стилем канала (проверяются после генерации; при нарушении модель получает отказ с причиной)
 STYLE_BANNED = ("утепляйт", "одевайтесь", "оденьтесь", "берите зонт", "возьмите зонт", "берегите", "ветерк", "морозец", "морозц", "солнышк",
-                "погода радует", "погоду радует", "порадует", "отмечается", "наблюдается", "рекомендуется")
+                "погода радует", "погоду радует", "порадует", "отмечается", "наблюдается", "рекомендуется", "воздух почти не движется")
 _ABBR_RE = re.compile(r"(?<![А-Яа-яЁёA-Za-z-])(?:ССВ|ВСВ|ВЮВ|ЮЮВ|ЮЮЗ|ЗЮЗ|ЗСЗ|ССЗ|СВ|СЗ|ЮВ|ЮЗ|С-В|С-З|Ю-В|Ю-З)(?![А-Яа-яЁёA-Za-z-])")
 _ABBR1_RE = re.compile(r"(?:ветер|ветра|ветром)\s+[СЮЗ](?![А-Яа-яЁё])")
 
@@ -430,6 +468,7 @@ def _ask(system, prompt, field, facts, max_len, log, dark=False, extra_banned=()
             return None
         txt = str(art.get(field, "")).strip()
         probs = check(txt, facts, max_len, dark, extra_banned)
+        log_detail({"kind": "check", "field": field, "model": model, "ok": not probs, "probs": probs[:6], "text": txt[:500], "attempt": attempt})
         if not probs:
             if ERRS:
                 log("ai: запасной вариант (%s)" % "; ".join(ERRS))
