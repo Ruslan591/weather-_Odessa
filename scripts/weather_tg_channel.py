@@ -1222,6 +1222,11 @@ def main():
             log("отправлено: " + t.split("\n")[0][:80])
         else:
             log("НЕ отправлено: " + t.split("\n")[0][:80])
+    try:
+        import weather_tg_usage as usg   # раз в сутки отчёт по расходу Gemini в служебный канал (если задан WEATHER_TG_ADMIN_CHAT_ID)
+        usg.maybe_report(env, state, lnow, log)
+    except Exception as e:
+        log("usage-отчёт: сбой %s: %s" % (type(e).__name__, e))
     save_state(state)
     trim_log()
     log("ok: станций онлайн %d, дождь %d, порывы %d, сообщений %d" % (len(ok), len(raining), len(gusty), len(messages)))
