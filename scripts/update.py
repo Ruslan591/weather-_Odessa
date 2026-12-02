@@ -48,7 +48,7 @@ ENSEMBLE_MODELS = [
     {"id": "ukmo_global_deterministic_10km", "metaId": "ukmo_global_deterministic_10km"},
     {"id": "meteofrance_arpege_europe",      "metaId": "meteofrance_arpege_europe"},
     {"id": "gfs_global",                     "metaId": "ncep_gfs013"},
-    {"id": "gem_global",                     "metaId": "cmc_gem_gdps"},
+    {"id": "gem_global",                     "metaId": "cmc_gem_gdps_15km"},
     {"id": "cma_grapes_global",              "metaId": "cma_grapes_global"},
 ]
 
