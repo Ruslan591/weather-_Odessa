@@ -65,8 +65,11 @@
   "cloud_mass_contrast_sigma": 1.21,
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура -75_-140), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 1,
+    "target_area_km2": 65.4,
+    "roi_contrast_sigma": -1.73,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
@@ -80,7 +83,13 @@
     {
       "target_id": 1,
       "available": true,
-      "roi_contrast_sigma": -1.29,
+      "roi_contrast_sigma": -1.73,
+      "confirmed": false
+    },
+    {
+      "target_id": 2,
+      "available": true,
+      "roi_contrast_sigma": -1.9,
       "confirmed": false
     }
   ],
