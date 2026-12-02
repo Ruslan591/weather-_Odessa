@@ -1,1 +1,1 @@
-{"task_id": "diag-models-1202i", "cmd": "{ date -u; cd /opt/weather-pipeline/repo; cat data/_open_meteo_cooldown.json; echo; grep -n -E 'HTTP 429|429 Too|rate|Rate|cooldown|OPEN' /var/log/vps-pipeline.log | tail -14; echo ==; ls data | grep -i -E 'open_meteo|request_log' ; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "diag-models-1202j", "cmd": "{ date -u; cd /opt/weather-pipeline/repo; ls -l --time-style=long-iso data/model_next_expected.json; cat data/model_next_expected.json; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
