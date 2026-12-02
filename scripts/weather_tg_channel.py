@@ -270,6 +270,25 @@ def compass(deg):
     return names[int((deg + 22.5) // 45) % 8]
 
 
+_WIND_WORDS = ["северный", "северо-восточный", "восточный", "юго-восточный", "южный", "юго-западный", "западный", "северо-западный"]
+_WIND_FROM = ["севера", "северо-востока", "востока", "юго-востока", "юга", "юго-запада", "запада", "северо-запада"]
+
+
+def compass_word(deg):
+    """Направление ветра словом (северо-восточный), без сокращений."""
+    return _WIND_WORDS[int((deg + 22.5) // 45) % 8]
+
+
+def compass_from(deg):
+    """«с северо-востока»: направление в родительном падеже."""
+    return _WIND_FROM[int((deg + 22.5) // 45) % 8]
+
+
+def wind_txt(deg, speed):
+    """«северо-восточный ветер 7 м/с» (без направления: «ветер 7 м/с»)."""
+    return ("%s ветер %s м/с" % (compass_word(deg), speed)) if deg is not None else "ветер %s м/с" % speed
+
+
 def mean_dir(items):
     x = sum(s * math.sin(math.radians(d)) for d, s in items)
     y = sum(s * math.cos(math.radians(d)) for d, s in items)
@@ -299,7 +318,7 @@ def now_summary(ok):
     if w is not None:
         items = [(s["dir"], s["wind"]) for s in ok if s.get("dir") is not None and s.get("wind") is not None]
         md = mean_dir(items) if items else None
-        parts.append("ветер %s%s м/с" % ((compass(md) + " ") if md is not None else "", f0(w)))
+        parts.append(wind_txt(md, f0(w)))
     g = max([s["gust"] for s in ok if s.get("gust") is not None] or [None]) if ok else None
     if g is not None:
         parts.append("порывы до %s м/с" % f1(g))
@@ -599,7 +618,7 @@ def front_text(fo):
             "понижение" if fo["dT"] < 0 else "повышение", f0(abs(fo["dT"])), f0(fo["T_after"]),
             hhmm(fo["t_after"])))
         if fo["dir_after"] is not None:
-            parts.append("ветер повернёт на %s" % compass(fo["dir_after"]))
+            parts.append("ветер повернёт на %s" % compass_word(fo["dir_after"]))
     if fo["gust"] is not None and fo["gust"] >= GUST_MS:
         parts.append("порывы до %s м/с около %s" % (f0(fo["gust"]), hhmm(fo["gust_t"])))
     if parts:
@@ -759,7 +778,7 @@ def official_lines(sy, now):
         if sy["wind"] == 0:
             s = "💨 штиль"
         else:
-            s = "💨 ветер %s%s м/с" % ((compass(sy["wind_dir"]) + " ") if sy["wind_dir"] is not None else "", f0(sy["wind"]))
+            s = "💨 " + wind_txt(sy["wind_dir"], f0(sy["wind"]))
         if sy["gust"] is not None:
             s += ", порывы до %s м/с" % f0(sy["gust"])
         p2.append(s)
@@ -798,8 +817,7 @@ def private_lines(ok, raining, gusty, now, epi):
     if ws:
         items = [(s["dir"], s["wind"]) for s in ws if s.get("dir") is not None]
         md = mean_dir(items) if items else None
-        parts.append("💨 ветер %s%s м/с" % ((compass(md) + " ") if md is not None else "",
-                                           f0(statistics.median(s["wind"] for s in ws))))
+        parts.append("💨 " + wind_txt(md, f0(statistics.median(s["wind"] for s in ws))))
     ps = [s["p"] for s in ok if s.get("p") is not None]
     if ps:
         parts.append("давление %s гПа" % f0(statistics.median(ps)))
@@ -1020,7 +1038,7 @@ def main():
             d = gusty[0].get("gust_dir")
             tail = ""
             if d is not None and w is not None:
-                tail = "\nВетер %s, %s м/с." % (compass(d), f0(w))
+                tail = "\nВетер %s, %s м/с." % (compass_word(d), f0(w))
             head = "💨 <b>Порывы усилились</b>" if state.get("gust_active") else "💨 <b>Порывы ветра</b>"
             alerts.append(("%s до <b>%s м/с</b>\n%s (м/с).%s\n🕐 %s" % (
                 head, f1(gmax), lst, tail, hhmm(now)), False))
