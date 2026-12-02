@@ -1,11 +1,12 @@
 # Прогоны моделей и ансамбль (прогноз, осадки)
 
 ## Диагноз 2026-12-02
-- ICON EU / ICON Global не обновляются с 30.11: на стороне Open-Meteo (`dwd_icon_eu`, `dwd_icon` meta.json) last_run_initialisation_time = 30.11 12Z, на VPS проверено через мост. Наш пайплайн работает, коммиты идут; красная строка на странице «Точность» корректна. Ждать восстановления DWD-ингеста у Open-Meteo.
-- GEM (`gem_global`): в meta.json `cmc_gem_gdps` последний init 26.05, в `data/model_forecast_cache.json` прогон от 19.10. Модель мертва upstream; в ансамбль всё ещё входит (старые часы), в «Последние прогоны» не показывается.
-- Осадки в ансамбле пустые («нет данных для модели ensemble»): `getConsensusTop3` в js/fc-ensemble.js брал веса из monthly `2026-12` и seasonal `2027-DJF`, где у precip n=1 и mae=0.0 -> 1/0 = Infinity -> веса NaN -> rain/showers/precip_prob/snowfall = null. Исправлено (коммит caddc6e5): пропуск записей с n<10 и нижний предел среднего MAE 0.01.
+- ICON EU / ICON Global «не обновлялись» с 30.11: Open-Meteo перевёл их на новые наборы `dwd_icon_eu_native` и `dwd_icon_global_native` (свежие, прогон 12-02 09Z/06Z), а старые meta.json `dwd_icon_eu` / `dwd_icon` застыли на 30.11. Живой API (`models=icon_eu`, `icon_global`) отдаёт свежие данные, поэтому на forecast.html всё работало. Due-gate пайплайна смотрит в meta по metaId -> не видел новых прогонов -> кэш `data/model_forecast_cache.json` и история прогонов не обновлялись. Токен тут ни при чём (отдельная проблема 30.11 про .git-credentials решена раньше).
+- Исправление: metaId заменены в scripts/update.py, vps_pipeline.py, gh_pipeline.py, check_model_runs.py, models.js, ensemble_pws.html.
+- GEM: `cmc_gem_gdps` meta застыл с мая (последний init 26.05); живой `gem_global` в API отдаёт свежие данные, но корректный metaId не найден (cmc_gem_hrdps свежий, но это другая модель). GEM остаётся due каждый цикл.
+- Осадки в ансамбле пустые: `getConsensusTop3` (js/fc-ensemble.js) брал веса из monthly `2026-12` и seasonal `2027-DJF`, где у precip n=1 и mae=0 -> 1/0 -> веса NaN. Исправлено (коммит caddc6e5): пропуск n<10, нижний предел MAE 0.01.
 
 ## Открытое
-- Решить, убирать ли gem_global из ансамбля, пока он мёртв upstream.
-- Проверить, что ICON возобновились у Open-Meteo (meta.json dwd_icon_eu).
-- В model_weights.json precip-метрики выглядят нереалистично (bias -12 мм в DJF) — проверить расчёт весов осадков.
+- Подобрать metaId для gem_global (или оставить как есть).
+- Проверить, что кэш icon_eu/icon_global обновился после правки metaId.
+- В model_weights.json precip-метрики нереалистичны (bias -12 мм в DJF) — проверить расчёт.
