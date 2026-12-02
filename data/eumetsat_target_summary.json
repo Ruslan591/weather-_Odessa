@@ -1,11 +1,11 @@
 {
-  "timestamp": "2026-12-02T04:57:25Z",
+  "timestamp": "2026-12-02T05:02:26Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-02T04:30:00.000Z",
-  "target_id": 13,
-  "target_area_km2": 53.4,
-  "target_distance_km": 173.1,
-  "target_bearing_deg": 353.0,
+  "target_id": 14,
+  "target_area_km2": 93.4,
+  "target_distance_km": 174.8,
+  "target_bearing_deg": 344.0,
   "target_compass": "С",
   "system": {
     "target_id": 1,
@@ -42,23 +42,6 @@
       "geocolour_confirmed": false
     },
     {
-      "target_id": 16,
-      "area_km2": 60.0,
-      "distance_km": 203.1,
-      "bearing_deg": 117.0,
-      "compass": "ЮВ",
-      "elongation_aspect_ratio": 2.2,
-      "elongation_axis_deg": 55.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
-    {
       "target_id": 18,
       "area_km2": 56.0,
       "distance_km": 231.8,
@@ -67,23 +50,6 @@
       "elongation_aspect_ratio": 2.94,
       "elongation_axis_deg": 170.0,
       "elongation_axis_compass": "Ю-С",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": true,
-      "geocolour_confirmed": false
-    },
-    {
-      "target_id": 19,
-      "area_km2": 149.4,
-      "distance_km": 237.0,
-      "bearing_deg": 322.0,
-      "compass": "СЗ",
-      "elongation_aspect_ratio": 2.1,
-      "elongation_axis_deg": 12.0,
-      "elongation_axis_compass": "С-Ю",
       "frontlike": false,
       "phase_label": "безоблачно",
       "type_label": "безоблачно",
@@ -144,7 +110,7 @@
       "geocolour_confirmed": false
     }
   ],
-  "local_suppressed_count": 13,
+  "local_suppressed_count": 15,
   "system_candidates": [
     {
       "target_id": 12,
@@ -217,27 +183,9 @@
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
-    },
-    {
-      "target_id": 25,
-      "area_km2": 772.6,
-      "distance_km": 277.4,
-      "bearing_deg": 326.0,
-      "compass": "СЗ",
-      "elongation_aspect_ratio": 1.66,
-      "elongation_axis_deg": 33.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
-      "frontlike": false,
-      "window_spanning": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": true,
-      "geocolour_confirmed": false
     }
   ],
-  "system_suppressed_count": 4,
+  "system_suppressed_count": 5,
   "frontal_tracks": [
     {
       "track_id": 3652,
@@ -366,21 +314,21 @@
   "existence": {
     "modules": {
       "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-02T04:30:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-02T04:40:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-02T04:30:00.000Z"
+        "timestamp": "2026-12-02T04:40:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-02T04:52:20Z"
       }
     },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -389,8 +337,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-02T04:52:47Z"
+      "timestamp": "2026-12-02T05:02:05Z"
     }
   },
-  "verdict": "CLM отметил цель в 173км С, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (64277км²) в 13км Ю."
+  "verdict": "Цель в 175км С, безоблачно — каналы расходятся: ir_motion подтверждают, geocolour_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (64277км²) в 13км Ю."
 }
