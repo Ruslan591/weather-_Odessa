@@ -1,1 +1,1 @@
-{"task_id": "de6b70c8eb8", "cmd": "{ python3 /opt/weather-tg/t_gemini_quota.py usage; echo ---; tail -n 3 /opt/weather-tg/gemini_usage.jsonl; echo ---; wc -l /opt/weather-tg/gemini_usage.jsonl; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "d7dd3eb8ca6", "cmd": "{ python3 /opt/weather-tg/t_gemini_quota.py usage | head -n 3; crontab -l 2>/dev/null | grep -i weather; sudo crontab -l 2>/dev/null | grep -i weather_tg; ls /opt/weather-tg | head -n 60; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
