@@ -88,7 +88,7 @@ def clothes(f):
     if f <= 15:
         return "лёгкая куртка или плотная кофта"
     if f <= 21:
-        return "кофта или рубашка, к вечеру накиньте что-то сверху"
+        return "кофта или рубашка, к вечеру пригодится что-то сверху"
     if f <= 27:
         return "лёгкая одежда, футболка"
     return "жарко: лёгкая одежда, головной убор и вода с собой"
@@ -281,7 +281,8 @@ def sea_line(sea):
     if sea["wave"] is not None:
         bits.append("волны %s м, %s" % (ch.f1(sea["wave"]), wave_word(sea["wave"])))
     if sea["wind"] is not None:
-        bits.append("ветер над морем %s%s м/с" % ((ch.compass(sea["wind_dir"]) + " ") if sea["wind_dir"] is not None else "", ch.f0(sea["wind"])))
+        bits.append(("%s ветер над морем %s м/с" % (ch.compass_word(sea["wind_dir"]), ch.f0(sea["wind"]))) if sea["wind_dir"] is not None
+                    else "ветер над морем %s м/с" % ch.f0(sea["wind"]))
     return "🌊 Море: " + ", ".join(bits) + "."
 
 
@@ -294,7 +295,7 @@ def sea_pro(sea):
     if sea["swell"] is not None:
         bits.append("зыбь %s м" % ch.f1(sea["swell"]))
     if sea["wave_dir"] is not None:
-        bits.append("волна идёт с %s" % ch.compass(sea["wave_dir"]))
+        bits.append("волна идёт с %s" % ch.compass_from(sea["wave_dir"]))
     if sea["gust"] is not None:
         bits.append("порывы над морем до %s м/с" % ch.f0(sea["gust"]))
     bits.append("температура воды скорректирована по данным ГМЦ ЧАМ" if sea["corrected"] else "температура воды по модели, без поправки")
@@ -390,12 +391,12 @@ def build_morning(st, hours, now, ist=None):
     yd = (ln - timedelta(days=1)).strftime("%Y-%m-%d")
     prev = [x for x in (ist or {}).get("days", []) if x.get("date") == yd and "obs_tmax" in x]
     if prev:
-        df = d["tmax"] - prev[0]["obs_tmax"]
+        df = round(d["tmax"], 1) - round(prev[0]["obs_tmax"], 1)
         lines.append("📈 Вчера максимум был %s°, сегодня ожидается до %s° (%s)." % (
-            tv(prev[0]["obs_tmax"]), tv(d["tmax"]), "почти так же" if abs(df) < 0.5 else "максимум на %s° %s" % (ch.f1(abs(df)), "выше" if df > 0 else "ниже")))
-    lines.append("🧥 Одевайтесь так: %s." % clothes(f_cold))
+            tv(prev[0]["obs_tmax"], 1), tv(d["tmax"], 1), "почти так же" if abs(df) < 0.5 else "максимум на %s° %s" % (ch.f1(abs(df)), "выше" if df > 0 else "ниже")))
+    lines.append("🧥 По погоде подойдёт: %s." % clothes(f_cold))
     if rain_txt:
-        lines.append("☔ Зонт нужен: %s." % esc(rain_txt))
+        lines.append("☔ Зонт пригодится: %s." % esc(rain_txt))
     if d["gmax"] and d["gmax"]["G"] >= 8:
         lines.append("💨 Порывы до %s м/с около %s." % (ch.f0(d["gmax"]["G"]), hhmm(d["gmax"]["dt"])))
     if night:
@@ -425,8 +426,8 @@ def build_morning(st, hours, now, ist=None):
             seq.append("%02d:00 %s°" % (hh, tv(x["T"])))
     pro.append("Температура: " + ", ".join(seq) + ".")
     if d["wmax"]:
-        dr = ch.compass(d["wmax"]["D"]) + " " if d["wmax"]["D"] is not None else ""
-        pro.append("Ветер до %s%s м/с около %s%s." % (dr, ch.f0(d["wmax"]["W"]), hhmm(d["wmax"]["dt"]),
+        dr = ch.compass_word(d["wmax"]["D"]) + " " if d["wmax"]["D"] is not None else ""
+        pro.append("Ветер %sдо %s м/с около %s%s." % (dr, ch.f0(d["wmax"]["W"]), hhmm(d["wmax"]["dt"]),
                    (", порывы до %s м/с" % ch.f0(d["gmax"]["G"])) if d["gmax"] else ""))
     if rain_txt:
         pro.append("Осадки: пик ~%s мм/ч, всего ~%s мм." % (ch.f1(max(g["peak"] for g in d["groups"])), mm_txt(d["rain"])))
@@ -468,15 +469,15 @@ def build_evening(st, hours, now, hist):
     g = gust[0] if gust else 0.0
 
     if had_rain and rain_max[1] >= 1.0:
-        head = pick(rng, ["День под дождём: до %s мм" % mm_txt(rain_max[1]), "Одесса мокла весь день: до %s мм" % mm_txt(rain_max[1])])
+        head = "День под дождём: до %s мм" % mm_txt(rain_max[1])
     elif g >= 12:
         head = "День прошёл на ветру: порывы до %s м/с" % ch.f0(g)
     elif had_rain:
-        head = "Дождь заглянул ненадолго: до %s мм" % mm_txt(rain_max[1])
+        head = "Кратковременный дождь: до %s мм" % mm_txt(rain_max[1])
     elif tmx[1] - tmn[1] >= 10:
         head = "Контрастный день: от %s° до %s°" % (tv(tmn[1]), tv(tmx[1]))
     else:
-        head = pick(rng, ["Спокойный день: от %s° до %s°" % (tv(tmn[1]), tv(tmx[1])), "День позади: %s° в максимуме" % tv(tmx[1])])
+        head = pick(rng, ["Спокойный день: от %s° до %s°" % (tv(tmn[1]), tv(tmx[1])), "Итоги дня: максимум %s°" % tv(tmx[1])])
     lines = ["🌙 <b>%s</b>" % esc(head), "<i>%s · итоги дня</i>" % date_ru(ln), ""]
     lines.append("🌡 Днём максимум %s° в %s, минимум %s° в %s." % (tv(tmx[1]), hhmm(tmx[0]), tv(tmn[1]), hhmm(tmn[0])))
     if had_rain:
@@ -486,10 +487,10 @@ def build_evening(st, hours, now, hist):
         lines.append("☀️ Осадков за день не было.")
     yd = (ln - timedelta(days=1)).strftime("%Y-%m-%d")
     prev = [x for x in hist.get("days", []) if x.get("date") == yd and "obs_tmax" in x]
-    dfy = (tmx[1] - prev[0]["obs_tmax"]) if prev else None
+    dfy = (round(tmx[1], 1) - round(prev[0]["obs_tmax"], 1)) if prev else None
     if prev:
         lines.append("📈 Вчера максимум был %s°, сегодня %s° (%s)." % (
-            tv(prev[0]["obs_tmax"]), tv(tmx[1]), "почти так же" if abs(dfy) < 0.5 else "максимум на %s° %s" % (ch.f1(abs(dfy)), "выше" if dfy > 0 else "ниже")))
+            tv(prev[0]["obs_tmax"], 1), tv(tmx[1], 1), "почти так же" if abs(dfy) < 0.5 else "максимум на %s° %s" % (ch.f1(abs(dfy)), "выше" if dfy > 0 else "ниже")))
     if gust and g >= 8:
         lines.append("💨 Самый сильный порыв: %s м/с (%s, %s)." % (ch.f1(g), esc(gust[1]), hhmm(gust[2])))
     else:
@@ -508,13 +509,13 @@ def build_evening(st, hours, now, hist):
     # прогноз против факта
     today = hist.get("today")
     if today and today.get("date") == ln.strftime("%Y-%m-%d"):
-        diff = tmx[1] - today["pred_tmax"]
+        diff = round(tmx[1], 1) - round(today["pred_tmax"], 1)
         if abs(diff) <= 1.0:
-            verdict = "в точку"
+            verdict = "прогноз совпал"
         elif abs(diff) <= 2.0:
-            verdict = "близко"
+            verdict = "небольшое расхождение"
         else:
-            verdict = "промахнулись"
+            verdict = "прогноз разошёлся с фактом"
         lines += ["", "🎯 <b>Прогноз против факта.</b> Утром обещали максимум %s°, вышло %s° (%s, разница %s°)." % (
             tv(today["pred_tmax"], 1), tv(tmx[1], 1), verdict, ch.f1(abs(diff)))]
         errs = [abs(x["obs_tmax"] - x["pred_tmax"]) for x in hist.get("days", []) if "obs_tmax" in x] + [abs(diff)]
