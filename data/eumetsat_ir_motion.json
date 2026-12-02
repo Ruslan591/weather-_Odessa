@@ -66,9 +66,9 @@
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
     "confirmed": false,
-    "target_id": 9,
-    "target_area_km2": 68.0,
-    "roi_contrast_sigma": -2.03,
+    "target_id": 7,
+    "target_area_km2": 129.4,
+    "roi_contrast_sigma": 0.07,
     "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
@@ -79,13 +79,13 @@
       "confirmed": false
     },
     {
-      "target_id": 10,
+      "target_id": 9,
       "available": true,
-      "roi_contrast_sigma": -0.08,
+      "roi_contrast_sigma": -0.07,
       "confirmed": false
     },
     {
-      "target_id": 11,
+      "target_id": 10,
       "available": true,
       "roi_contrast_sigma": -0.4,
       "confirmed": false
@@ -93,19 +93,25 @@
     {
       "target_id": 16,
       "available": true,
-      "roi_contrast_sigma": 0.81,
+      "roi_contrast_sigma": 0.82,
       "confirmed": true
     },
     {
-      "target_id": 23,
+      "target_id": 19,
       "available": true,
-      "roi_contrast_sigma": 0.8,
-      "confirmed": false
+      "roi_contrast_sigma": 0.83,
+      "confirmed": true
     },
     {
-      "target_id": 25,
+      "target_id": 21,
       "available": true,
-      "roi_contrast_sigma": 0.69,
+      "roi_contrast_sigma": 0.8,
+      "confirmed": true
+    },
+    {
+      "target_id": 22,
+      "available": true,
+      "roi_contrast_sigma": 0.57,
       "confirmed": false
     }
   ],
@@ -119,7 +125,7 @@
     {
       "target_id": 2,
       "available": true,
-      "roi_contrast_sigma": -3.13,
+      "roi_contrast_sigma": -3.11,
       "confirmed": false
     },
     {
@@ -149,59 +155,53 @@
     {
       "target_id": 7,
       "available": true,
-      "roi_contrast_sigma": 0.1,
+      "roi_contrast_sigma": 0.07,
       "confirmed": false
     },
     {
       "target_id": 8,
       "available": true,
-      "roi_contrast_sigma": 0.21,
-      "confirmed": false
-    },
-    {
-      "target_id": 9,
-      "available": true,
       "roi_contrast_sigma": -2.03,
       "confirmed": false
     },
     {
-      "target_id": 12,
+      "target_id": 11,
       "available": true,
       "roi_contrast_sigma": -0.26,
       "confirmed": false
     },
     {
+      "target_id": 12,
+      "available": true,
+      "roi_contrast_sigma": -0.42,
+      "confirmed": false
+    },
+    {
       "target_id": 13,
       "available": true,
-      "roi_contrast_sigma": -0.4,
+      "roi_contrast_sigma": 0.75,
       "confirmed": false
     },
     {
       "target_id": 14,
       "available": true,
-      "roi_contrast_sigma": 0.56,
+      "roi_contrast_sigma": 0.65,
       "confirmed": false
     },
     {
       "target_id": 15,
       "available": true,
-      "roi_contrast_sigma": 0.65,
+      "roi_contrast_sigma": 0.74,
       "confirmed": false
     },
     {
       "target_id": 17,
       "available": true,
-      "roi_contrast_sigma": 0.73,
+      "roi_contrast_sigma": 0.55,
       "confirmed": false
     },
     {
       "target_id": 18,
-      "available": true,
-      "roi_contrast_sigma": 0.72,
-      "confirmed": false
-    },
-    {
-      "target_id": 19,
       "available": true,
       "roi_contrast_sigma": -0.6,
       "confirmed": false
@@ -209,32 +209,14 @@
     {
       "target_id": 20,
       "available": true,
-      "roi_contrast_sigma": 0.73,
-      "confirmed": false
-    },
-    {
-      "target_id": 21,
-      "available": true,
-      "roi_contrast_sigma": 0.45,
-      "confirmed": false
-    },
-    {
-      "target_id": 22,
-      "available": true,
       "roi_contrast_sigma": 0.72,
       "confirmed": false
     },
     {
-      "target_id": 24,
+      "target_id": 23,
       "available": true,
-      "roi_contrast_sigma": 0.74,
-      "confirmed": false
-    },
-    {
-      "target_id": 26,
-      "available": true,
-      "roi_contrast_sigma": 0.48,
-      "confirmed": false
+      "roi_contrast_sigma": 0.8,
+      "confirmed": true
     }
   ],
   "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
