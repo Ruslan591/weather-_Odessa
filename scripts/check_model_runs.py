@@ -30,7 +30,7 @@ SCRIPTS_DIR  = os.path.join(BASE_DIR, "scripts")
 
 MODELS = [
     {"id": "ecmwf_ifs",                     "metaId": "ecmwf_ifs025",                   "label": "ECMWF IFS"},
-    {"id": "icon_eu",                        "metaId": "dwd_icon_eu",                    "label": "ICON EU"},
+    {"id": "icon_eu",                        "metaId": "dwd_icon_eu_native",                    "label": "ICON EU"},
     {"id": "ukmo_global_deterministic_10km", "metaId": "ukmo_global_deterministic_10km", "label": "UKMO"},
     {"id": "meteofrance_arpege_europe",      "metaId": "meteofrance_arpege_europe",      "label": "Arpège"},
     {"id": "gfs_global",                     "metaId": "ncep_gfs013",                    "label": "GFS"},
