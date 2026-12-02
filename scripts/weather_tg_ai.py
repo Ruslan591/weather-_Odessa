@@ -31,11 +31,16 @@ PURPOSE = ""    # для чего сейчас запрос (verdict, alert, adv
 USAGE_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gemini_usage.jsonl")
 
 
-def log_request(model, status):
+def log_request(model, status, usage=None):
     """Каждое обращение к Gemini в журнал (время UTC, модель, назначение, статус): по нему считаем расход суточной квоты (20 запросов на модель)."""
     try:
         with open(USAGE_LOG, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": model, "purpose": PURPOSE, "status": status}, ensure_ascii=False) + "\n")
+            rec = {"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": model, "purpose": PURPOSE, "status": status}
+            if isinstance(usage, dict):   # токены из usageMetadata: вход, ответ, рассуждение (выход для стоимости = out + think)
+                rec["in"] = int(usage.get("promptTokenCount") or 0)
+                rec["out"] = int(usage.get("candidatesTokenCount") or 0)
+                rec["think"] = int(usage.get("thoughtsTokenCount") or 0)
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     except Exception:
         pass
 
@@ -152,7 +157,7 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
                 req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
                 with urllib.request.urlopen(req, timeout=min(per_try, rem) if rem else per_try) as r:
                     resp = json.loads(r.read().decode())
-                log_request(model, 200)
+                log_request(model, 200, resp.get("usageMetadata"))
                 set_block(model, None)
                 parts = resp["candidates"][0]["content"]["parts"]
                 return json.loads("".join(p.get("text", "") for p in parts if not p.get("thought"))), model
