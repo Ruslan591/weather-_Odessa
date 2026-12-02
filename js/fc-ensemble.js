@@ -174,6 +174,8 @@ function getConsensusTop3(weights, paramKey, succeededModels) {
     sources.forEach(function(src) {
         src.forEach(function(entry, idx) {
             if (!succeededModels.includes(entry.model)) return;
+            // Выборка из 1-9 дней (начало месяца/сезона) даёт mae=0 -> веса Infinity/NaN -> осадки пустые
+            if (entry.n != null && entry.n < 10) return;
             if (!scores[entry.model]) scores[entry.model] = { score: 0, count: 0, mae: 0 };
             // Позиция 0=лучший → score = (3 - idx) / 3
             scores[entry.model].score += (src.length - idx) / src.length;
@@ -192,7 +194,7 @@ function getConsensusTop3(weights, paramKey, succeededModels) {
 
     // Веса обратно пропорционально среднему MAE
     var avgMae = {};
-    ranked.forEach(function(m) { avgMae[m] = scores[m].count > 0 ? scores[m].mae / scores[m].count : 1; });
+    ranked.forEach(function(m) { avgMae[m] = scores[m].count > 0 ? Math.max(scores[m].mae / scores[m].count, 0.01) : 1; });
     var wTotal = ranked.reduce(function(s, m) { return s + 1 / avgMae[m]; }, 0);
     var result = {};
     ranked.forEach(function(m) { result[m] = (1 / avgMae[m]) / wTotal; });
