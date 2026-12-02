@@ -1154,11 +1154,11 @@ def main():
                 log("ai: сбой %s" % type(e).__name__)
             if line:
                 if i < n_al:
-                    t = t + "\n💬 <i>%s</i>" % esc(line)
+                    t = t + "\n<i>%s</i>" % esc(line)
                     state["advice"] = (state.get("advice", []) + [line])[-8:]
                 else:
                     head, _, rest = t.partition("\n")
-                    t = head + "\n💬 <i>%s</i>\n" % esc(line) + rest
+                    t = head + "\n<i>%s</i>\n" % esc(line) + rest
                     state["verdicts"] = (state.get("verdicts", []) + [line])[-8:]
             new_msgs.append((t, silent))
         messages = new_msgs
@@ -1180,7 +1180,7 @@ def main():
     if digest_meta:
         verdict = None
         for ln_ in messages[digest_meta["idx"]][0].split("\n")[1:2]:
-            if ln_.startswith("💬"):
+            if ln_.startswith("<i>") and ln_.endswith("</i>"):
                 verdict = ln_
         cap = ["🏛 <b>Сводка ГМЦ</b>, наблюдения %s" % hhmm(digest_meta["sy"]["time"])]
         if verdict:
