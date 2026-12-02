@@ -40,6 +40,51 @@ def log_request(model, status):
         pass
 
 
+# ---- блокировка моделей Gemini (2026-12-02): исчерпанную или сбойную модель не дёргаем до срока, иначе каждый 503/ERR тратит суточную квоту (20/сутки на модель) ----
+BLOCK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gemini_block.json")
+
+
+def _blocks():
+    try:
+        with open(BLOCK_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def blocked_until(model):
+    try:
+        return float(_blocks().get(model, 0))
+    except Exception:
+        return 0.0
+
+
+def set_block(model, until):
+    try:
+        now = time.time()
+        b = {k: v for k, v in _blocks().items() if float(v) > now}
+        if until is None:
+            b.pop(model, None)
+        else:
+            b[model] = until
+        tmp = BLOCK_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(b, f)
+        os.replace(tmp, BLOCK_FILE)
+    except Exception:
+        pass
+
+
+def next_quota_reset():
+    """Ближайший сброс суточной квоты: 00:00 по Тихому океану (+1 минута запаса)."""
+    from datetime import datetime, timedelta
+    try:
+        from zoneinfo import ZoneInfo
+        now = datetime.now(ZoneInfo("America/Los_Angeles"))
+        return (now + timedelta(days=1)).replace(hour=0, minute=1, second=0, microsecond=0).timestamp()
+    except Exception:
+        return time.time() + 6 * 3600
+
 
 def budget(sec):
     _deadline[0] = time.time() + sec
@@ -89,6 +134,11 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
     """JSON-ответ Gemini по цепочке моделей, не дольше общего бюджета времени."""
     last = None
     for model, thinking in (chain or GEMINI_CHAIN):
+        bu = blocked_until(model)
+        if bu > time.time():
+            last = "%s пропущена (блок ещё %d мин)" % (model, int((bu - time.time()) // 60) + 1)
+            ERRS.append(last)
+            continue
         for attempt in (1, 2):
             rem = left()
             if rem is not None and rem < 10:
@@ -103,6 +153,7 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
                 with urllib.request.urlopen(req, timeout=min(per_try, rem) if rem else per_try) as r:
                     resp = json.loads(r.read().decode())
                 log_request(model, 200)
+                set_block(model, None)
                 parts = resp["candidates"][0]["content"]["parts"]
                 return json.loads("".join(p.get("text", "") for p in parts if not p.get("thought"))), model
             except urllib.error.HTTPError as e:
@@ -116,15 +167,20 @@ def gemini_json(system, prompt, key, per_try=60, chain=None):
                 if e.code == 429:
                     last += " " + quota_info(raw)
                 ERRS.append(last)
-                if e.code == 429 and ("quota" in ebody or "billing" in ebody):
+                flat = ebody.replace(" ", "").replace("_", "")
+                if e.code == 429 and ("quota" in ebody or "billing" in ebody or "perday" in flat):
+                    set_block(model, next_quota_reset() if "perday" in flat else time.time() + 120)
                     break   # ждать бесполезно, следующая модель цепочки
                 if e.code == 429 and attempt == 1:   # минутный лимит: один повтор; 5xx не повторяем (каждый запрос тратит квоту 20/сутки), идём к следующей модели
                     time.sleep(5)
                     continue
+                if e.code >= 500:
+                    set_block(model, time.time() + 600)   # 503 тоже расходует квоту: 10 минут не трогаем модель
                 break
             except Exception as e:
                 last = "%s %s" % (model, str(e)[:100])
                 log_request(model, "ERR")
+                set_block(model, time.time() + 300)
                 ERRS.append(last)
                 break
     raise RuntimeError(last or "gemini failed")
@@ -175,7 +231,7 @@ def env_flag(name):
     return os.environ.get(name, "").lower() in ("1", "true", "yes", "on")
 
 
-def smart_call(system, prompt):
+def _smart_call_raw(system, prompt):
     """Порядок моделей: Gemini 4 Hydrogen, затем 3.8 Flash, затем 3.5 Flash; если квота/сбой и в .env CHANNEL_CLAUDE_FALLBACK=true, то Claude Haiku 5.5 (копейки);
     затем Gemini 2.5 Flash (качество ниже). Без флага Claude не используется и ничего не тратится."""
     key = gemini_key()
@@ -199,6 +255,25 @@ def smart_call(system, prompt):
         except Exception as e:
             errs.append(str(e)[:80])
     raise RuntimeError("; ".join(errs) or "нет моделей")
+
+
+def soften(art):
+    """Мелкие стилевые огрехи чиним кодом, без повторного запроса к Gemini: «!» → точка (в конце заголовка просто убирается)."""
+    if not isinstance(art, dict):
+        return art
+    out = {}
+    for k, v in art.items():
+        if isinstance(v, str) and "!" in v:
+            v = re.sub(r"\s*!+\s*$", "" if k == "headline" else ".", v)
+            v = re.sub(r"\s*!+", ".", v)
+            v = v.replace("..", ".")
+        out[k] = v
+    return out
+
+
+def smart_call(system, prompt):
+    art, model = _smart_call_raw(system, prompt)
+    return soften(art), model
 
 
 def nums(t):
