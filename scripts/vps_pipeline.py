@@ -59,8 +59,8 @@ SCRIPTS_DIR  = os.path.join(BASE_DIR, "scripts")
 # исправлялось намеренно, п.10 задачи "due-gate не менять без необходимости").
 MODELS = [
     {"id": "ecmwf_ifs",                     "metaId": "ecmwf_ifs025",                   "label": "ECMWF IFS"},
-    {"id": "icon_eu",                        "metaId": "dwd_icon_eu",                    "label": "ICON EU"},
-    {"id": "icon_global",                    "metaId": "dwd_icon",                       "label": "ICON Global"},
+    {"id": "icon_eu",                        "metaId": "dwd_icon_eu_native",                    "label": "ICON EU"},
+    {"id": "icon_global",                    "metaId": "dwd_icon_global_native",                       "label": "ICON Global"},
     {"id": "ukmo_global_deterministic_10km", "metaId": "ukmo_global_deterministic_10km", "label": "UKMO"},
     {"id": "meteofrance_arpege_europe",      "metaId": "meteofrance_arpege_europe",      "label": "Arpège"},
     {"id": "gfs_global",                     "metaId": "ncep_gfs013",                    "label": "GFS"},
