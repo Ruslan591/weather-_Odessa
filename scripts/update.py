@@ -43,8 +43,8 @@ SYNOP_HOURS = {0, 3, 6, 9, 12, 15, 18, 21}
 # Модели ансамбля (из models.js)
 ENSEMBLE_MODELS = [
     {"id": "ecmwf_ifs",                     "metaId": "ecmwf_ifs025"},
-    {"id": "icon_eu",                        "metaId": "dwd_icon_eu"},
-    {"id": "icon_global",                    "metaId": "dwd_icon"},
+    {"id": "icon_eu",                        "metaId": "dwd_icon_eu_native"},
+    {"id": "icon_global",                    "metaId": "dwd_icon_global_native"},
     {"id": "ukmo_global_deterministic_10km", "metaId": "ukmo_global_deterministic_10km"},
     {"id": "meteofrance_arpege_europe",      "metaId": "meteofrance_arpege_europe"},
     {"id": "gfs_global",                     "metaId": "ncep_gfs013"},
