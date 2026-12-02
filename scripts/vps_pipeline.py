@@ -64,7 +64,7 @@ MODELS = [
     {"id": "ukmo_global_deterministic_10km", "metaId": "ukmo_global_deterministic_10km", "label": "UKMO"},
     {"id": "meteofrance_arpege_europe",      "metaId": "meteofrance_arpege_europe",      "label": "Arpège"},
     {"id": "gfs_global",                     "metaId": "ncep_gfs013",                    "label": "GFS"},
-    {"id": "gem_global",                     "metaId": "cmc_gem_gdps",                   "label": "GEM Global"},
+    {"id": "gem_global",                     "metaId": "cmc_gem_gdps_15km",                   "label": "GEM Global"},
     {"id": "cma_grapes_global",              "metaId": "cma_grapes_global",              "label": "GRAPES"},
 ]
 
