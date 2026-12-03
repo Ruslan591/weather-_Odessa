@@ -80,6 +80,7 @@ def publish_page(env, title, nodes):
 
 
 def announce(env, text, url, silent=True):
+    text = ch.sign_html(text)
     data = urllib.parse.urlencode({
         "chat_id": env["WEATHER_TG_CHAT_ID"], "text": text, "parse_mode": "HTML",
         "disable_notification": "true" if silent else "false",
