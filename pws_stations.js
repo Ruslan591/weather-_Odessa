@@ -6,10 +6,10 @@
    offset = +1.5
 ========================================================= */
 var PWS_SYNC_STATIONS = [
-    { id: "IODESA137", name: "пос. Котовского",  pressureOffset: -5.2 },
+    { id: "IODESA137", name: "пос. Котовского",  pressureOffset: -4.1 },
     { id: "IODESA138", name: "Центр",  pressureOffset: 10.2 },
     { id: "IODESA139", name: "Чудо Город",  pressureOffset: 6.3 },
-    { id: "IODESS41", name: "Судостроительная",  pressureOffset: 23.4 },
+    { id: "IODESS41", name: "Судостроительная",  pressureOffset: 24.7 },
     { id: "IODESS44", name: "Аркадия",  pressureOffset: -2.6 },
     { id: "IODESS16", name: "Таирова",  pressureOffset: 0.8 },
     { id: "IODESS31", name: "Савиньон",  pressureOffset: 19.1 },
