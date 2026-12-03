@@ -320,7 +320,7 @@ def nums(t):
     return set(x.replace(".", ",") for x in re.findall(r"\d+(?:[.,]\d+)?", t))
 
 
-def sun_times(day):
+def sun_times(day, zenith=90.833):
     """Восход и закат в Одессе (приближение NOAA) для даты day (aware datetime Киев). Возвращает (восход, закат) aware."""
     import math
     from datetime import datetime, timedelta, timezone
@@ -330,26 +330,58 @@ def sun_times(day):
     eq = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g))
     dec = 0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g) + 0.000907 * math.sin(2 * g)
     la = math.radians(lat)
-    ha = math.degrees(math.acos(math.cos(math.radians(90.833)) / (math.cos(la) * math.cos(dec)) - math.tan(la) * math.tan(dec)))
+    ha = math.degrees(math.acos(math.cos(math.radians(zenith)) / (math.cos(la) * math.cos(dec)) - math.tan(la) * math.tan(dec)))
     base = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     rise = base + timedelta(minutes=720 - 4 * (lon + ha) - eq)
     sset = base + timedelta(minutes=720 - 4 * (lon - ha) - eq)
     return rise.astimezone(day.tzinfo), sset.astimezone(day.tzinfo)
 
 
+def light_times(day):
+    """Световой день в Одессе: (начало гражданских сумерек, восход, закат, конец гражданских сумерек), aware-даты Киева.
+    Гражданские сумерки: Солнце до 6 градусов под горизонтом, это реальное «светает» и «темнеет» для человека."""
+    rise, sset = sun_times(day)
+    dawn, dusk = sun_times(day, 96.0)
+    return dawn, rise, sset, dusk
+
+
 def sun_context(now_local):
     """Фраза для промпта: что за окном сейчас. Возвращает (текст, тёмное_время)."""
     from datetime import timedelta
-    rise, sset = sun_times(now_local)
-    if now_local < rise - timedelta(minutes=40) or now_local > sset + timedelta(minutes=40):
-        phase, dark = "на улице ночь", True
+    dawn, rise, sset, dusk = light_times(now_local)
+    if now_local < dawn or now_local > dusk:
+        phase, dark = "на улице ночь, темно", True
+    elif now_local < rise:
+        phase, dark = "светает (гражданские сумерки), солнце ещё не взошло", False
     elif now_local < rise + timedelta(minutes=30):
         phase, dark = "рассвет", False
+    elif now_local > sset:
+        phase, dark = "вечерние сумерки, солнце село, но полностью ещё не стемнело", False
     elif now_local > sset - timedelta(minutes=40):
-        phase, dark = "сумерки, вечер", False
+        phase, dark = "вечер, солнце скоро сядет", False
     else:
         phase, dark = "светлое время суток", False
-    return "Сейчас %s местного времени: %s (сегодня восход %s, закат %s)." % (now_local.strftime("%H:%M"), phase, rise.strftime("%H:%M"), sset.strftime("%H:%M")), dark
+    return "Сейчас %s местного времени: %s (сегодня светает с %s, восход %s, закат %s, темнеет окончательно около %s)." % (
+        now_local.strftime("%H:%M"), phase, dawn.strftime("%H:%M"), rise.strftime("%H:%M"), sset.strftime("%H:%M"), dusk.strftime("%H:%M")), dark
+
+
+# --- исправления текста кодом (после генерации, до проверки) ---
+_WORD_FIXES = {"акварелью": "акваторией", "акварели": "акватории", "акварель": "акватория"}
+_WORD_FIX_RE = re.compile(r"\b(" + "|".join(_WORD_FIXES) + r")\b", re.I)
+_DEC_RE = re.compile(r"(?<![\d.])(?!(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])(?![\d.]))(\d+)\.(\d{1,2})(?![\d.])")
+
+
+def fix_text(text):
+    """Типовые огрехи Gemini чиним кодом: путаница слов («акварель» вместо «акватория») и десятичная точка вместо запятой."""
+    if not text:
+        return text
+
+    def _w(m):
+        w = m.group(1)
+        r = _WORD_FIXES[w.lower()]
+        return r[:1].upper() + r[1:] if w[:1].isupper() else r
+    text = _WORD_FIX_RE.sub(_w, text)
+    return _DEC_RE.sub(r"\1,\2", text)
 
 
 DARK_WORDS = ("солн", "светл", "светает", "светле", "рассвет", "ярк")
@@ -466,7 +498,7 @@ def _ask(system, prompt, field, facts, max_len, log, dark=False, extra_banned=()
         except Exception as e:
             log("ai: Gemini ошибка: %s" % e)
             return None
-        txt = str(art.get(field, "")).strip()
+        txt = fix_text(str(art.get(field, "")).strip())
         probs = check(txt, facts, max_len, dark, extra_banned)
         log_detail({"kind": "check", "field": field, "model": model, "ok": not probs, "probs": probs[:6], "text": txt[:500], "attempt": attempt})
         if not probs:
