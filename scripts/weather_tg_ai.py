@@ -422,6 +422,36 @@ def _cool(m):
     return r[:1].upper() + r[1:] if w[:1].isupper() else r
 
 
+USED_MODELS = []   # названия моделей, чьи тексты приняты проверкой в этом запуске (для подписи автора)
+
+
+def model_label(model):
+    """«gemini-3.8-flash» -> «Gemini 3.8 Flash», «claude-haiku-5-5» -> «Claude Haiku 5.5»."""
+    out = []
+    for t in str(model or "").strip().split("-"):
+        if not t:
+            continue
+        if t.isdigit() and out and out[-1].replace(".", "").isdigit():
+            out[-1] += "." + t
+        else:
+            out.append(t if t[0].isdigit() else t.capitalize())
+    return " ".join(out)
+
+
+def note_model(model):
+    lab = model_label(model)
+    if lab and lab not in USED_MODELS:
+        USED_MODELS.append(lab)
+
+
+def author_plain():
+    """Подпись автора: модель ИИ, написавшая текст поста. Если ИИ в запуске не участвовал, подписи нет."""
+    return ("✍️ Автор: " + " + ".join(USED_MODELS)) if USED_MODELS else ""
+
+
+_ADJ_GEN = re.compile(r"\bощутим(?:ой|ый|ая|ое)\s+(холода|мороза|тепла|ветра|дискомфорта|холодка|озноба)\b", re.I)
+
+
 def fix_text(text):
     """Типовые огрехи Gemini чиним кодом: путаница слов («акварель» вместо «акватория») и десятичная точка вместо запятой."""
     if not text:
@@ -432,6 +462,7 @@ def fix_text(text):
         r = _WORD_FIXES[w.lower()]
         return r[:1].upper() + r[1:] if w[:1].isupper() else r
     text = _WORD_FIX_RE.sub(_w, text)
+    text = _ADJ_GEN.sub(lambda m: "ощутимого " + m.group(1), text)   # «ощутимой холода» -> «ощутимого холода»
     if not _summer():
         text = _COOL_RE.sub(_cool, text)
     return _DEC_RE.sub(r"\1,\2", text)
@@ -565,6 +596,7 @@ def _ask(system, prompt, field, facts, max_len, log, dark=False, extra_banned=()
             if ERRS:
                 log("ai: запасной вариант (%s)" % "; ".join(ERRS))
             log("ai: %s ok (%s, %d знаков, осталось %s с)" % (field, model, len(txt), "?" if left() is None else int(left())))
+            note_model(model)
             return txt
         log("ai: %s отклонён (%s): %s" % (field, model, "; ".join(probs)))
         p = prompt + "\nПредыдущий вариант отклонён: %s. Исправь и верни только JSON." % "; ".join(probs)
@@ -577,7 +609,7 @@ BASE = ("Ты редактор Telegram-канала «Погода в Одес�
         "Слова «мороз», «морозно», «заморозки» только если температура в сводке ниже 0°; при температуре выше 0° говори «холодно» или «прохладно». "
         "Без обращений к читателям («одесситы», «друзья», «дорогие») и без пожеланий («спокойной ночи», «наслаждайтесь», «хорошего дня»). "
         "Северная окраина и Южная окраина это окраины, не районы города: не называй их районами. "
-        "Без HTML и без списков. ")
+        "Без HTML и без списков. Согласуй прилагательные с существительными в роде и падеже («ощутимого холода», а не «ощутимой холода»). ")
 
 
 def verdict(digest_text, recent, log, now_local=None):
