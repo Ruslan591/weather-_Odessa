@@ -345,6 +345,22 @@ def light_times(day):
     return dawn, rise, sset, dusk
 
 
+# (порог ощущаемой температуры, вес куртки, куртка (вин. падеж), доп. предметы)
+OUTFITS = [(-10, 4, "тёплую куртку", ("шапку", "шарф", "перчатки")), (-3, 3, "зимнюю куртку", ("шапку", "перчатки")),
+           (3, 2, "тёплую куртку", ("шапку",)), (9, 1, "куртку", ("шапку",)), (15, 0, "лёгкую куртку или плотную кофту", ())]
+
+
+def outfit(f):
+    for lim, w, jk, ex in OUTFITS:
+        if f <= lim:
+            return w, jk, set(ex), ex
+    return None
+
+
+def join_items(items):
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " и " + items[-1]
+
+
 # общепринятые рамки времени суток (местное время)
 DAYPARTS = ((6, "утро"), (12, "день"), (17, "вечер"), (23, "ночь"))
 
@@ -390,6 +406,22 @@ _WORD_FIX_RE = re.compile(r"\b(" + "|".join(_WORD_FIXES) + r")\b", re.I)
 _DEC_RE = re.compile(r"(?<![\d.])(?!(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])(?![\d.]))(\d+)\.(\d{1,2})(?![\d.])")
 
 
+_COOL = {"прохладнее": "холоднее", "прохладно": "холодно", "прохлады": "холода", "прохладе": "холоде",
+         "прохладу": "холод", "прохладой": "холодом", "прохлада": "холод"}
+_COOL_RE = re.compile(r"\b(" + "|".join(sorted(_COOL, key=len, reverse=True)) + r")\b", re.I)
+
+
+def _summer():
+    """«Прохлада» уместна только летом (по замечанию пользователя): июнь-август."""
+    return datetime.now(timezone.utc).month in (6, 7, 8)
+
+
+def _cool(m):
+    w = m.group(1)
+    r = _COOL[w.lower()]
+    return r[:1].upper() + r[1:] if w[:1].isupper() else r
+
+
 def fix_text(text):
     """Типовые огрехи Gemini чиним кодом: путаница слов («акварель» вместо «акватория») и десятичная точка вместо запятой."""
     if not text:
@@ -400,6 +432,8 @@ def fix_text(text):
         r = _WORD_FIXES[w.lower()]
         return r[:1].upper() + r[1:] if w[:1].isupper() else r
     text = _WORD_FIX_RE.sub(_w, text)
+    if not _summer():
+        text = _COOL_RE.sub(_cool, text)
     return _DEC_RE.sub(r"\1,\2", text)
 
 
@@ -457,7 +491,7 @@ _ABBR_RE = re.compile(r"(?<![А-Яа-яЁёA-Za-z-])(?:ССВ|ВСВ|ВЮВ|ЮЮ
 _ABBR1_RE = re.compile(r"(?:ветер|ветра|ветром)\s+[СЮЗ](?![А-Яа-яЁё])")
 
 
-def style_probs(text):
+def _style_probs_base(text):
     """Нарушения стиля канала: восклицания, запретные обороты, сокращённое направление ветра."""
     probs = []
     low = (text or "").lower()
@@ -468,6 +502,13 @@ def style_probs(text):
             probs.append("запрещённый стилем оборот: " + w)
     if _ABBR_RE.search(text or "") or _ABBR1_RE.search(text or ""):
         probs.append("направление ветра нельзя сокращать (пиши «северо-восточный», а не «СВ»)")
+    return probs
+
+
+def style_probs(text):
+    probs = _style_probs_base(text)
+    if not _summer() and re.search(r"прохладн", text.lower()):
+        probs.append("слово «прохладный» вне лета не используй: пиши «холодный», «холодно»")
     return probs
 
 
