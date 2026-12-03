@@ -213,7 +213,7 @@ def ask_multi(sys_, prompt, fields, facts, log):
                 log("review: запасной вариант (%s)" % "; ".join(ai.ERRS))
             log("review: текст ok (%s)" % model)
             res["_model"] = model
-            ai.note_model(model)
+            ai.note_model(model, "review", res.get(next(iter(fields)), ""))
             return res
         log("review: текст отклонён (%s): %s" % (model, " | ".join(probs)))
         p = prompt + "\nПредыдущий вариант отклонён: %s. Исправь и верни только JSON." % " | ".join(probs)
@@ -422,6 +422,7 @@ def main():
         return 1
     if mid is not True:
         lk.record(kind, mid, now)
+    ch.notify_models(env, kind)
     st["sent_" + key] = True
     st = {k: v for k, v in st.items() if not k.startswith("sent_") or k[-10:] >= (ln - timedelta(days=10)).strftime("%Y-%m-%d")}
     save_state(st)
