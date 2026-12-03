@@ -1,7 +1,7 @@
 {
-  "task_id": "t1203z",
+  "task_id": "t1203A",
   "returncode": 0,
-  "stdout": "list 471\n470 NEARUSDT short closed parts [{'t': 1795098600000, 'px': 3.3816246741349882, 'frac': 0.5, 'why': 'tp1', 'contrib_pct': 0.07409, 'usd': 0.0044}] stop_hist [{'t': 1795098617693, 'from': 3.3903907471993793, 'to': 3.3814086795089207, 'by': 'manual'}] tp_hist None fee 0.02 0.02 trail_t 1795098600000 armed_t 1795098600000 tp1_t 1795098600000\n457 APTUSDT short closed parts [{'t': 1794906120000, 'px': 0.45564986402, 'frac': 0.5, 'why': 'tp1', 'contrib_pct': 0.08, 'usd': 0.0048}] stop_hist [{'t': 1794906227445, 'from': 0.456152083309, 'to': 0.4556714149858755, 'by': 'manual'}, {'t': 1794906316252, 'from': 0.4556714149858755, 'to': 0.4546510377557407, 'by': 'manual'}] tp_hist None fee 0.02 0.02 trail_t 1794906120000 armed_t 1794906120000 tp1_t 1794906120000\nwith parts 5 of 471\n",
+  "stdout": "real patched\ncompiled\nfunction openChart(ctx){\n  const sv=ctx.closed?{}:loadView(ctx.sym);\n  CH=Object.assign({iv:IVMS[sv.iv]?sv.iv:'5m',cs:[],ok:0,loading:0,lim:300},ctx);fitView();\n  if(!CH.closed){const cur=px(CH.sym);if(sv.n)CH.view.n=cl(sv.n,12,800);if(sv.yr&&cur){CH.view.y={lo:cur*(1+sv.yr[0]),hi:cur*(1+sv.yr[1])};CH.view.follow=true}}\nactive\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-03T06:15:02Z"
+  "completed_at_utc": "2026-12-03T06:16:07Z"
 }
