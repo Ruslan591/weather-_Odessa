@@ -213,6 +213,7 @@ def ask_multi(sys_, prompt, fields, facts, log):
                 log("review: запасной вариант (%s)" % "; ".join(ai.ERRS))
             log("review: текст ok (%s)" % model)
             res["_model"] = model
+            ai.note_model(model)
             return res
         log("review: текст отклонён (%s): %s" % (model, " | ".join(probs)))
         p = prompt + "\nПредыдущий вариант отклонён: %s. Исправь и верни только JSON." % " | ".join(probs)
