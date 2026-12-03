@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-03T23:37:18Z",
+  "timestamp": "2026-12-03T23:42:17Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-03T23:15:00.000Z",
   "target_id": 3,
@@ -24,23 +24,6 @@
     "has_lightning": false
   },
   "local_candidates": [
-    {
-      "target_id": 3,
-      "area_km2": 89.4,
-      "distance_km": 235.2,
-      "bearing_deg": 231.0,
-      "compass": "ЮЗ",
-      "elongation_aspect_ratio": 1.81,
-      "elongation_axis_deg": 32.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
     {
       "target_id": 5,
       "area_km2": 177.5,
@@ -76,7 +59,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 7,
+  "local_suppressed_count": 8,
   "system_candidates": [],
   "system_suppressed_count": 2,
   "frontal_tracks": [
@@ -183,20 +166,20 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-03T23:10:00.000Z"
+        "timestamp": "2026-12-03T23:20:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-03T23:10:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-03T23:20:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-03T16:57:41Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -205,8 +188,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-03T23:32:24Z"
+      "timestamp": "2026-12-03T23:42:06Z"
     }
   },
-  "verdict": "Цель в 235км ЮЗ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (174833км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "CLM отметил цель в 235км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (174833км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
