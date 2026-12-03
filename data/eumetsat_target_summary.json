@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-03T10:22:33Z",
+  "timestamp": "2026-12-03T10:30:32Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-03T09:30:00.000Z",
   "target_id": 1,
@@ -19,26 +19,9 @@
     "frontlike": false,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.045
+    "cloud_fraction": 0.049
   },
   "local_candidates": [
-    {
-      "target_id": 1,
-      "area_km2": 100.1,
-      "distance_km": 57.0,
-      "bearing_deg": 300.0,
-      "compass": "СЗ",
-      "elongation_aspect_ratio": 2.25,
-      "elongation_axis_deg": 33.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": false,
-      "has_lightning": null,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
     {
       "target_id": 11,
       "area_km2": 233.5,
@@ -159,7 +142,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 15,
+  "local_suppressed_count": 16,
   "system_candidates": [
     {
       "target_id": 7,
@@ -566,6 +549,10 @@
     "eta_min": null,
     "verdict": "почти стоит на месте"
   },
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 1.0
+  },
   "existence": {
     "modules": {
       "ir_motion": {
@@ -573,16 +560,16 @@
         "timestamp": "2026-12-03T09:40:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-03T09:30:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-03T09:40:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-03T10:12:53Z"
+        "confirmed": true,
+        "timestamp": "2026-12-03T10:29:44Z"
       }
     },
     "votes_confirmed": 1,
-    "votes_not_confirmed": 1,
+    "votes_not_confirmed": 2,
     "consensus": "disputed"
   },
   "phenomena": {
@@ -595,5 +582,5 @@
       "timestamp": "2026-12-03T09:18:17Z"
     }
   },
-  "verdict": "Цель в 57км СЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Почти не движется. Отдельно: система синоптического масштаба (13487км²) в 92км Ю."
+  "verdict": "Цель в 57км СЗ, безоблачно — каналы расходятся: cloud_phase_type подтверждают, ir_motion/geocolour_motion нет. Почти не движется. Отдельно: система синоптического масштаба (13487км²) в 92км Ю."
 }
