@@ -422,7 +422,8 @@ def _cool(m):
     return r[:1].upper() + r[1:] if w[:1].isupper() else r
 
 
-USED_MODELS = []   # названия моделей, чьи тексты приняты проверкой в этом запуске (для подписи автора)
+USED_LOG = []   # принятые тексты этого запуска: (что за текст, модель, начало текста), для заметки в служебный канал
+_FIELD_LABELS = {"verdict": "вердикт ГМЦ", "advice": "строка к тревоге", "outlook": "прогноз", "review": "обзор"}
 
 
 def model_label(model):
@@ -438,17 +439,25 @@ def model_label(model):
     return " ".join(out)
 
 
-def note_model(model):
-    lab = model_label(model)
-    if lab and lab not in USED_MODELS:
-        USED_MODELS.append(lab)
+def note_model(model, field="", text=""):
+    """Запомнить, какая модель написала принятый текст (в посты ничего не пишется, заметка уходит в служебный канал)."""
+    USED_LOG.append((_FIELD_LABELS.get(field, field or "текст"), model_label(model), " ".join(str(text).split())[:70]))
 
 
-def author_plain():
-    """Подпись автора: модель ИИ, написавшая текст поста. Если ИИ в запуске не участвовал, подписи нет."""
-    return ("✍️ Автор: " + " + ".join(USED_MODELS)) if USED_MODELS else ""
+def models_note(title=""):
+    """HTML-заметка для служебного канала: какая модель писала какой текст. Пусто, если ИИ не участвовал."""
+    if not USED_LOG:
+        return ""
+    import html as _h
+    L = ["🤖 <b>Модели текстов</b>" + (" · %s" % _h.escape(title) if title else "")]
+    for lab, m, snip in USED_LOG:
+        L.append("• %s: <b>%s</b>%s" % (lab, _h.escape(m), (" — «%s…»" % _h.escape(snip)) if snip else ""))
+    return "\n".join(L)
 
 
+_DEG_RE = re.compile(r"(\d)\s?°\s?C\b")
+_MINUS_RE = re.compile(r"(?<![\w−-])-(?=\d)")
+_ABOUT_RE = re.compile(r"\b(?:около|примерно|порядка)\s+(?=[+−-]?\d+,\d)", re.I)
 _ADJ_GEN = re.compile(r"\bощутим(?:ой|ый|ая|ое)\s+(холода|мороза|тепла|ветра|дискомфорта|холодка|озноба)\b", re.I)
 
 
@@ -462,6 +471,9 @@ def fix_text(text):
         r = _WORD_FIXES[w.lower()]
         return r[:1].upper() + r[1:] if w[:1].isupper() else r
     text = _WORD_FIX_RE.sub(_w, text)
+    text = _DEG_RE.sub(r"\1°", text)          # «2,7 °C» / «2,7°C» -> «2,7°»
+    text = _MINUS_RE.sub("−", text)            # «-3» -> «−3»
+    text = _ABOUT_RE.sub("", text)             # «около +5,7°»: при точности до десятых «около» не пишем
     text = _ADJ_GEN.sub(lambda m: "ощутимого " + m.group(1), text)   # «ощутимой холода» -> «ощутимого холода»
     if not _summer():
         text = _COOL_RE.sub(_cool, text)
@@ -559,7 +571,7 @@ def check(text, facts, max_len, dark=False, extra_banned=()):
             probs.append("запретное слово: " + w)
     for w in extra_banned:
         if w in low:
-            probs.append("для такой силы ветра нельзя писать про «%s»" % w)
+            probs.append("в этом тексте нельзя писать «%s»" % w)
     if dark:
         for w in DARK_WORDS:
             if w in low:
@@ -596,7 +608,7 @@ def _ask(system, prompt, field, facts, max_len, log, dark=False, extra_banned=()
             if ERRS:
                 log("ai: запасной вариант (%s)" % "; ".join(ERRS))
             log("ai: %s ok (%s, %d знаков, осталось %s с)" % (field, model, len(txt), "?" if left() is None else int(left())))
-            note_model(model)
+            note_model(model, field, txt)
             return txt
         log("ai: %s отклонён (%s): %s" % (field, model, "; ".join(probs)))
         p = prompt + "\nПредыдущий вариант отклонён: %s. Исправь и верни только JSON." % "; ".join(probs)
@@ -609,7 +621,8 @@ BASE = ("Ты редактор Telegram-канала «Погода в Одес�
         "Слова «мороз», «морозно», «заморозки» только если температура в сводке ниже 0°; при температуре выше 0° говори «холодно» или «прохладно». "
         "Без обращений к читателям («одесситы», «друзья», «дорогие») и без пожеланий («спокойной ночи», «наслаждайтесь», «хорошего дня»). "
         "Северная окраина и Южная окраина это окраины, не районы города: не называй их районами. "
-        "Без HTML и без списков. Согласуй прилагательные с существительными в роде и падеже («ощутимого холода», а не «ощутимой холода»). ")
+        "Без HTML и без списков. Согласуй прилагательные с существительными в роде и падеже («ощутимого холода», а не «ощутимой холода»). "
+        "Числа с десятыми (5,7) пиши точно, без «около» и «примерно». Градусы: «+5,7°», «−3°» (без буквы C, без пробела перед знаком градуса, минус знаком «−»). ")
 
 
 def verdict(digest_text, recent, log, now_local=None):
@@ -621,21 +634,21 @@ def verdict(digest_text, recent, log, now_local=None):
     prefix = ""
     if m_t and m_c:
         import random
-        prefix = "На %d:%s %s %s°C," % (int(m_t.group(1)), m_t.group(2), random.choice(("за окном", "на улице")), m_c.group(1))
+        prefix = "На %d:%s %s %s°," % (int(m_t.group(1)), m_t.group(2), random.choice(("за окном", "на улице")), m_c.group(1).replace("-", "−"))
     start = ("Начало фразы уже готово: «%s». Напиши ТОЛЬКО продолжение после запятой (с маленькой буквы), без повтора начала и без чисел. " % prefix
              if prefix else "")
     sys_ = BASE + (start + "Напиши ОДНУ фразу-вердикт: что эта погода значит для горожанина прямо сейчас. "
                    "Без эмодзи. Одно предложение по порядку: 1) небо и осадки (по облачности и явлениям из сводки); "
                    "2) одно определение температуры (мороз, холодно, прохладно, тепло, жарко: по правилам выше); "
                    "3) ветер через «при … ветре» с направлением словами («при северо-западном ветре»); если штиль, «при безветрии»; "
-                   "4) мягкий вывод для выхода на улицу как оценка ситуации, без команд («выходя на улицу, стоит одеться по погоде», «зонт пригодится»), формулировку каждый раз меняй. "
+                   "4) мягкий вывод для выхода на улицу как оценка ситуации, без команд, без слов «поэтому» и «имеет смысл», коротким оборотом («выходя на улицу, стоит одеться по погоде», «зонт пригодится»), формулировку каждый раз меняй. "
                    "Без слов «однако», «из-за», «вследствие» и без цепочек причин. Формат ответа: только JSON {\"verdict\": \"...\"}.")
     pr = "СВОДКА:\n%s\n" % facts
     if sun:
         pr += "\n%s Учитывай время суток: ночью не пиши про солнце и свет, небо описывай только по облачности из сводки (облачность убывает: «проясняется», растёт: «затягивается»).\n" % sun
     if recent:
         pr += "\nНедавние вердикты (не повторяй слова и конструкции):\n- " + "\n- ".join(recent[-6:]) + "\n"
-    tail = _ask(sys_, pr + "\nВерни только JSON.", "verdict", facts, 190 - len(prefix), log, dark)
+    tail = _ask(sys_, pr + "\nВерни только JSON.", "verdict", facts, 190 - len(prefix), log, dark, ("поэтому", "имеет смысл", "подобрать"))
     if not tail:
         return None
     tail = tail.strip()
