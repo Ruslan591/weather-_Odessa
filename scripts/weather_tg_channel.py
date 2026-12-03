@@ -337,41 +337,21 @@ def hhmm(dt):
 
 # ---------------------------------------------------------------- отправка
 
-SIGNATURE_PREFIX = "✍️ Автор:"
-
-
-def signature_plain():
-    """Автор поста: модель ИИ, написавшая текст (ai.USED_MODELS). Пусто, если текст без ИИ."""
-    return ai.author_plain()
-
-
-def signature_html():
-    sp = signature_plain()
-    return "<i>%s</i>" % sp if sp else ""
-
-
-def sign_html(text, limit=4000):
-    """Подпись автора (модель ИИ) под постом (HTML)."""
-    sig = signature_html()
-    if not sig or SIGNATURE_PREFIX in text or len(text) + len(sig) + 2 > limit:
-        return text
-    return text.rstrip() + "\n\n" + sig
-
-
-def sign_caption(cap, limit=1000):
-    """Подпись под картинкой: подпись-текст подрезаем так, чтобы подпись автора вошла."""
-    sig = signature_html()
-    if not sig or SIGNATURE_PREFIX in cap:
-        return cap
-    room = limit - len(sig) - 2
-    if len(cap) > room:
-        cut = cap.rfind("\n", 0, room)
-        cap = cap[:cut] if cut > 0 else cap[:room]
-    return cap.rstrip() + "\n\n" + sig
+def notify_models(env, title=""):
+    """Служебный канал: какая модель писала какой текст (в публичных постах подписи нет). Нет WEATHER_TG_ADMIN_CHAT_ID или ИИ не участвовал: ничего не делает."""
+    chat = env.get("WEATHER_TG_ADMIN_CHAT_ID")
+    text = ai.models_note(title)
+    del ai.USED_LOG[:]
+    if not chat or not text:
+        return
+    try:
+        import weather_tg_usage as usg
+        usg.tg_send(env, chat, text)
+    except Exception as e:
+        log("служебный канал: %s" % type(e).__name__)
 
 
 def tg_send(env, text, silent):
-    text = sign_html(text)
     data = urllib.parse.urlencode({
         "chat_id": env["WEATHER_TG_CHAT_ID"], "text": text, "parse_mode": "HTML",
         "disable_notification": "true" if silent else "false",
@@ -391,7 +371,6 @@ def tg_send(env, text, silent):
 
 
 def tg_send_photo(env, png, caption, silent):
-    caption = sign_caption(caption)
     b = "----wtg%d" % int(time.time() * 1000)
     parts = []
     for k, v in (("chat_id", env["WEATHER_TG_CHAT_ID"]), ("caption", caption if len(caption) <= 1000 else caption[:caption.rfind("\n", 0, 1000)]), ("parse_mode", "HTML"),
@@ -1275,6 +1254,7 @@ def main():
             log("отправлено: " + t.split("\n")[0][:80])
         else:
             log("НЕ отправлено: " + t.split("\n")[0][:80])
+    notify_models(env, lnow.strftime("%H:%M"))
     try:
         import weather_tg_usage as usg   # раз в сутки отчёт по расходу Gemini в служебный канал (если задан WEATHER_TG_ADMIN_CHAT_ID)
         usg.maybe_report(env, state, lnow, log)
