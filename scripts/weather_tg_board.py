@@ -147,7 +147,9 @@ def build_board(ok, now):
     if sp:
         L.append("🏘 пригород: " + ", ".join(sp))
     L += ["", "<i>Частные станции, медиана по городу и ближнему пригороду. Обновляется каждые 15 минут.</i>"]
-    L.append(ch.SIGNATURE)
+    sig = ch.signature_html()
+    if sig:
+        L.append(sig)
     return "\n".join(L)
 
 
@@ -213,8 +215,9 @@ def photo_api(env, method, fields, png, extra_media=None):
 
 
 def main_photo(env, bs, png, cap, now):
-    if ch.SIGNATURE_PLAIN not in cap:
-        cap = cap.rstrip() + "\n\n" + ch.SIGNATURE_PLAIN
+    sp = ch.signature_plain()
+    if sp and ch.SIGNATURE_PREFIX not in cap:
+        cap = cap.rstrip() + "\n\n" + sp
     chat = env["WEATHER_TG_CHAT_ID"]
     mid = bs.get("message_id")
     if mid and bs.get("kind") == "photo":
