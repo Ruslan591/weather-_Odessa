@@ -337,27 +337,37 @@ def hhmm(dt):
 
 # ---------------------------------------------------------------- отправка
 
-SIGNATURE_PLAIN = "✍️ Автор: Погода Одесса"
-SIGNATURE = "<i>%s</i>" % SIGNATURE_PLAIN
+SIGNATURE_PREFIX = "✍️ Автор:"
+
+
+def signature_plain():
+    """Автор поста: модель ИИ, написавшая текст (ai.USED_MODELS). Пусто, если текст без ИИ."""
+    return ai.author_plain()
+
+
+def signature_html():
+    sp = signature_plain()
+    return "<i>%s</i>" % sp if sp else ""
 
 
 def sign_html(text, limit=4000):
-    """Подпись автора под каждым постом (HTML)."""
-    if SIGNATURE_PLAIN in text or len(text) + len(SIGNATURE) + 2 > limit:
+    """Подпись автора (модель ИИ) под постом (HTML)."""
+    sig = signature_html()
+    if not sig or SIGNATURE_PREFIX in text or len(text) + len(sig) + 2 > limit:
         return text
-    return text.rstrip() + "\n\n" + SIGNATURE
+    return text.rstrip() + "\n\n" + sig
 
 
 def sign_caption(cap, limit=1000):
     """Подпись под картинкой: подпись-текст подрезаем так, чтобы подпись автора вошла."""
-    if SIGNATURE_PLAIN in cap:
+    sig = signature_html()
+    if not sig or SIGNATURE_PREFIX in cap:
         return cap
-    room = limit - len(SIGNATURE) - 2
+    room = limit - len(sig) - 2
     if len(cap) > room:
         cut = cap.rfind("\n", 0, room)
         cap = cap[:cut] if cut > 0 else cap[:room]
-    return cap.rstrip() + "\n\n" + SIGNATURE
-
+    return cap.rstrip() + "\n\n" + sig
 
 
 def tg_send(env, text, silent):
