@@ -78,7 +78,7 @@ def feels(t, w):
 
 def clothes(f):
     if f <= -10:
-        return "очень холодно: тёплая куртка, шапка, шарф и перчатки"
+        return "тёплая куртка, шапка, шарф и перчатки"
     if f <= -3:
         return "зимняя куртка, шапка и перчатки"
     if f <= 3:
@@ -91,7 +91,16 @@ def clothes(f):
         return "кофта или рубашка, к вечеру пригодится что-то сверху"
     if f <= 27:
         return "лёгкая одежда, футболка"
-    return "жарко: лёгкая одежда, головной убор и вода с собой"
+    return "лёгкая одежда, головной убор и вода с собой"
+
+
+def clothes_line(fm, fd, fe):
+    """Ненавязчивая строка про одежду: учитывает разницу между утром/вечером и днём (ощущаемая температура)."""
+    cold = min([x for x in (fm, fe) if x is not None] or [fd])
+    a, b = clothes(cold), clothes(fd)
+    if fd is not None and fd - cold >= 4 and a != b:
+        return "🧥 Утром и вечером подойдёт: %s; днём, когда потеплеет, достаточно: %s." % (a, b)
+    return "🧥 По погоде подойдёт: %s." % clothes(min(cold, fd) if fd is not None else cold)
 
 
 # ---------- данные станций ----------
@@ -394,7 +403,10 @@ def build_morning(st, hours, now, ist=None):
         df = round(d["tmax"], 1) - round(prev[0]["obs_tmax"], 1)
         lines.append("📈 Вчера максимум был %s°, сегодня ожидается до %s° (%s)." % (
             tv(prev[0]["obs_tmax"], 1), tv(d["tmax"], 1), "почти так же" if abs(df) < 0.5 else "максимум на %s° %s" % (ch.f1(abs(df)), "выше" if df > 0 else "ниже")))
-    lines.append("🧥 По погоде подойдёт: %s." % clothes(f_cold))
+    h12 = near(hours, a + timedelta(hours=6))
+    w12 = h12["W"] if h12 and h12["W"] is not None else wmx
+    fe = feels(h20["T"], h20["W"] if h20["W"] is not None else wmx) if h20 and h20["T"] is not None else None
+    lines.append(clothes_line(feels(h8["T"], h8["W"] if h8["W"] is not None else wmx), feels(d["tmax"], w12), fe))
     if rain_txt:
         lines.append("☔ Зонт пригодится: %s." % esc(rain_txt))
     if d["gmax"] and d["gmax"]["G"] >= 8:
@@ -592,7 +604,14 @@ WD_STEMS = ["понедельник", "вторник", "сред", "четве�
 import weather_tg_ai as ai  # noqa: E402
 from weather_tg_ai import gemini_key, gemini_json, BANNED_WORDS  # noqa: E402
 
-STYLE = STYLE + ai.STYLE_RULES   # единый стиль канала (см. weather_tg_ai.STYLE_RULES)
+LIGHT_RULES = (
+    "СВЕТЛОЕ ВРЕМЯ: время восхода и заката из сводки называй, но мягко вплети и реальное человеческое световое время: светает чуть раньше восхода, темнеет чуть позже заката "
+    "(гражданские сумерки; сам термин можно не писать), подай это естественно, без лекции и без повтора цифр. "
+    "СОВЕТ ПО ОДЕЖДЕ: один раз, ненавязчиво и по делу, строго по строке «По погоде подойдёт» из сводки, с учётом разницы утра и дня (не предлагай зимнюю куртку, если днём около нуля и выше); "
+    "без перечисления всех предметов гардероба и без команд. "
+    "Море называй «море» или «акватория», слово «акварель» недопустимо. Десятичные числа пиши с запятой. ")
+
+STYLE = STYLE + LIGHT_RULES + ai.STYLE_RULES   # единый стиль канала (см. weather_tg_ai.STYLE_RULES)
 
 
 def nums(t):
@@ -659,10 +678,15 @@ def ai_text(kind, parts, ist):
     facts = re.sub(r"<[^>]+>", "", parts["facts"])
     try:
         import weather_tg_ai as _ai
-        rise, sset = _ai.sun_times(parts["days"][0])
-        facts += "\nСветлое время сегодня: восход %s, закат %s." % (rise.strftime("%H:%M"), sset.strftime("%H:%M"))
+        dawn, rise, sset, dusk = _ai.light_times(parts["days"][0])
+        facts += ("\nСветлое время сегодня: восход %s, закат %s. Реально светает чуть раньше восхода (с %s, гражданские сумерки), "
+                  "а темнеет окончательно чуть позже заката (около %s)." % (rise.strftime("%H:%M"), sset.strftime("%H:%M"), dawn.strftime("%H:%M"), dusk.strftime("%H:%M")))
         if kind == "morning":
-            facts += "\nСейчас раннее утро, на улице ещё темно." if rise.hour >= MORNING_H else ""
+            ref = parts["days"][0].replace(hour=MORNING_H, minute=0, second=0, microsecond=0)
+            if ref < dawn:
+                facts += "\nВ момент выхода выпуска на улице ещё темно."
+            elif ref < rise:
+                facts += "\nВ момент выхода выпуска уже светает, но солнце ещё не взошло."
     except Exception:
         pass
     rub = ("Утренний выпуск (выходит в 07:00, пишем про сегодняшний день)" if kind == "morning"
@@ -679,6 +703,7 @@ def ai_text(kind, parts, ist):
         except Exception as e:
             ch.log("issue: Gemini ошибка: %s" % e)
             return None
+        art["headline"], art["body"] = ai.fix_text(str(art.get("headline", ""))), ai.fix_text(str(art.get("body", "")))
         probs = validate(art, facts, parts["pro"], parts)
         if not probs:
             return {"headline": str(art["headline"]).strip(), "body": str(art["body"]).strip(), "model": model}
