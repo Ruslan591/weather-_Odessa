@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-03T12:53:07Z",
+  "timestamp": "2026-12-03T12:58:26Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-03T11:45:00.000Z",
   "target_id": 0,
@@ -17,7 +17,9 @@
     "elongation_axis_deg": 96.0,
     "elongation_axis_compass": "В-З",
     "frontlike": true,
-    "window_spanning": false
+    "window_spanning": false,
+    "phase_label": "низкая водяная",
+    "cloud_fraction": 0.727
   },
   "local_candidates": [
     {
@@ -30,7 +32,7 @@
       "elongation_axis_deg": 12.0,
       "elongation_axis_compass": "С-Ю",
       "frontlike": false,
-      "phase_label": "гроза",
+      "phase_label": "безоблачно",
       "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": null,
@@ -48,7 +50,7 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "phase_label": "безоблачно",
-      "type_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -64,8 +66,8 @@
       "elongation_axis_deg": 57.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -85,8 +87,8 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": true,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "средняя водяная",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -121,8 +123,8 @@
       "elongation_axis_compass": "В-З",
       "frontlike": false,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": null,
       "has_lightning": null,
       "ir_confirmed": true,
@@ -157,8 +159,8 @@
       "elongation_axis_compass": "С-Ю",
       "frontlike": true,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "средняя водяная",
+      "type_label": "низкая/средняя",
       "has_precip": null,
       "has_lightning": null,
       "ir_confirmed": true,
@@ -175,8 +177,8 @@
       "elongation_axis_compass": "В-З",
       "frontlike": true,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": null,
       "has_lightning": null,
       "ir_confirmed": true,
@@ -193,8 +195,8 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": null,
       "ir_confirmed": true,
@@ -511,23 +513,27 @@
     "eta_min": null,
     "verdict": "почти стоит на месте"
   },
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.0
+  },
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-03T11:50:00.000Z"
+        "timestamp": "2026-12-03T12:00:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-03T11:50:00.000Z"
+        "timestamp": "2026-12-03T12:00:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-03T12:44:14Z"
+        "confirmed": false,
+        "timestamp": "2026-12-03T12:57:32Z"
       }
     },
     "votes_confirmed": 0,
-    "votes_not_confirmed": 2,
+    "votes_not_confirmed": 3,
     "consensus": "not_confirmed"
   },
   "phenomena": {
@@ -540,5 +546,5 @@
       "timestamp": "2026-12-03T09:18:17Z"
     }
   },
-  "verdict": "CLM отметил цель в 19км СВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (435км²) в 56км З (вытянута В-З (96°), похоже на фронт)."
+  "verdict": "CLM отметил цель в 19км СВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (435км²) в 56км З (вытянута В-З (96°), похоже на фронт, низкая водяная)."
 }
