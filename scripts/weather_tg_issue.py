@@ -94,21 +94,8 @@ def clothes(f):
     return "лёгкая одежда, головной убор и вода с собой"
 
 
-# (порог ощущаемой, вес куртки, куртка (вин. падеж), доп. предметы)
-OUTFITS = [(-10, 4, "тёплую куртку", ("шапку", "шарф", "перчатки")), (-3, 3, "зимнюю куртку", ("шапку", "перчатки")),
-           (3, 2, "тёплую куртку", ("шапку",)), (9, 1, "куртку", ("шапку",)), (15, 0, "лёгкую куртку или плотную кофту", ())]
+from weather_tg_ai import OUTFITS, outfit, join_items as _join  # noqa: E402
 _UNDO = {"шапку": "шапку можно снять", "шарф": "шарф можно убрать", "перчатки": "перчатки можно снять"}
-
-
-def outfit(f):
-    for lim, w, jk, ex in OUTFITS:
-        if f <= lim:
-            return w, jk, set(ex), ex
-    return None
-
-
-def _join(items):
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " и " + items[-1]
 
 
 def clothes_line(fm, fd, fe):
