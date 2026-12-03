@@ -8,6 +8,7 @@ week:    следующая неделя пн-вс по дневному про�
 Общий вид: общий обзор + части периода, без разбивки по дням (для недели подробности по дням в раскрывающейся цитате).
 Текст пишет ИИ по готовым фактам (ai._ask-подобная проверка чисел), при неудаче собирается шаблон.
 """
+import re
 import json
 import os
 import sys
@@ -180,6 +181,12 @@ def weekend_bounds(ln):
 
 
 # ---------- ИИ ----------
+REVIEW_RULES = ("Сильные порывы ветра (в строках указаны от 12 м/с) назови отдельной фразой как заметное явление, например «в пятницу порывистый ветер до 14 м/с», а не как оттенок к температуре. "
+                "Фразу «прогноз надёжный» не пиши: о надёжности говори только если в строках сказано, что модели расходятся. "
+                "Совет по одежде, если он нужен, одной мягкой фразой в форме «лучше надеть …» (по строке ОДЕЖДА), без «стоит выбирать» и команд. "
+                "Слова «прохлада» и «прохладно» не используй, если днём не выше +12: пиши «холодно». Температуру пиши в формате «+4°», «−5°», без «°C». ")
+
+
 def ask_multi(sys_, prompt, fields, facts, log):
     """fields: {имя: макс. длина}. Возвращает {имя: текст} либо None. Проверка чисел/слов как в ai._ask."""
     ai.PURPOSE = "review"
@@ -187,6 +194,7 @@ def ask_multi(sys_, prompt, fields, facts, log):
         log("review: нет ключа Gemini")
         return None
     p = prompt
+    sys_ = sys_ + " " + REVIEW_RULES
     for attempt in (1, 2):
         try:
             art, model = ai.CALLER(sys_, p) if ai.CALLER else ai.smart_call(sys_, p)
@@ -195,7 +203,7 @@ def ask_multi(sys_, prompt, fields, facts, log):
             return None
         probs, res = [], {}
         for f, mx in fields.items():
-            txt = str(art.get(f, "")).strip()
+            txt = re.sub(r"(\d)\s?°C", r"\1°", ai.fix_text(str(art.get(f, "")).strip()))
             pr = ai.check(txt, facts, mx)
             res[f] = txt
             if pr:
@@ -292,6 +300,27 @@ def build_week(now, state, log, use_ai):
     return "%s%s\n\n%s" % (title, cmp_txt, detail), "шаблон"
 
 
+def clothes_hint(days, daily):
+    """Строка ОДЕЖДА для ИИ: набор вещей в самый холодный и самый тёплый день периода (по средней за сутки)."""
+    st = []
+    for d in days:
+        rec = daily.get(d)
+        if rec and rec["tmax"] and rec["tmin"]:
+            s = day_stat(rec)
+            st.append((d, (s["hi"] + s["lo"]) / 2.0))
+    if len(st) < 2:
+        return ""
+    cold, warm = min(st, key=lambda x: x[1]), max(st, key=lambda x: x[1])
+    a, b = ai.outfit(cold[1]), ai.outfit(warm[1])
+    if a is None:
+        return ""
+    ta = ai.join_items([a[1]] + list(a[3]))
+    if b is None or (b[0], b[1]) == (a[0], a[1]) or warm[1] - cold[1] < 3:
+        return "\nОДЕЖДА: лучше надеть %s." % ta
+    tb = ai.join_items([b[1]] + list(b[3]))
+    return "\nОДЕЖДА: в %s лучше надеть %s, а в %s достаточно надеть %s." % (WD_FULL[cold[0].weekday()], ta, WD_FULL[warm[0].weekday()], tb)
+
+
 def build_rest(now, state, log, use_ai):
     """«Погода до конца недели»: завтра..воскресенье (ср: чт–вс, чт: пт–вс) по дневному прогнозу трёх моделей."""
     ln = now.astimezone(KYIV)
@@ -308,6 +337,7 @@ def build_rest(now, state, log, use_ai):
         log("review: данных до конца недели мало, пост пропущен")
         return None
     facts = "\n".join(lines)
+    facts_ai = facts.replace(", прогноз надёжный.", ".").replace(" °C", "°") + clothes_hint(days, daily)
     title = "🗓 <b>Погода до конца недели, %s</b>" % span_title(days[0], days[-1])
     detail = "<blockquote expandable><b>Подробно по дням</b>\n%s</blockquote>" % esc(facts)
     res = None
@@ -316,11 +346,11 @@ def build_rest(now, state, log, use_ai):
         sys_ = ai.BASE + ("Напиши обзор погоды до конца недели для Telegram-канала (период указан в фактах). Поле JSON overview: 3-4 предложения, "
                           "общий характер, когда холоднее или теплее, осадки, а если в строках указана неопределённость, скажи об этом. "
                           "Не перечисляй дни подряд. Формат ответа: только JSON {\"overview\": \"...\"}.")
-        pr = "ПРОГНОЗ ПО ДНЯМ:\n%s\n" % facts
+        pr = "ПРОГНОЗ ПО ДНЯМ:\n%s\n" % facts_ai
         rec = state.get("rest_texts", [])
         if rec:
             pr += "\nНедавние обзоры (не повторяй конструкции):\n- " + "\n- ".join(x[:160] for x in rec[-2:]) + "\n"
-        res = ask_multi(sys_, pr + "\nВерни только JSON.", {"overview": 450}, facts, log)
+        res = ask_multi(sys_, pr + "\nВерни только JSON.", {"overview": 450}, facts_ai, log)
     if res:
         state["rest_texts"] = (state.get("rest_texts", []) + [res["overview"]])[-3:]
         return "%s\n\n%s\n\n%s" % (title, esc(res["overview"]), detail), "ИИ " + str(res.get("_model"))
