@@ -337,7 +337,31 @@ def hhmm(dt):
 
 # ---------------------------------------------------------------- отправка
 
+SIGNATURE_PLAIN = "✍️ Автор: Погода Одесса"
+SIGNATURE = "<i>%s</i>" % SIGNATURE_PLAIN
+
+
+def sign_html(text, limit=4000):
+    """Подпись автора под каждым постом (HTML)."""
+    if SIGNATURE_PLAIN in text or len(text) + len(SIGNATURE) + 2 > limit:
+        return text
+    return text.rstrip() + "\n\n" + SIGNATURE
+
+
+def sign_caption(cap, limit=1000):
+    """Подпись под картинкой: подпись-текст подрезаем так, чтобы подпись автора вошла."""
+    if SIGNATURE_PLAIN in cap:
+        return cap
+    room = limit - len(SIGNATURE) - 2
+    if len(cap) > room:
+        cut = cap.rfind("\n", 0, room)
+        cap = cap[:cut] if cut > 0 else cap[:room]
+    return cap.rstrip() + "\n\n" + SIGNATURE
+
+
+
 def tg_send(env, text, silent):
+    text = sign_html(text)
     data = urllib.parse.urlencode({
         "chat_id": env["WEATHER_TG_CHAT_ID"], "text": text, "parse_mode": "HTML",
         "disable_notification": "true" if silent else "false",
@@ -357,6 +381,7 @@ def tg_send(env, text, silent):
 
 
 def tg_send_photo(env, png, caption, silent):
+    caption = sign_caption(caption)
     b = "----wtg%d" % int(time.time() * 1000)
     parts = []
     for k, v in (("chat_id", env["WEATHER_TG_CHAT_ID"]), ("caption", caption if len(caption) <= 1000 else caption[:caption.rfind("\n", 0, 1000)]), ("parse_mode", "HTML"),
