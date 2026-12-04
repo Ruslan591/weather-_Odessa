@@ -1,7 +1,7 @@
 {
-  "task_id": "brfix1204a",
+  "task_id": "brtest1204b",
   "returncode": 0,
-  "stdout": "fetch http=200 size=7736\n--- diff VPS vs new:\n158c158,159\n<             cmd, shell=True, capture_output=True, text=True, timeout=timeout\n---\n>             # errors=\"replace\": битый UTF-8 в выводе (обрезанный cut/tr русский текст) раньше ронял мост на каждом запуске cron\n>             cmd, shell=True, capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=timeout\nchanged_lines=3\n--- old call:\nUnicodeDecodeError: 'utf-8' codec can't decode byte 0xd0 in position 0: unexpected end of data\n--- new call:\n'�'\ncp: warning: behavior of -n is non-portable and may change in future; use --update=none instead\nREPLACED\n",
+  "stdout": "before-�-after\n__pycache__\nbridge.lock\nlast_task_id.txt\nvenv\nvps_github_bridge.py\nvps_github_bridge.py.bak_1204\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-04T21:57:02Z"
+  "completed_at_utc": "2026-12-04T21:58:02Z"
 }
