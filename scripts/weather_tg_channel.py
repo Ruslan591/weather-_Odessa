@@ -397,7 +397,13 @@ def notify_models(env, title=""):
         log("служебный канал: %s" % type(e).__name__)
 
 
+def degc(text):
+    """Единый формат температуры «+5,7°C» во всех постах (см. weather_tg_ai.degc)."""
+    return ai.degc(text)
+
+
 def tg_send(env, text, silent):
+    text = degc(text)
     data = urllib.parse.urlencode({
         "chat_id": env["WEATHER_TG_CHAT_ID"], "text": text, "parse_mode": "HTML",
         "disable_notification": "true" if silent else "false",
@@ -417,6 +423,7 @@ def tg_send(env, text, silent):
 
 
 def tg_send_photo(env, png, caption, silent):
+    caption = degc(caption)
     b = "----wtg%d" % int(time.time() * 1000)
     parts = []
     for k, v in (("chat_id", env["WEATHER_TG_CHAT_ID"]), ("caption", caption if len(caption) <= 1000 else caption[:caption.rfind("\n", 0, 1000)]), ("parse_mode", "HTML"),
@@ -1217,7 +1224,9 @@ def main():
     hourly = False   # PWS переехали в закреплённое «табло» (weather_tg_board.py), в ленте только ГМЦ и тревоги
     messages = list(alerts)
     digest_meta = None
+    digest_idx = None
     if hourly or synop_new or force_digest:
+        digest_idx = len(messages)
         messages.append((build_digest(ok, raining, gusty, sy, hours, ro, fo, now, official=synop_new or force_digest, epi=epi, peak=peak), True))
         if sy and (synop_new or force_digest) and "--text" not in args:
             try:
@@ -1252,6 +1261,19 @@ def main():
                     state["verdicts"] = (state.get("verdicts", []) + [line])[-8:]
             new_msgs.append((t, silent))
         messages = new_msgs
+    # 8б2. текущее море на момент наблюдения: строка после вердикта (без ИИ)
+    if digest_idx is not None and digest_idx < len(messages):
+        try:
+            import weather_tg_issue as iss
+            sl = iss.sea_now_line(iss.sea_facts(now))
+            if sl:
+                t_, sil_ = messages[digest_idx]
+                ls_ = t_.split("\n")
+                pos = 2 if len(ls_) > 1 and ls_[1].startswith("<i>") and ls_[1].endswith("</i>") else 1
+                ls_.insert(pos, esc(sl))
+                messages[digest_idx] = ("\n".join(ls_), sil_)
+        except Exception as e:
+            log("море сейчас: сбой %s" % type(e).__name__)
     # 8в. краткосрочный прогноз в конце поста ГМЦ: только когда ничего существенного не ожидается (иначе блок прогноза уже есть)
     force_ol = "--force-outlook" in args   # тест: показать краткосрочный прогноз, даже если блок прогноза уже есть
     if digest_meta and (force_ol or not digest_meta["fb"]) and hours and "--no-outlook" not in args:   # порывы на станциях не повод пропускать: блока про них в сводке нет
@@ -1267,14 +1289,30 @@ def main():
                     messages[ix] = (messages[ix][0] + "\n\n🔮 <b>Прогноз</b>\n" + "\n".join(digest_meta["fb"]), messages[ix][1])
         except Exception as e:
             log("outlook: сбой %s: %s" % (type(e).__name__, e))
+    elif digest_meta and digest_meta["fb"] and hours and "--no-outlook" not in args:   # блок прогноза уже есть (фронт/осадки): добавляем к нему прогноз моря
+        try:
+            import weather_tg_outlook as outl
+            lnow_ = now.astimezone(KYIV)
+            sf = outl.sea_forecast_line(outl.kind_for(lnow_), lnow_, now, log)
+            if sf:
+                digest_meta["fb"] = digest_meta["fb"] + [esc(sf)]
+                ix = digest_meta["idx"]
+                messages[ix] = (messages[ix][0] + "\n\n🔮 <b>Прогноз</b>\n" + "\n".join(digest_meta["fb"]), messages[ix][1])
+        except Exception as e:
+            log("прогноз моря: сбой %s: %s" % (type(e).__name__, e))
     if digest_meta:
         verdict = None
-        for ln_ in messages[digest_meta["idx"]][0].split("\n")[1:2]:
+        sea_cap = None
+        for ln_ in messages[digest_meta["idx"]][0].split("\n")[1:3]:
             if ln_.startswith("<i>") and ln_.endswith("</i>"):
                 verdict = ln_
+            elif ln_.startswith("🌊"):
+                sea_cap = ln_
         cap = ["🏛 <b>Сводка ГМЦ</b>, наблюдения %s" % hhmm(digest_meta["sy"]["time"])]
         if verdict:
             cap.append(verdict)
+        if sea_cap:
+            cap.append(sea_cap)
         if digest_meta["fb"]:
             cap.append("")
             cap.append("🔮 <b>Прогноз</b>")
