@@ -169,6 +169,8 @@ def compute(pos_dir):
             if not r_.get("n0"): r_["n0"] = min_notional(r_.get("sym"), r_.get("entry"), FM, buf)     # записи журнала до перехода на минимальные ставки
     for key in list(allr):                           # запись, ушедшая из shadow.json и не закрытая, не учитывается
         if key not in saved and key not in live: allr.pop(key)
+    for key in list(allr):                           # старт баланса t0: более ранние сделки журнала не считаются (остаются в файле)
+        if (allr[key].get("t_in") or 0) < t0: allr.pop(key)
     PRE5 = [r for r in allr.values() if r.get("tf") == "5m"]      # 5m: свой раздел, в общий баланс не входит
     pred, (skip_tf, skip_rg, flat_tfs, brk_tfs) = skip_pred(cfg, scfg)
     for key in list(allr):                           # правила отбора баланса (как у фильтров бота) для всех линий
