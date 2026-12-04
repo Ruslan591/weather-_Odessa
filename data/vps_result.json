@@ -1,7 +1,7 @@
 {
-  "task_id": "dep1204c",
+  "task_id": "brfix1204a",
   "returncode": 0,
-  "stdout": "weather_tg_channel http=200 size=65470\nweather_tg_ai http=200 size=47652\nweather_tg_issue http=200 size=53154\nweather_tg_outlook http=200 size=12651\nweather_tg_board http=200 size=14265\nIMPORT OK True 100.0\n",
+  "stdout": "fetch http=200 size=7736\n--- diff VPS vs new:\n158c158,159\n<             cmd, shell=True, capture_output=True, text=True, timeout=timeout\n---\n>             # errors=\"replace\": битый UTF-8 в выводе (обрезанный cut/tr русский текст) раньше ронял мост на каждом запуске cron\n>             cmd, shell=True, capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=timeout\nchanged_lines=3\n--- old call:\nUnicodeDecodeError: 'utf-8' codec can't decode byte 0xd0 in position 0: unexpected end of data\n--- new call:\n'�'\ncp: warning: behavior of -n is non-portable and may change in future; use --update=none instead\nREPLACED\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-04T21:34:03Z"
+  "completed_at_utc": "2026-12-04T21:57:02Z"
 }
