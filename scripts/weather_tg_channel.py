@@ -359,7 +359,7 @@ def now_summary(ok):
     parts = []
     t = med("temp")
     if t is not None:
-        parts.append("%s °C" % f0(t))
+        parts.append("%s °C" % tsg(t))
     w = med("wind")
     if w is not None:
         items = [(s["dir"], s["wind"]) for s in ok if s.get("dir") is not None and s.get("wind") is not None]
@@ -395,6 +395,13 @@ def notify_models(env, title=""):
         usg.tg_send(env, chat, text)
     except Exception as e:
         log("служебный канал: %s" % type(e).__name__)
+
+
+def tsg(x, nd=0):
+    """Абсолютная температура со знаком: +7 / −3 / 0 (плюс для положительных, настоящий минус)."""
+    r = round(x, nd)
+    s = ("%.1f" % abs(r)).replace(".", ",") if nd else "%d" % abs(r)
+    return "+" + s if r > 0 else ("−" + s if r < 0 else "0")
 
 
 def degc(text):
@@ -682,7 +689,7 @@ def front_text(fo):
     parts = []
     if fo["kind"] in ("cold", "warm") and fo["dT"] is not None:
         parts.append("%s температуры на ~%s °C (до %s °C к %s)" % (
-            "понижение" if fo["dT"] < 0 else "повышение", f0(abs(fo["dT"])), f0(fo["T_after"]),
+            "понижение" if fo["dT"] < 0 else "повышение", f0(abs(fo["dT"])), tsg(fo["T_after"]),
             hhmm(fo["t_after"])))
         if fo["dir_after"] is not None:
             parts.append("ветер повернёт на %s" % compass_word(fo["dir_after"]))
@@ -825,7 +832,7 @@ def official_lines(sy, now):
     L = [head]
     p1 = []
     if sy["temp"] is not None:
-        p1.append("🌡 %s °C" % f1(sy["temp"]))
+        p1.append("🌡 %s °C" % tsg(sy["temp"], 1))
     if sy["rh"] is not None:
         p1.append("влажность %s%%" % f0(sy["rh"]))
     if sy["p_sea"] is not None:
@@ -879,7 +886,7 @@ def private_lines(ok, raining, gusty, now, epi):
     temps = sorted(s["temp"] for s in ok if s["temp"] is not None)
     if temps:
         lo, hi = temps[0], temps[-1]
-        parts.append("🌡 %s °C" % (f0(lo) if round(lo) == round(hi) else "%s…%s" % (f0(lo), f0(hi))))
+        parts.append("🌡 %s °C" % (tsg(lo) if round(lo) == round(hi) else "%s…%s" % (tsg(lo), tsg(hi))))
     ws = [s for s in ok if s.get("wind") is not None]
     if ws:
         items = [(s["dir"], s["wind"]) for s in ws if s.get("dir") is not None]
@@ -1190,7 +1197,7 @@ def main():
         if abs(m) >= T_CHANGE_C:
             cur = statistics.median([s["temp"] for s in ok if s["temp"] is not None])
             alerts.append(("🌡 <b>Резкое изменение температуры:</b> %s °C за час (сейчас %s °C).\n🕐 %s" % (
-                ("+" if m > 0 else "−") + f1(abs(m)), f0(cur), hhmm(now)), False))
+                ("+" if m > 0 else "−") + f1(abs(m)), tsg(cur), hhmm(now)), False))
             an["t"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     if "--card" in args:   # тест карточек: PWS и ГМЦ (если есть) отправляются в канал, состояние не сохраняется
