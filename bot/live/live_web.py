@@ -21,7 +21,7 @@ SNAP = "http://127.0.0.1:%s/api/claude" % os.environ.get("ACCT_PORT", "18102")
 BWS = "wss://data-stream.binance.vision/stream"
 REST = "https://data-api.binance.vision/api/v3/ticker/price"
 KL = "https://data-api.binance.vision/api/v3/klines"
-IVS = {"1s": 1000, "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000}
+IVS = {"1s": 1000, "1m": 60000, "5m": 300000, "15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 7200000, "4h": 14400000, "6h": 21600000, "1d": 86400000}
 MAXC = 3
 
 
@@ -126,15 +126,72 @@ ORD_F = ("id", "sym", "side", "price", "stop", "tp", "atr", "line_px", "live1m",
 SH_V1 = ("id", "sym", "side", "kind", "tf", "entry", "stop", "tp", "t_in", "t_out", "exit", "reason", "net_pct", "r_mult", "mfe", "mae", "status", "rr")
 
 
+def _dump_bal(bl):    # BALFILE_V1: линии баланса ③④⑤ (ids, строки сделок, открытые) для tg_chron (хроника в Telegram)
+    try:
+        if not bl: return
+        o = {"t": int(time.time() * 1000), "start": bl.get("start"), "risk_cap": bl.get("risk_cap"), "skip_syms": bl.get("skip_syms"),
+             "lines": {l["k"]: {"ids": l.get("ids"), "tl": l.get("tl"), "open_list": l.get("open_list")} for l in bl.get("lines", []) if l.get("k") in ("l3", "l2", "l1")}}
+        p = "/opt/trading-bot/live/data/bal_lines.json"; tmp = p + ".tmp"
+        json.dump(o, open(tmp, "w"), ensure_ascii=False); os.replace(tmp, p)
+    except Exception as e: log("bal_lines: %s" % e)
+
+
 def _evc(ev):
     """События сопровождения тени для графика панели (компактно, не больше 40 последних)."""
     out = []
     for e in (ev or [])[-40:]:
-        if isinstance(e, dict): out.append({k: e[k] for k in ("t", "k", "old", "new", "px", "frac", "reason", "stop_from", "stop_to", "n") if k in e})
+        if isinstance(e, dict): out.append({k: e[k] for k in ("t", "k", "old", "new", "px", "frac", "reason", "stop_from", "stop_to", "n", "base") if k in e})
     return out
 
 
 _BSC = {}
+
+
+def _cf_ev(c):
+    """События сопровождения из полей позиции (tl: БУ, старт трейла, подтяжка стопа; parts: частичные закрытия), если it.ev пуст."""
+    out = []
+    if not isinstance(c, dict): return out
+    for e in c.get("tl") or []:
+        if e.get("k") in ("be", "trail_start", "stop") and isinstance(e.get("new"), (int, float)): out.append({"t": e.get("t"), "k": e["k"], "old": e.get("old"), "new": e["new"]})
+    for q in c.get("parts") or []:
+        out.append({"t": q.get("t"), "k": "tp1", "px": q.get("px"), "frac": q.get("frac")})
+    out.sort(key=lambda x: x.get("t") or 0)
+    return out
+
+
+_FEE_OUT = 0.05   # % taker на выходе остатка (как pos.FEE); проскальзывание SLIP в базу не входит
+
+
+def _add_base(ev, c):
+    """Базовая цена остатка после каждого частичного закрытия, с комиссиями: цена выхода остатка по рынку/стопу, при которой итог сделки в журнале = 0.
+    Как на Bitfinex: (затраты - выручка) / остаток; формула по pos.close: parts_c + rem*(side*(X/entry-1)*100 - (fee_in + fee_out)) = 0."""
+    try:
+        parts = sorted((c or {}).get("parts") or [], key=lambda q: q.get("t") or 0)
+        if not parts: return ev
+        side = 1 if c.get("side") == "long" else -1
+        fi = c.get("fee_in", 0.05); cum = 0.0; rem = 1.0; bases = []
+        for q in parts:
+            cum += q.get("contrib_pct") or 0; rem -= q.get("frac") or 0
+            if rem <= 1e-9: break
+            bases.append(c["entry"] * (1 + side * (fi + _FEE_OUT - cum / rem) / 100))
+        k = 0
+        for e in ev:
+            if e.get("k") == "tp1" and k < len(bases): e["base"] = bases[k]; k += 1
+    except Exception: pass
+    return ev
+
+
+def _real_ev(p):
+    """События реальной позиции для графика: частичные закрытия (parts, с базой) и перенос стопа (stop_hist)."""
+    out = []
+    try:
+        for q in p.get("parts") or []:
+            out.append({"t": q.get("t"), "k": "tp1", "px": q.get("px"), "frac": q.get("frac")})
+        for h in p.get("stop_hist") or []:
+            if isinstance(h.get("to"), (int, float)): out.append({"t": h.get("t"), "k": "stop", "old": h.get("from"), "new": h["to"]})
+        out.sort(key=lambda x: x.get("t") or 0)
+        return _add_base(out, p) or None
+    except Exception: return None
 
 
 def build_shadow():
@@ -157,8 +214,12 @@ def build_shadow():
              "t_in": src.get("t_in") or i.get("t0"), "t_out": cl.get("t_out") if done else None, "exit": cl.get("exit") if done else None, "reason": cl.get("reason") if done else None,
              "net_pct": cl.get("net_pct") if done else None, "r_mult": (cl.get("r_mult") if done else None) if st != "filtered" else None, "cf_r": cf.get("r_mult") if (st == "filtered" and done) else None,
              "mfe": i.get("mfe_r"), "mae": i.get("mae_r"), "why": i.get("why"), "tries": o.get("live1m_tries"), "rr": pl.get("rr"),
-             "ch": {k: ch[k] for k in ("upper", "lower", "type") if k in ch} or None, "var": i.get("var") or "A", "reg": i.get("reg"), "sn": i.get("sn") or ((i.get("ref") or i["id"]) if i.get("var") == "B" else i["id"]), "ev": _evc(i.get("ev"))}
+             "ch": {k: ch[k] for k in ("upper", "lower", "type") if k in ch} or None, "var": i.get("var") or "A", "reg": i.get("reg"), "sn": i.get("sn") or ((i.get("ref") or i["id"]) if i.get("var") == "B" else i["id"]), "ev": _add_base(_evc(i.get("ev") or _cf_ev(cl)), cl)}
         r["cfs"] = cf.get("status") if st == "filtered" else None      # состояние условной сделки: идёт или закрыта
+        if cl and not done: r["stop_now"] = cl.get("stop"); r["armed"] = cl.get("armed"); r["be"] = cl.get("be_px"); r["lock"] = cl.get("lock_px")   # SHLIVE_V1: живой стоп тени для графика
+        if cl and done: r["be"] = cl.get("be_px"); r["lock"] = cl.get("lock_px")      # БУ и лок закрытой тени тоже на графике
+        try: r["n0"] = SL.n0_for(i.get("sym"), r.get("entry")) if SL else None   # LEDMIN_V1: минимальный нотионал монеты для строки списка
+        except Exception: r["n0"] = None
         if EC and src:      # цель на графике = цель движка (exit_cfg), план остаётся в tp_plan
             try:
                 pp = dict(src); pp.setdefault("side", i.get("side")); pp.setdefault("entry", r["entry"])
@@ -199,15 +260,15 @@ def derive(snap):
                           "atr": L.get("atr") or w.get("atr"), "state": w.get("state"), "nb": w.get("n_beyond"), "ct": w.get("ctype"), "st": w.get("status"), "upd": w.get("updates"), "tf": w.get("t_follow") or w.get("created"), "ch": w.get("chan"), "keep": bool(w.get("keep"))})
     watch = watch[-20:]
     s = snap if isinstance(snap, dict) else {}
-    st = {"t": "state", "acc": s.get("account"), "open": [dict({k: p.get(k) for k in OPEN_F}, ch=CHANS.get(p.get("order_id"))) for p in (s.get("open") or [])], "pend": pend, "watch": watch,
+    st = {"t": "state", "acc": s.get("account"), "open": [dict({k: p.get(k) for k in OPEN_F}, ch=CHANS.get(p.get("order_id")), ev=_real_ev(p)) for p in (s.get("open") or [])], "pend": pend, "watch": watch,
           "b1": b1, "reg": reg, "slots": sl, "mode": mode, "mx": float(lc.get("max_dist_atr", 0.9)) if lc.get("enabled", True) else None}
-    syms = {"BTCUSDT"} | {p["sym"] for p in st["open"]} | {o["sym"] + "USDT" for o in pend} | {w["sym"] + "USDT" for w in watch} | {x["sym"] + "USDT" for x in [y for y in build_shadow() if y["status"] == "open"][:6]}
+    syms = {"BTCUSDT"} | {p["sym"] for p in st["open"]} | {o["sym"] + "USDT" for o in pend} | {w["sym"] + "USDT" for w in watch} | {x["sym"] + "USDT" for x in [y for y in build_shadow() if y["status"] == "open" or (y["status"] == "filtered" and y.get("cfs") not in (None, "closed"))][:8]}
     return st, set(list(syms)[:30])
 
 
 def build_arch(snap):
     c = (snap or {}).get("closed") if isinstance(snap, dict) else None
-    out = [{k: p.get(k) for k in CLOSED_F} for p in (c or []) if p.get("t_out")]
+    out = [dict({k: p.get(k) for k in CLOSED_F}, ev=_real_ev(p)) for p in (c or []) if p.get("t_out")]
     out.sort(key=lambda x: x["t_out"], reverse=True); return out
 
 
@@ -243,6 +304,7 @@ async def state_loop(app):
                 bl = await loop.run_in_executor(None, SL.compute, POS) if SL else None
                 bsig = json.dumps(bl, sort_keys=True, ensure_ascii=False, default=str)
                 if bsig != ST.get("bsig"): ST["bsig"] = bsig; ST["bal"] = bl; await bcast({"t": "bal", "a": bl})
+                if bsig != ST.get("bsig_f"): ST["bsig_f"] = bsig; _dump_bal(bl)
             except Exception as e: log("bal: %s" % e)
             try:    # LIVE_BAL: пары открытых сделок баланса и строк теней (в списках sym без USDT): подписка на поток цен + REST раз в 5 с как запасной путь
                 _ls = set()
