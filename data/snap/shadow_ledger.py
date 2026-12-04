@@ -169,6 +169,7 @@ def compute(pos_dir):
             if not r_.get("n0"): r_["n0"] = min_notional(r_.get("sym"), r_.get("entry"), FM, buf)     # записи журнала до перехода на минимальные ставки
     for key in list(allr):                           # запись, ушедшая из shadow.json и не закрытая, не учитывается
         if key not in saved and key not in live: allr.pop(key)
+    PRE5 = [r for r in allr.values() if r.get("tf") == "5m"]      # 5m: свой раздел, в общий баланс не входит
     pred, (skip_tf, skip_rg, flat_tfs, brk_tfs) = skip_pred(cfg, scfg)
     for key in list(allr):                           # правила отбора баланса (как у фильтров бота) для всех линий
         r = allr[key]
@@ -206,14 +207,15 @@ def compute(pos_dir):
     except Exception: pass
     try:        # раздел баланса на каждый таймфрейм из shadow_cfg.tfs (после отбора баланса, правила как у ④: 1 на монету, не больше 2 в сторону)
         order = ["5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"]; tl_ = [str(x) for x in (scfg.get("tfs") or [])]
-        ctf = [t for t in order if t in tl_ and t not in skip_tf] + [t for t in tl_ if t not in order and t not in skip_tf]
+        ctf = [t for t in order if t in tl_ and (t not in skip_tf or t == "5m")] + [t for t in tl_ if t not in order and t not in skip_tf]
         nums = "⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"; cols = ["#4cc9f0", "#f72585", "#b8f2e6", "#ffd166", "#06d6a0", "#ef476f", "#8338ec", "#fb8500", "#90be6d", "#577590"]
         for i_, tf_ in enumerate(ctf[:len(nums)]):
-            GT = [r_ for r_ in (N + TST) if r_.get("tf") == tf_]
+            GT = ([r_ for r_ in PRE5 if str(r_.get("sym") or "").upper().replace("USDT", "") not in skip_syms] if tf_ == "5m" else [r_ for r_ in (N + TST) if r_.get("tf") == tf_])
             ex_ = []
             if tf_ in flat_tfs: ex_.append("без flat")
             if tf_ in brk_tfs: ex_.append("без пробоев")
             if tf_ in test_tfs: ex_.append("тестовый: в общий баланс ①-⑦ не входит")
+            if tf_ == "5m": ex_.append("в общий баланс ①-⑦ не входит")
             lines.append(dict(k="t_" + tf_, num=nums[i_], col=cols[i_ % len(cols)], title="Таймфрейм " + tf_, desc="только сделки " + tf_ + (" (" + ", ".join(ex_) + ")" if ex_ else "") + "; правила как у ④: 1 на монету, не больше 2 в сторону", name="таймфрейм " + tf_, **_simulate(GT, start, stake, lev, slot_eq, min_slots, one_sym, 2, grow, rcap))); TR["t_" + tf_] = (GT, one_sym, 2)
     except Exception: pass
     for ln in lines:
