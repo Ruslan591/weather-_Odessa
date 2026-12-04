@@ -1,1 +1,1 @@
-{"task_id": "an3_1796366595", "cmd": "{ cat /opt/trading-bot/positions_regr/shadow_cfg.json; echo; cat /opt/trading-bot/positions_regr/shadow_bal.json; echo; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "an4_1796368602", "cmd": "{ systemctl cat live-web 2>&1 | grep -E 'ExecStart|WorkingDir|Environment'; ls -la /opt/trading-bot/live/ ; grep -rl -E 'test_tfs' /opt/trading-bot --include=*.py --include=*.html 2>/dev/null | head; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
