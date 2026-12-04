@@ -681,12 +681,12 @@ def verdict(digest_text, recent, log, now_local=None):
     facts = re.sub(r"<[^>]+>", "", digest_text)
     sun, dark = sun_context(now_local) if now_local else ("", False)
     m_t = re.search(r"наблюдения\s+(\d{1,2}):(\d{2})", facts)
-    m_c = re.search(r"🌡\s*([-−]?\d+(?:,\d+)?)\s*°C", facts)
+    m_c = re.search(r"🌡\s*([-−+]?\d+(?:,\d+)?)\s*°C", facts)
     wind = _wind_phrase(facts)
     prefix = ""
     if m_t and m_c:
         import random
-        tv_ = float(m_c.group(1).replace("−", "-").replace(",", "."))
+        tv_ = float(m_c.group(1).replace("−", "-").replace("+", "").replace(",", "."))
         ts_ = ("%.1f" % abs(tv_)).replace(".", ",")
         ts_ = "+" + ts_ if tv_ > 0 else ("−" + ts_ if tv_ < 0 else "0")
         prefix = "На %d:%s %s %s°C," % (int(m_t.group(1)), m_t.group(2), random.choice(("за окном", "на улице")), ts_)
