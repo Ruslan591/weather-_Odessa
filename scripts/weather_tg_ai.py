@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Общий слой Gemini для канала: вердикт к сводке ГМЦ и практическая строка к тревогам.
+"""Общий слой моделей для канала (первым Claude Haiku 5.5, запасные Gemini): вердикт к сводке ГМЦ и практическая строка к тревогам.
 
 Модуль самодостаточный (не импортирует остальные weather_tg_*), чтобы его могли подключать и лента, и выпуски.
 Ключ GEMINI_API_KEY берётся из .env основного пайплайна. Общий бюджет времени на запуск задаётся budget(сек),
@@ -230,6 +230,25 @@ def anthropic_key():
     return os.environ.get("ANTHROPIC_API_KEY")
 
 
+CLAUDE_MODEL = "claude-haiku-5-5"
+
+
+def have_model():
+    """Есть ли хоть один ключ (Claude или Gemini)."""
+    return bool(anthropic_key() or gemini_key())
+
+
+def _claude_block(model, code, body):
+    """Блокировка Claude после сбоя, чтобы каждый пост не ждал заведомо мёртвый вызов: нет денег/ключ 30 мин, лимит 3 мин, прочее 2 мин."""
+    low = (body or "").lower()
+    if code in (401, 402, 403) or "credit" in low or "billing" in low:
+        set_block(model, time.time() + 1800)
+    elif code == 429:
+        set_block(model, time.time() + 180)
+    else:
+        set_block(model, time.time() + 120)
+
+
 def claude_json(model, max_tokens=1500):
     """Фабрика CALLER для Claude: возвращает функцию (system, prompt) -> (dict, model)."""
     def call(system, prompt):
@@ -248,7 +267,14 @@ def claude_json(model, max_tokens=1500):
             eb = e.read().decode("utf-8", "ignore")[:160]
             log_request(model, e.code)
             log_detail({"model": model, "status": e.code, "ms": int((time.time() - t0) * 1000), "err": eb})
+            _claude_block(model, e.code, eb)
             raise RuntimeError("%s HTTP %s %s" % (model, e.code, eb))
+        except Exception as e:
+            log_request(model, "ERR")
+            _claude_block(model, 0, "")
+            raise RuntimeError("%s %s" % (model, str(e)[:100]))
+        if blocked_until(model):
+            set_block(model, None)
         txt = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
         u = resp.get("usage", {})
         USAGE.append((model, u.get("input_tokens", 0), u.get("output_tokens", 0)))
@@ -272,24 +298,29 @@ def env_flag(name):
 
 
 def _smart_call_raw(system, prompt):
-    """Порядок моделей: Gemini 4 Hydrogen, затем 3.8 Flash, затем 3.5 Flash; если квота/сбой и в .env CHANNEL_CLAUDE_FALLBACK=true, то Claude Haiku 5.5 (копейки);
-    затем Gemini 2.5 Flash (качество ниже). Без флага Claude не используется и ничего не тратится."""
+    """Порядок моделей (решение пользователя 05.12.2026): 1) Claude Haiku 5.5; 2) Gemini 4 Hydrogen, 3.8 Flash, 3.5 Flash; 3) Gemini 2.5 Flash (качество ниже).
+    Claude при сбое или отсутствии денег на счёте блокируется (_claude_block) и на это время пропускается, посты идут через Gemini.
+    Выключатель Claude: CHANNEL_CLAUDE_OFF=true в .env."""
     key = gemini_key()
     errs = []
     del ERRS[:]
+    if anthropic_key() and not env_flag("CHANNEL_CLAUDE_OFF"):
+        bu = blocked_until(CLAUDE_MODEL)
+        if bu > time.time():
+            ERRS.append("%s пропущена (блок ещё %d мин)" % (CLAUDE_MODEL, int((bu - time.time()) // 60) + 1))
+        else:
+            try:
+                return claude_json(CLAUDE_MODEL)(system, prompt)
+            except Exception as e:
+                errs.append(str(e)[:80])
+                ERRS.append(str(e)[:120])
     if key:
         try:
-            # gemini-4-hydrogen отвечает на бесплатной квоте ключа (проверено 25.11.2026), текст богаче; затем 3.5 flash
+            # gemini-4-hydrogen отвечает на бесплатной квоте ключа (проверено 25.11.2026), текст богаче; затем 3.8 и 3.5 flash
             return gemini_json(system, prompt, key, per_try=90, chain=[("gemini-4-hydrogen", None), ("gemini-3.8-flash", {"thinkingLevel": "low"}), ("gemini-3.5-flash", {"thinkingLevel": "low"})])
         except Exception as e:
             errs.append(str(e)[:80])
             ERRS.append(str(e)[:120])
-    if env_flag("CHANNEL_CLAUDE_FALLBACK"):
-        try:
-            return claude_json("claude-haiku-5-5")(system, prompt)
-        except Exception as e:
-            errs.append(str(e)[:80])
-    if key:
         try:
             return gemini_json(system, prompt, key, chain=[("gemini-2.5-flash", None)])
         except Exception as e:
@@ -599,16 +630,15 @@ def check(text, facts, max_len, dark=False, extra_banned=()):
 def _ask(system, prompt, field, facts, max_len, log, dark=False, extra_banned=()):
     global PURPOSE
     PURPOSE = field
-    key = gemini_key()
-    if not key and not CALLER:
-        log("ai: нет ключа Gemini")
+    if not have_model() and not CALLER:
+        log("ai: нет ключей моделей")
         return None
     p = prompt
     for attempt in (1, 2):
         try:
             art, model = CALLER(system, p) if CALLER else smart_call(system, p)
         except Exception as e:
-            log("ai: Gemini ошибка: %s" % e)
+            log("ai: ошибка моделей: %s" % e)
             return None
         txt = fix_text(str(art.get(field, "")).strip())
         probs = check(txt, facts, max_len, dark, extra_banned)
