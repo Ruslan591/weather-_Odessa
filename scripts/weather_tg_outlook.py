@@ -159,7 +159,7 @@ def seg_facts(label, a, b, hours, extra):
 
 
 def _t(v):
-    return "+%d" % v if v > 0 else "%d" % v
+    return "+%d" % v if v > 0 else ("−%d" % abs(v) if v < 0 else "0")
 
 
 def temp_range(a, b):
