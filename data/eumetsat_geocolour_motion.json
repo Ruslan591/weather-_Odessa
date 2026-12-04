@@ -55,57 +55,47 @@
   "cloud_mass_compass": "СВ",
   "cloud_mass_area_km2": 182769,
   "target_confirmation": {
-    "confirmed": true,
-    "target_id": 4,
-    "target_area_km2": 294.9,
-    "roi_cloud_fraction": 0.872,
-    "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
+    "confirmed": null,
+    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 1.0,
+      "roi_cloud_fraction": 0.99,
       "confirmed": true
     },
     {
       "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 0.979,
+      "roi_cloud_fraction": 1.0,
       "confirmed": true
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.953,
+      "roi_cloud_fraction": 0.986,
       "confirmed": true
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_cloud_fraction": 0.752,
+      "roi_cloud_fraction": 0.935,
       "confirmed": true
     },
     {
-      "target_id": 6,
-      "available": true,
-      "roi_cloud_fraction": 0.685,
-      "confirmed": true
-    }
-  ],
-  "local_analysis_all": [
-    {
       "target_id": 4,
       "available": true,
-      "roi_cloud_fraction": 0.872,
+      "roi_cloud_fraction": 0.841,
       "confirmed": true
     },
     {
       "target_id": 5,
       "available": true,
-      "roi_cloud_fraction": 0.711,
+      "roi_cloud_fraction": 0.734,
       "confirmed": true
     }
   ],
+  "local_analysis_all": [],
   "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
 }
