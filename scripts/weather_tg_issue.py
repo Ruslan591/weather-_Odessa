@@ -289,7 +289,7 @@ def sea_facts(now):
             day_ago = round(raw - bias, 1) - round(v - bias, 1)
     return {"sst": sst, "d24": day_ago, "wave": last.get("waveH"), "wave_dir": last.get("waveDir"), "period": last.get("wavePeriod"),
             "swell": last.get("swellH"), "wind": last.get("seaWindSpeed"), "gust": last.get("seaWindGust"), "wind_dir": last.get("seaWindDir"),
-            "corrected": bias is not None}
+            "corrected": bias is not None, "bias": bias}
 
 
 def sea_line(sea):
@@ -307,6 +307,26 @@ def sea_line(sea):
         bits.append(("%s ветер над морем %s м/с" % (ch.compass_word(sea["wind_dir"]), ch.f0(sea["wind"]))) if sea["wind_dir"] is not None
                     else "ветер над морем %s м/с" % ch.f0(sea["wind"]))
     return "🌊 Море: " + ", ".join(bits) + "."
+
+
+def sea_wind_word(w):
+    return "слабый" if w < 5 else "умеренный" if w < 9 else "сильный"
+
+
+def sea_now_line(sea):
+    """Текущее море к посту ГМЦ (после вердикта): «🌊 На море умеренное волнение, высота волн 0,6 м, ветер слабый, 4 м/с, температура воды +5,5°C.» None, если данных нет."""
+    if not sea:
+        return None
+    bits = []
+    if sea["wave"] is not None:
+        bits.append("%s, высота волн %s м" % (wave_word(sea["wave"]), ch.f1(sea["wave"])))
+    if sea["wind"] is not None:
+        bits.append("ветер %s, %s м/с" % (sea_wind_word(sea["wind"]), ch.f0(sea["wind"])))
+    if sea["sst"] is not None:
+        bits.append("температура воды %s°C" % tv(sea["sst"], 1))
+    if not bits:
+        return None
+    return "🌊 На море " + ", ".join(bits) + "."
 
 
 def sea_pro(sea):
