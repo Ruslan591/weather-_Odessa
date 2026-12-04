@@ -126,6 +126,7 @@ def collect(env, now):
         time.sleep(0.3)
         obs = [p for p in (ch.parse_obs(o) for o in (raw or [])) if p]
         obs.sort(key=lambda o: o["ts"])
+        ch.wet_flags(obs)   # очистка сбоев датчика осадков (ptot, dp, int)
         if obs and (now - obs[-1]["ts"]) < timedelta(hours=3):
             out[sid] = {"name": name, "obs": obs}
     return out
