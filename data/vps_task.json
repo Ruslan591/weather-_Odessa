@@ -1,1 +1,1 @@
-{"task_id": "diag152a", "cmd": "{ ls -la /opt/weather-tg/ ; grep -rn \"152\" /opt/weather-tg/*.log 2>/dev/null | tail -5; tail -n 40 /opt/weather-tg/channel.log 2>/dev/null; } 2>&1 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\"", "timeout": 120}
+{"task_id": "diag152b", "cmd": "{ sed -n 2195,2215p /opt/weather-tg/run.log; ls -la /opt/weather-tg/cache | tail -15; grep -l \"152\" /opt/weather-tg/cache/* 2>/dev/null | head; } 2>&1 | LC_ALL=C tr -cd \"\\11\\12\\40-\\176\"", "timeout": 120}
