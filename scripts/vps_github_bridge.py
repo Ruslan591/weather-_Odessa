@@ -155,7 +155,8 @@ def main() -> int:
 
     try:
         proc = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True, timeout=timeout
+            # errors="replace": битый UTF-8 в выводе (обрезанный cut/tr русский текст) раньше ронял мост на каждом запуске cron
+            cmd, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
         )
         result = {
             "task_id": task_id,
