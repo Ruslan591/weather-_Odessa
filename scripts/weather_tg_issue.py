@@ -706,8 +706,8 @@ def validate(art, facts, pro, parts):
 def ai_text(kind, parts, ist):
     """Публицистический текст от Gemini с проверкой; None при неудаче (тогда шаблон)."""
     key = gemini_key()
-    if not USE_GEMINI or not (key or ai.CALLER):
-        ch.log("issue: Gemini выключен или нет ключа, шаблон")
+    if not USE_GEMINI or not (key or ai.have_model() or ai.CALLER):
+        ch.log("issue: ИИ выключен или нет ключа, шаблон")
         return None
     facts = re.sub(r"<[^>]+>", "", parts["facts"])
     try:
