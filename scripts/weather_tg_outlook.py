@@ -4,7 +4,7 @@
 Горизонт по часу выхода поста (местное время, сроки ГМЦ 02,05,08,11,14,17,20,23):
   08-14 -> до конца суток;  15-22 -> вечер и завтра;  23, 02, 05 -> остаток ночи и завтра.
 Данные: Ансамбль (температура, ветер, порывы, осадки, код погоды) + Open-Meteo (облачность, видимость, влажность)
-+ море из weather_tg_issue.sea_facts. Видимость всегда не ниже 0. Текст пишет ИИ, при неудаче собирается шаблон.
++ прогноз моря из Open-Meteo Marine (волны, вода с поправкой ГМЦ ЧАМ из weather_tg_issue.sea_facts). Видимость всегда не ниже 0. Текст пишет ИИ, при неудаче собирается шаблон.
 """
 import json
 import urllib.request
@@ -14,6 +14,8 @@ import weather_tg_ai as ai
 
 OM_URL = ("https://api.open-meteo.com/v1/forecast?latitude=46.43&longitude=30.74&hourly=cloud_cover,visibility,"
           "relative_humidity_2m&timezone=Europe%2FKyiv&forecast_days=5")
+MARINE_URL = ("https://marine-api.open-meteo.com/v1/marine?latitude=46.35&longitude=30.90"
+              "&hourly=wave_height,sea_surface_temperature&timezone=Europe%2FKyiv&forecast_days=3")
 SNOW_CODES = {71, 73, 75, 77, 85, 86}
 MAX_LEN = {"day": 330, "evening": 420, "night": 380}
 
@@ -40,6 +42,56 @@ def fetch_extra(log):
     except Exception as e:
         log("outlook: Open-Meteo недоступен (%s)" % type(e).__name__)
         return {}
+
+
+def fetch_marine(log):
+    """{ 'YYYY-MM-DDTHH': (высота волн м, температура воды модели °C) } из Open-Meteo Marine (прогноз, точка как в marine_history); пусто при сбое."""
+    try:
+        with urllib.request.urlopen(MARINE_URL, timeout=20) as r:
+            d = json.load(r)["hourly"]
+        return {t[:13]: (d["wave_height"][i], d["sea_surface_temperature"][i]) for i, t in enumerate(d["time"])}
+    except Exception as e:
+        log("outlook: Open-Meteo Marine недоступен (%s)" % type(e).__name__)
+        return {}
+
+
+def sea_forecast_line(kind, lnow, now, log):
+    """«🌊 Море: до конца суток волны до 0,8 м, умеренное волнение, вода +5,5°C; завтра ...» по тем же отрезкам, что и прогноз. None, если данных нет.
+    Температура воды: модель минус поправка по ГМЦ ЧАМ (как для текущего моря); без поправки температуру воды не пишем."""
+    marine = fetch_marine(log)
+    if not marine:
+        return None
+    import weather_tg_issue as iss
+    bias = None
+    try:
+        sea = iss.sea_facts(now)
+        bias = sea.get("bias") if sea else None
+    except Exception as e:
+        log("outlook: поправка моря недоступна (%s)" % type(e).__name__)
+    parts = []
+    for label, a, b in segments(kind, lnow):
+        ws, ss = [], []
+        t = a.replace(minute=0, second=0, microsecond=0)
+        while t < b:
+            e = marine.get(t.strftime("%Y-%m-%dT%H"))
+            if e:
+                if e[0] is not None:
+                    ws.append(e[0])
+                if e[1] is not None:
+                    ss.append(e[1])
+            t += timedelta(hours=1)
+        bits = []
+        if ws:
+            bits.append("волны до %s м, %s" % (ai_f1(max(ws)), iss.wave_word(max(ws))))
+        if ss and bias is not None:
+            bits.append("вода %s°C" % iss.tv(sum(ss) / len(ss) - bias, 1))
+        if bits:
+            parts.append("%s %s" % (label, ", ".join(bits)))
+    return ("🌊 Море: " + "; ".join(parts) + ".") if parts else None
+
+
+def ai_f1(x):
+    return ("%.1f" % x).replace(".", ",")
 
 
 def segments(kind, lnow):
@@ -136,7 +188,7 @@ def facts_text(segs, sea_line):
         p = ["%s:" % f["label"]]
         if f["tmin"] is not None:
             a, b = round(f["tmin"]), round(f["tmax"])
-            p.append("температура %s °C" % temp_range(a, b))
+            p.append("температура %s°C" % temp_range(a, b))
         if f["w"] is not None:
             p.append("%s ветер %d м/с, порывы до %d м/с" % (wind_word(f["w"]), round(f["w"]), round(f["g"] or f["w"])))
         cw = cloud_word(f["cloud"])
@@ -167,7 +219,7 @@ def template(facts):
 
 def ask_ai(facts, kind, recent, log, lnow):
     sys_ = ai.BASE + ("Дан краткосрочный прогноз по отрезкам времени. Напиши связный прогноз для горожанина: 2-3 предложения, "
-                      "по порядку отрезков, без перечисления всех цифр: главное про температуру, ветер, облачность, осадки, туман или дымку если они есть, и море одной фразой, если есть строка о море. "
+                      "по порядку отрезков, без перечисления всех цифр: главное про температуру, ветер, облачность, осадки, туман или дымку если они есть, и море одной фразой, если есть строка о море (это прогноз моря, текущее море не упоминай). "
                       "Скорость ветра пиши без слова «до» («ветер слабый, 2 м/с»), слово «до» ставь только перед порывами («порывы до 5 м/с»). Не упоминай купание и любые занятия на воде. Не пиши про сейчас, только про будущее. Формат ответа: только JSON {\"outlook\": \"...\"}.")
     pr = "ПРОГНОЗ ПО ОТРЕЗКАМ:\n%s\n" % facts
     if recent:
@@ -186,10 +238,9 @@ def outlook_lines(hours, now, state, log, use_ai=True):
         return None
     sea_line = None
     try:
-        import weather_tg_issue as iss
-        sea_line = iss.sea_line(iss.sea_facts(now))
+        sea_line = sea_forecast_line(kind, lnow, now, log)
     except Exception as e:
-        log("outlook: море недоступно (%s)" % type(e).__name__)
+        log("outlook: прогноз моря недоступен (%s)" % type(e).__name__)
     facts = facts_text(segs, sea_line)
     txt = None
     if use_ai:
