@@ -106,6 +106,10 @@ GUST_STEP = 4.0        # повторное предупреждение при 
 GUST_QUIET_POLLS = 3   # столько опросов подряд без порывов = эпизод окончен
 RAIN_MM_H = 0.1        # порог осадков, мм/ч
 RAIN_END_DRY = 3       # сухих сводок подряд для конца дождя
+RATE_MAX_MMH = 100.0   # выше этого интенсивность физически неправдоподобна для одной станции: сбой датчика, значение отбрасывается (04.12.2026: «Центр» 152,4 мм/ч)
+RATE_STUCK_MIN = 2.0   # precipRate от этого значения должен подтверждаться приростом precipTotal, иначе датчик завис
+RATE_STUCK_N = 3       # окно подтверждения, сводок (~15 мин)
+SOLO_HIGH_MMH = 20.0   # одиночная станция с такой интенсивностью объявляется только после 3 мокрых сводок подряд или при второй станции
 EP_GAP = 6             # допустимый сухой разрыв внутри одного дождя, сводок (~30 мин)
 CITY_WIDE_MIN = 3      # «по всему городу»: дождь в >= 3 районах и в более чем половине работающих станций
 STALE_MIN = 45         # станция без свежих данных считается офлайн (WU отдаёт данные с задержкой 15-20 мин)
@@ -225,24 +229,66 @@ def parse_obs(o):
     }
 
 
-def wet_flags(obs):
-    """Для каждой сводки: мокрая ли (rate >= порога или прирост precipTotal >= порога)."""
-    flags = []
+def clean_precip(obs):
+    """Защита от сбоев датчика осадков (идемпотентна). Сырой precipTotal хранится в o["ptot_raw"], o["ptot"] становится
+    скорректированным суточным итогом, o["dp"] прирост за сводку, o["rate_ok"] очищенная интенсивность, o["glitch"] причина отбраковки.
+    1) прирост за сводку, дающий интенсивность выше RATE_MAX_MMH, не засчитывается (скачок счётчика, 12,7 мм = 0,5 дюйма за 5 минут);
+    2) precipRate >= RATE_STUCK_MIN без прироста precipTotal за последние RATE_STUCK_N сводок считается зависшим и не учитывается."""
     prev = None
+    fixed = None
     for o in obs:
+        raw = o.get("ptot_raw", o["ptot"])
+        o["ptot_raw"] = raw
+        o["glitch"] = None
         d = 0.0
-        dt = None
-        if prev is not None:
-            dt = max((o["ts"] - prev["ts"]).total_seconds() / 3600.0, 5.0 / 60.0)
-            if o["ptot"] is not None and prev["ptot"] is not None:
-                d = o["ptot"] - prev["ptot"] if o["ptot"] >= prev["ptot"] else o["ptot"]
+        if raw is None:
+            o["dp"] = 0.0
+            o["ptot"] = None
+            prev = None if prev is None else prev
+            continue
+        if prev is None or prev["ptot_raw"] is None:
+            fixed = raw
+            o["dp"] = 0.0
+            o["ptot"] = fixed
+            prev = o
+            continue
+        dt_h = max((o["ts"] - prev["ts"]).total_seconds() / 3600.0, 5.0 / 60.0)
+        reset = raw < prev["ptot_raw"]
+        d = raw if reset else raw - prev["ptot_raw"]
+        if d / dt_h > RATE_MAX_MMH:
+            o["glitch"] = "jump %.1f mm" % d
+            d = 0.0
+        fixed = d if reset else (fixed or 0.0) + d
         o["dp"] = d
-        inten = o["rate"] or 0.0
+        o["ptot"] = fixed
+        o["dt_h"] = dt_h
+        prev = o
+    for i, o in enumerate(obs):
+        r = o["rate"] or 0.0
+        if r > RATE_MAX_MMH:
+            o["glitch"] = o["glitch"] or "rate %.1f" % r
+            r = 0.0
+        elif r >= RATE_STUCK_MIN:
+            win = obs[max(0, i - RATE_STUCK_N + 1): i + 1]
+            if sum(x["dp"] for x in win) < 0.1:
+                o["glitch"] = o["glitch"] or "stuck rate %.1f" % r
+                r = 0.0
+        o["rate_ok"] = r
+    return obs
+
+
+def wet_flags(obs):
+    """Для каждой сводки: мокрая ли (rate >= порога или прирост precipTotal >= порога), после clean_precip."""
+    clean_precip(obs)
+    flags = []
+    for o in obs:
+        d = o["dp"]
+        dt = o.get("dt_h")
+        inten = o["rate_ok"]
         if dt:
             inten = max(inten, d / dt)
         o["int"] = inten
-        flags.append((o["rate"] or 0.0) >= RAIN_MM_H or d >= RAIN_MM_H)
-        prev = o
+        flags.append(o["rate_ok"] >= RAIN_MM_H or d >= RAIN_MM_H)
     return flags
 
 
@@ -968,6 +1014,8 @@ def main():
             "ptot": last["ptot"],
             "ep": wet_episode(obs, flags),
             "wet2": len(flags) >= 2 and flags[-1] and flags[-2],
+            "wet3": len(flags) >= 3 and all(flags[-3:]),
+            "glitch": last.get("glitch"),
             "dryN": len(flags) >= RAIN_END_DRY and not any(flags[-RAIN_END_DRY:]),
         }
     ok = [s for s in st.values() if s["ok"]]
@@ -989,6 +1037,16 @@ def main():
     raining_ids = [sid for sid, s in st.items() if s["ok"] and rs.get(sid)]
     if raining_ids and all(sid in RAIN_UNRELIABLE for sid in raining_ids):
         raining_ids = []   # один ненадёжный датчик дождя не считается
+    for sid, s_ in st.items():
+        if s_.get("ok"):
+            gl = [o for o in s_["obs"][-6:] if o.get("glitch")]
+            if gl:
+                log("сбой датчика осадков %s: %s (%s)" % (sid, gl[-1]["glitch"], hhmm(gl[-1]["ts"])))
+    if len(raining_ids) == 1 and not state.get("rain_city"):
+        s1 = st[raining_ids[0]]
+        if s1["int"] >= SOLO_HIGH_MMH and not s1.get("wet3"):
+            log("одиночная станция %s %.1f мм/ч не подтверждена, ждём" % (raining_ids[0], s1["int"]))
+            raining_ids = []
     raining = [st[sid] for sid in raining_ids]
     gusty = sorted([s for s in ok if s["gust"] >= GUST_MS], key=lambda s: -s["gust"])
 
