@@ -210,7 +210,7 @@ def compute(pos_dir):
         ctf = [t for t in order if t in tl_ and (t not in skip_tf or t == "5m")] + [t for t in tl_ if t not in order and t not in skip_tf]
         nums = "⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"; cols = ["#4cc9f0", "#f72585", "#b8f2e6", "#ffd166", "#06d6a0", "#ef476f", "#8338ec", "#fb8500", "#90be6d", "#577590"]
         for i_, tf_ in enumerate(ctf[:len(nums)]):
-            GT = ([r_ for r_ in PRE5 if str(r_.get("sym") or "").upper().replace("USDT", "") not in skip_syms] if tf_ == "5m" else [r_ for r_ in (N + TST) if r_.get("tf") == tf_])
+            GT = ([r_ for r_ in PRE5 if str(r_.get("sym") or "").upper().replace("USDT", "") not in skip_syms and not (r_.get("kind") == "break" and "5m" in brk_tfs)] if tf_ == "5m" else [r_ for r_ in (N + TST) if r_.get("tf") == tf_])
             ex_ = []
             if tf_ in flat_tfs: ex_.append("без flat")
             if tf_ in brk_tfs: ex_.append("без пробоев")
