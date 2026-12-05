@@ -1,0 +1,813 @@
+"""Радио-выпуск ГМЦ («радиоэфир»): текст собирается кодом из SYNOP, станций города, моря и прогноза; случайны только формулировки.
+Решения пользователя 05.12.2026, шкалы и шаблон: docs/topics/weather_tg_channel.md.
+UTCI: многочлен из pythermalcomfort (MIT, Bröde et al.), вшит без numpy, Tmrt = Ta (без солнца)."""
+import math
+import random
+import re
+
+# ---------------------------------------------------------------- UTCI
+
+def _utci_poly(tdb, v, delta_t_tr, pa):
+    return (
+        tdb
+        + 0.607562052
+        + (-0.0227712343) * tdb
+        + (8.06470249 * (10 ** (-4))) * tdb * tdb
+        + (-1.54271372 * (10 ** (-4))) * tdb * tdb * tdb
+        + (-3.24651735 * (10 ** (-6))) * tdb * tdb * tdb * tdb
+        + (7.32602852 * (10 ** (-8))) * tdb * tdb * tdb * tdb * tdb
+        + (1.35959073 * (10 ** (-9))) * tdb * tdb * tdb * tdb * tdb * tdb
+        + (-2.25836520) * v
+        + 0.0880326035 * tdb * v
+        + 0.00216844454 * tdb * tdb * v
+        + (-1.53347087 * (10 ** (-5))) * tdb * tdb * tdb * v
+        + (-5.72983704 * (10 ** (-7))) * tdb * tdb * tdb * tdb * v
+        + (-2.55090145 * (10 ** (-9))) * tdb * tdb * tdb * tdb * tdb * v
+        + (-0.751269505) * v * v
+        + (-0.00408350271) * tdb * v * v
+        + (-5.21670675 * (10 ** (-5))) * tdb * tdb * v * v
+        + (1.94544667 * (10 ** (-6))) * tdb * tdb * tdb * v * v
+        + (1.14099531 * (10 ** (-8))) * tdb * tdb * tdb * tdb * v * v
+        + 0.158137256 * v * v * v
+        + (-6.57263143 * (10 ** (-5))) * tdb * v * v * v
+        + (2.22697524 * (10 ** (-7))) * tdb * tdb * v * v * v
+        + (-4.16117031 * (10 ** (-8))) * tdb * tdb * tdb * v * v * v
+        + (-0.0127762753) * v * v * v * v
+        + (9.66891875 * (10 ** (-6))) * tdb * v * v * v * v
+        + (2.52785852 * (10 ** (-9))) * tdb * tdb * v * v * v * v
+        + (4.56306672 * (10 ** (-4))) * v * v * v * v * v
+        + (-1.74202546 * (10 ** (-7))) * tdb * v * v * v * v * v
+        + (-5.91491269 * (10 ** (-6))) * v * v * v * v * v * v
+        + 0.398374029 * delta_t_tr
+        + (1.83945314 * (10 ** (-4))) * tdb * delta_t_tr
+        + (-1.73754510 * (10 ** (-4))) * tdb * tdb * delta_t_tr
+        + (-7.60781159 * (10 ** (-7))) * tdb * tdb * tdb * delta_t_tr
+        + (3.77830287 * (10 ** (-8))) * tdb * tdb * tdb * tdb * delta_t_tr
+        + (5.43079673 * (10 ** (-10))) * tdb * tdb * tdb * tdb * tdb * delta_t_tr
+        + (-0.0200518269) * v * delta_t_tr
+        + (8.92859837 * (10 ** (-4))) * tdb * v * delta_t_tr
+        + (3.45433048 * (10 ** (-6))) * tdb * tdb * v * delta_t_tr
+        + (-3.77925774 * (10 ** (-7))) * tdb * tdb * tdb * v * delta_t_tr
+        + (-1.69699377 * (10 ** (-9))) * tdb * tdb * tdb * tdb * v * delta_t_tr
+        + (1.69992415 * (10 ** (-4))) * v * v * delta_t_tr
+        + (-4.99204314 * (10 ** (-5))) * tdb * v * v * delta_t_tr
+        + (2.47417178 * (10 ** (-7))) * tdb * tdb * v * v * delta_t_tr
+        + (1.07596466 * (10 ** (-8))) * tdb * tdb * tdb * v * v * delta_t_tr
+        + (8.49242932 * (10 ** (-5))) * v * v * v * delta_t_tr
+        + (1.35191328 * (10 ** (-6))) * tdb * v * v * v * delta_t_tr
+        + (-6.21531254 * (10 ** (-9))) * tdb * tdb * v * v * v * delta_t_tr
+        + (-4.99410301 * (10 ** (-6))) * v * v * v * v * delta_t_tr
+        + (-1.89489258 * (10 ** (-8))) * tdb * v * v * v * v * delta_t_tr
+        + (8.15300114 * (10 ** (-8))) * v * v * v * v * v * delta_t_tr
+        + (7.55043090 * (10 ** (-4))) * delta_t_tr * delta_t_tr
+        + (-5.65095215 * (10 ** (-5))) * tdb * delta_t_tr * delta_t_tr
+        + (-4.52166564 * (10 ** (-7))) * tdb * tdb * delta_t_tr * delta_t_tr
+        + (2.46688878 * (10 ** (-8))) * tdb * tdb * tdb * delta_t_tr * delta_t_tr
+        + (2.42674348 * (10 ** (-10))) * tdb * tdb * tdb * tdb * delta_t_tr * delta_t_tr
+        + (1.54547250 * (10 ** (-4))) * v * delta_t_tr * delta_t_tr
+        + (5.24110970 * (10 ** (-6))) * tdb * v * delta_t_tr * delta_t_tr
+        + (-8.75874982 * (10 ** (-8))) * tdb * tdb * v * delta_t_tr * delta_t_tr
+        + (-1.50743064 * (10 ** (-9))) * tdb * tdb * tdb * v * delta_t_tr * delta_t_tr
+        + (-1.56236307 * (10 ** (-5))) * v * v * delta_t_tr * delta_t_tr
+        + (-1.33895614 * (10 ** (-7))) * tdb * v * v * delta_t_tr * delta_t_tr
+        + (2.49709824 * (10 ** (-9))) * tdb * tdb * v * v * delta_t_tr * delta_t_tr
+        + (6.51711721 * (10 ** (-7))) * v * v * v * delta_t_tr * delta_t_tr
+        + (1.94960053 * (10 ** (-9))) * tdb * v * v * v * delta_t_tr * delta_t_tr
+        + (-1.00361113 * (10 ** (-8))) * v * v * v * v * delta_t_tr * delta_t_tr
+        + (-1.21206673 * (10 ** (-5))) * delta_t_tr * delta_t_tr * delta_t_tr
+        + (-2.18203660 * (10 ** (-7))) * tdb * delta_t_tr * delta_t_tr * delta_t_tr
+        + (7.51269482 * (10 ** (-9))) * tdb * tdb * delta_t_tr * delta_t_tr * delta_t_tr
+        + (9.79063848 * (10 ** (-11)))
+        * tdb
+        * tdb
+        * tdb
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (1.25006734 * (10 ** (-6))) * v * delta_t_tr * delta_t_tr * delta_t_tr
+        + (-1.81584736 * (10 ** (-9))) * tdb * v * delta_t_tr * delta_t_tr * delta_t_tr
+        + (-3.52197671 * (10 ** (-10)))
+        * tdb
+        * tdb
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (-3.36514630 * (10 ** (-8))) * v * v * delta_t_tr * delta_t_tr * delta_t_tr
+        + (1.35908359 * (10 ** (-10)))
+        * tdb
+        * v
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (4.17032620 * (10 ** (-10)))
+        * v
+        * v
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (-1.30369025 * (10 ** (-9)))
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (4.13908461 * (10 ** (-10)))
+        * tdb
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (9.22652254 * (10 ** (-12)))
+        * tdb
+        * tdb
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (-5.08220384 * (10 ** (-9)))
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (-2.24730961 * (10 ** (-11)))
+        * tdb
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (1.17139133 * (10 ** (-10)))
+        * v
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (6.62154879 * (10 ** (-10)))
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (4.03863260 * (10 ** (-13)))
+        * tdb
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (1.95087203 * (10 ** (-12)))
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + (-4.73602469 * (10 ** (-12)))
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        + 5.12733497 * pa
+        + (-0.312788561) * tdb * pa
+        + (-0.0196701861) * tdb * tdb * pa
+        + (9.99690870 * (10 ** (-4))) * tdb * tdb * tdb * pa
+        + (9.51738512 * (10 ** (-6))) * tdb * tdb * tdb * tdb * pa
+        + (-4.66426341 * (10 ** (-7))) * tdb * tdb * tdb * tdb * tdb * pa
+        + 0.548050612 * v * pa
+        + (-0.00330552823) * tdb * v * pa
+        + (-0.00164119440) * tdb * tdb * v * pa
+        + (-5.16670694 * (10 ** (-6))) * tdb * tdb * tdb * v * pa
+        + (9.52692432 * (10 ** (-7))) * tdb * tdb * tdb * tdb * v * pa
+        + (-0.0429223622) * v * v * pa
+        + 0.00500845667 * tdb * v * v * pa
+        + (1.00601257 * (10 ** (-6))) * tdb * tdb * v * v * pa
+        + (-1.81748644 * (10 ** (-6))) * tdb * tdb * tdb * v * v * pa
+        + (-1.25813502 * (10 ** (-3))) * v * v * v * pa
+        + (-1.79330391 * (10 ** (-4))) * tdb * v * v * v * pa
+        + (2.34994441 * (10 ** (-6))) * tdb * tdb * v * v * v * pa
+        + (1.29735808 * (10 ** (-4))) * v * v * v * v * pa
+        + (1.29064870 * (10 ** (-6))) * tdb * v * v * v * v * pa
+        + (-2.28558686 * (10 ** (-6))) * v * v * v * v * v * pa
+        + (-0.0369476348) * delta_t_tr * pa
+        + 0.00162325322 * tdb * delta_t_tr * pa
+        + (-3.14279680 * (10 ** (-5))) * tdb * tdb * delta_t_tr * pa
+        + (2.59835559 * (10 ** (-6))) * tdb * tdb * tdb * delta_t_tr * pa
+        + (-4.77136523 * (10 ** (-8))) * tdb * tdb * tdb * tdb * delta_t_tr * pa
+        + (8.64203390 * (10 ** (-3))) * v * delta_t_tr * pa
+        + (-6.87405181 * (10 ** (-4))) * tdb * v * delta_t_tr * pa
+        + (-9.13863872 * (10 ** (-6))) * tdb * tdb * v * delta_t_tr * pa
+        + (5.15916806 * (10 ** (-7))) * tdb * tdb * tdb * v * delta_t_tr * pa
+        + (-3.59217476 * (10 ** (-5))) * v * v * delta_t_tr * pa
+        + (3.28696511 * (10 ** (-5))) * tdb * v * v * delta_t_tr * pa
+        + (-7.10542454 * (10 ** (-7))) * tdb * tdb * v * v * delta_t_tr * pa
+        + (-1.24382300 * (10 ** (-5))) * v * v * v * delta_t_tr * pa
+        + (-7.38584400 * (10 ** (-9))) * tdb * v * v * v * delta_t_tr * pa
+        + (2.20609296 * (10 ** (-7))) * v * v * v * v * delta_t_tr * pa
+        + (-7.32469180 * (10 ** (-4))) * delta_t_tr * delta_t_tr * pa
+        + (-1.87381964 * (10 ** (-5))) * tdb * delta_t_tr * delta_t_tr * pa
+        + (4.80925239 * (10 ** (-6))) * tdb * tdb * delta_t_tr * delta_t_tr * pa
+        + (-8.75492040 * (10 ** (-8))) * tdb * tdb * tdb * delta_t_tr * delta_t_tr * pa
+        + (2.77862930 * (10 ** (-5))) * v * delta_t_tr * delta_t_tr * pa
+        + (-5.06004592 * (10 ** (-6))) * tdb * v * delta_t_tr * delta_t_tr * pa
+        + (1.14325367 * (10 ** (-7))) * tdb * tdb * v * delta_t_tr * delta_t_tr * pa
+        + (2.53016723 * (10 ** (-6))) * v * v * delta_t_tr * delta_t_tr * pa
+        + (-1.72857035 * (10 ** (-8))) * tdb * v * v * delta_t_tr * delta_t_tr * pa
+        + (-3.95079398 * (10 ** (-8))) * v * v * v * delta_t_tr * delta_t_tr * pa
+        + (-3.59413173 * (10 ** (-7))) * delta_t_tr * delta_t_tr * delta_t_tr * pa
+        + (7.04388046 * (10 ** (-7))) * tdb * delta_t_tr * delta_t_tr * delta_t_tr * pa
+        + (-1.89309167 * (10 ** (-8)))
+        * tdb
+        * tdb
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        + (-4.79768731 * (10 ** (-7))) * v * delta_t_tr * delta_t_tr * delta_t_tr * pa
+        + (7.96079978 * (10 ** (-9)))
+        * tdb
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        + (1.62897058 * (10 ** (-9)))
+        * v
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        + (3.94367674 * (10 ** (-8)))
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        + (-1.18566247 * (10 ** (-9)))
+        * tdb
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        + (3.34678041 * (10 ** (-10)))
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        + (-1.15606447 * (10 ** (-10)))
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        + (-2.80626406) * pa * pa
+        + 0.548712484 * tdb * pa * pa
+        + (-0.00399428410) * tdb * tdb * pa * pa
+        + (-9.54009191 * (10 ** (-4))) * tdb * tdb * tdb * pa * pa
+        + (1.93090978 * (10 ** (-5))) * tdb * tdb * tdb * tdb * pa * pa
+        + (-0.308806365) * v * pa * pa
+        + 0.0116952364 * tdb * v * pa * pa
+        + (4.95271903 * (10 ** (-4))) * tdb * tdb * v * pa * pa
+        + (-1.90710882 * (10 ** (-5))) * tdb * tdb * tdb * v * pa * pa
+        + 0.00210787756 * v * v * pa * pa
+        + (-6.98445738 * (10 ** (-4))) * tdb * v * v * pa * pa
+        + (2.30109073 * (10 ** (-5))) * tdb * tdb * v * v * pa * pa
+        + (4.17856590 * (10 ** (-4))) * v * v * v * pa * pa
+        + (-1.27043871 * (10 ** (-5))) * tdb * v * v * v * pa * pa
+        + (-3.04620472 * (10 ** (-6))) * v * v * v * v * pa * pa
+        + 0.0514507424 * delta_t_tr * pa * pa
+        + (-0.00432510997) * tdb * delta_t_tr * pa * pa
+        + (8.99281156 * (10 ** (-5))) * tdb * tdb * delta_t_tr * pa * pa
+        + (-7.14663943 * (10 ** (-7))) * tdb * tdb * tdb * delta_t_tr * pa * pa
+        + (-2.66016305 * (10 ** (-4))) * v * delta_t_tr * pa * pa
+        + (2.63789586 * (10 ** (-4))) * tdb * v * delta_t_tr * pa * pa
+        + (-7.01199003 * (10 ** (-6))) * tdb * tdb * v * delta_t_tr * pa * pa
+        + (-1.06823306 * (10 ** (-4))) * v * v * delta_t_tr * pa * pa
+        + (3.61341136 * (10 ** (-6))) * tdb * v * v * delta_t_tr * pa * pa
+        + (2.29748967 * (10 ** (-7))) * v * v * v * delta_t_tr * pa * pa
+        + (3.04788893 * (10 ** (-4))) * delta_t_tr * delta_t_tr * pa * pa
+        + (-6.42070836 * (10 ** (-5))) * tdb * delta_t_tr * delta_t_tr * pa * pa
+        + (1.16257971 * (10 ** (-6))) * tdb * tdb * delta_t_tr * delta_t_tr * pa * pa
+        + (7.68023384 * (10 ** (-6))) * v * delta_t_tr * delta_t_tr * pa * pa
+        + (-5.47446896 * (10 ** (-7))) * tdb * v * delta_t_tr * delta_t_tr * pa * pa
+        + (-3.59937910 * (10 ** (-8))) * v * v * delta_t_tr * delta_t_tr * pa * pa
+        + (-4.36497725 * (10 ** (-6))) * delta_t_tr * delta_t_tr * delta_t_tr * pa * pa
+        + (1.68737969 * (10 ** (-7)))
+        * tdb
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        * pa
+        + (2.67489271 * (10 ** (-8)))
+        * v
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        * pa
+        + (3.23926897 * (10 ** (-9)))
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        * pa
+        + (-0.0353874123) * pa * pa * pa
+        + (-0.221201190) * tdb * pa * pa * pa
+        + 0.0155126038 * tdb * tdb * pa * pa * pa
+        + (-2.63917279 * (10 ** (-4))) * tdb * tdb * tdb * pa * pa * pa
+        + 0.0453433455 * v * pa * pa * pa
+        + (-0.00432943862) * tdb * v * pa * pa * pa
+        + (1.45389826 * (10 ** (-4))) * tdb * tdb * v * pa * pa * pa
+        + (2.17508610 * (10 ** (-4))) * v * v * pa * pa * pa
+        + (-6.66724702 * (10 ** (-5))) * tdb * v * v * pa * pa * pa
+        + (3.33217140 * (10 ** (-5))) * v * v * v * pa * pa * pa
+        + (-0.00226921615) * delta_t_tr * pa * pa * pa
+        + (3.80261982 * (10 ** (-4))) * tdb * delta_t_tr * pa * pa * pa
+        + (-5.45314314 * (10 ** (-9))) * tdb * tdb * delta_t_tr * pa * pa * pa
+        + (-7.96355448 * (10 ** (-4))) * v * delta_t_tr * pa * pa * pa
+        + (2.53458034 * (10 ** (-5))) * tdb * v * delta_t_tr * pa * pa * pa
+        + (-6.31223658 * (10 ** (-6))) * v * v * delta_t_tr * pa * pa * pa
+        + (3.02122035 * (10 ** (-4))) * delta_t_tr * delta_t_tr * pa * pa * pa
+        + (-4.77403547 * (10 ** (-6))) * tdb * delta_t_tr * delta_t_tr * pa * pa * pa
+        + (1.73825715 * (10 ** (-6))) * v * delta_t_tr * delta_t_tr * pa * pa * pa
+        + (-4.09087898 * (10 ** (-7)))
+        * delta_t_tr
+        * delta_t_tr
+        * delta_t_tr
+        * pa
+        * pa
+        * pa
+        + 0.614155345 * pa * pa * pa * pa
+        + (-0.0616755931) * tdb * pa * pa * pa * pa
+        + 0.00133374846 * tdb * tdb * pa * pa * pa * pa
+        + 0.00355375387 * v * pa * pa * pa * pa
+        + (-5.13027851 * (10 ** (-4))) * tdb * v * pa * pa * pa * pa
+        + (1.02449757 * (10 ** (-4))) * v * v * pa * pa * pa * pa
+        + (-0.00148526421) * delta_t_tr * pa * pa * pa * pa
+        + (-4.11469183 * (10 ** (-5))) * tdb * delta_t_tr * pa * pa * pa * pa
+        + (-6.80434415 * (10 ** (-6))) * v * delta_t_tr * pa * pa * pa * pa
+        + (-9.77675906 * (10 ** (-6))) * delta_t_tr * delta_t_tr * pa * pa * pa * pa
+        + 0.0882773108 * pa * pa * pa * pa * pa
+        + (-0.00301859306) * tdb * pa * pa * pa * pa * pa
+        + 0.00104452989 * v * pa * pa * pa * pa * pa
+        + (2.47090539 * (10 ** (-4))) * delta_t_tr * pa * pa * pa * pa * pa
+        + 0.00148348065 * pa * pa * pa * pa * pa * pa
+    )
+
+
+def utci(t, v, rh):
+    """UTCI, °C. t воздух °C, v ветер на 10 м, м/с, rh %. Вне области модели значения ограничиваются (ветер 0,5…17 м/с)."""
+    if t is None or rh is None:
+        return None
+    v = min(max(v if v is not None else 0.5, 0.5), 17.0)
+    t = min(max(t, -50.0), 50.0)
+    tk = t + 273.15
+    g = [-2836.5744, -6028.076559, 19.54263612, -0.02737830188, 0.000016261698, 7.0229056e-10, -1.8680009e-13]
+    es = 2.7150305 * math.log(tk)
+    for n, c in enumerate(g):
+        es += c * tk ** (n - 2)
+    es = math.exp(es) * 0.01            # гПа
+    pa = es * (rh / 100.0) / 10.0       # кПа
+    return _utci_poly(t, v, 0.0, pa)
+
+
+# ---------------------------------------------------------------- слова и числа
+
+MINUS = "−"
+
+
+def plural(n, forms):
+    n = abs(int(n))
+    if 11 <= n % 100 <= 14:
+        return forms[2]
+    return forms[0] if n % 10 == 1 else forms[1] if 2 <= n % 10 <= 4 else forms[2]
+
+
+def num(x, nd=0):
+    return ("%.*f" % (nd, x)).replace(".", ",")
+
+
+def tsg(x, nd=0):
+    """Температура со знаком: +7 / −3 / 0."""
+    r = round(x, nd)
+    s = num(abs(r), nd)
+    return "+" + s if r > 0 else (MINUS + s if r < 0 else "0")
+
+
+def tdeg(x, nd=0):
+    return tsg(x, nd) + "°C"
+
+
+def ms(v):
+    """«3 метра в секунду» (целое число)."""
+    n = int(round(v))
+    return "%d %s в секунду" % (n, plural(n, ("метр", "метра", "метров")))
+
+
+def ms_short(v):
+    return "%d м/с" % int(round(v))
+
+
+def compass(deg):
+    if deg is None:
+        return None
+    names = ["северный", "северо-восточный", "восточный", "юго-восточный", "южный", "юго-западный", "западный", "северо-западный"]
+    return names[int((deg + 22.5) // 45) % 8]
+
+
+FEEL = [(46, "нестерпимая жара"), (38, "изнуряющая жара"), (32, "очень жарко"), (26, "жарко"), (20, "тепло"),
+        (13, "комфортно"), (9, "свежо"), (5, "прохладно"), (0, "холодновато"), (-8, "холодно"),
+        (-13, "очень холодно"), (-27, "сильный холод")]
+
+
+def feel_key(u):
+    """Ступень шкалы ощущений (UTCI): ключ-слово."""
+    for lim, w in FEEL:
+        if u >= lim:
+            return w
+    return "опасный мороз"
+
+
+def feel_phrase(u, rh):
+    """«холодно и промозгло»: промозгло при UTCI от −8 до +5 и влажности от 85%."""
+    w = feel_key(u)
+    if -8 <= u <= 5 and rh is not None and rh >= 85:
+        return w + " и промозгло"
+    return w
+
+
+def wind_adj(v):
+    """Ветер словами (Бофорт, упрощённые названия)."""
+    if v < 0.3:
+        return "штиль"
+    if v < 3.4:
+        return "лёгкий"
+    if v < 5.5:
+        return "слабый"
+    if v < 8.0:
+        return "умеренный"
+    if v < 10.8:
+        return "довольно сильный"
+    if v < 13.9:
+        return "сильный"
+    if v < 20.8:
+        return "очень сильный"
+    return "штормовой"
+
+
+def _gen(n, one, many):
+    """Родительный падеж после «около»/«до»: 1 метра, 21 метра, 2 метров, 5 метров."""
+    n = int(n)
+    return one if n % 10 == 1 and n % 100 != 11 else many
+
+
+def wave_cm(h):
+    """Высота волн (родительный падеж, ставится после «около»/«до»): до 1 м сантиметрами с шагом 5, от 1 м метрами."""
+    if h < 1.0:
+        c = max(5, int(round(h * 100 / 5.0)) * 5)
+        if c < 100:
+            return "%d %s" % (c, _gen(c, "сантиметра", "сантиметров"))
+        return "1 метра"
+    m = round(h, 1)
+    if abs(m - round(m)) < 1e-9:
+        n = int(round(m))
+        return "%d %s" % (n, _gen(n, "метра", "метров"))
+    return "%s метра" % num(m, 1)
+
+
+def wave_phrase(h):
+    """(описание, высота)."""
+    if h < 0.1:
+        return "Море почти гладкое", None
+    if h < 0.5:
+        return "Мелкие волны", wave_cm(h)
+    if h < 1.25:
+        return "Небольшие волны", wave_cm(h)
+    if h < 2.5:
+        return "Заметные волны", wave_cm(h)
+    return "Крупные волны, штормит", wave_cm(h)
+
+
+def pressure_word(p):
+    return "пониженное" if p < 1000 else "нормальное" if p < 1020 else "повышенное" if p < 1030 else "высокое"
+
+
+def trend_word(d):
+    """Тенденция за 3 ч (гПа): None если нет данных."""
+    if d is None:
+        return None
+    a = abs(d)
+    if a < 0.1:
+        return "почти не меняется"
+    sgn = "растёт" if d > 0 else "падает"
+    if a <= 1.5:
+        return "слабо " + sgn
+    if a <= 3.5:
+        return "заметно " + sgn
+    if a <= 6.0:
+        return "быстро " + sgn
+    return "очень быстро " + sgn
+
+
+def vis_word(km):
+    return "отличная" if km >= 10 else "хорошая" if km >= 4 else "ограниченная" if km >= 1 else "плохая"
+
+
+def part_of_day(h):
+    return "ночью" if h < 5 or h >= 23 else "утром" if h < 11 else "днём" if h < 17 else "вечером"
+
+
+def hhmm(t):
+    return t.strftime("%H:%M")
+
+
+def cap(s):
+    return s[:1].upper() + s[1:]
+
+
+# ---------------------------------------------------------------- «Сейчас за окном»
+
+LOW_BASE = ("ниже 50 м", "50–100 м", "100–200 м", "200–300 м", "300–600 м")
+
+
+def sky_phrase(sy):
+    n = sy.get("n_total")
+    if n is None:
+        return None
+    low = sy.get("base_m") in LOW_BASE
+    if n == 9:
+        return "небо не видно из-за тумана или осадков"
+    if n == 8:
+        return "пасмурно, небо плотно закрыто низкими облаками" if low else "пасмурно"
+    if n >= 6:
+        return "облачно, низкая облачность" if low else "облачно"
+    return {0: "ясно", 1: "малооблачно", 2: "малооблачно", 3: "переменная облачность", 4: "переменная облачность", 5: "облачно с прояснениями"}.get(n)
+
+
+PAST = {5: "морось", 6: "дождь", 7: "снег", 8: "ливень", 9: "гроза"}
+
+
+def rain_adj(maxint):
+    return "слабый" if maxint < 2.5 else "умеренный" if maxint < 7.6 else "сильный"
+
+
+def between_phrase(b, term_hour):
+    """Осадки между сроками: b = {kind, start, end, mm, maxint} или None."""
+    if not b:
+        return None
+    kind = b.get("kind") or "осадки"
+    mi = b.get("maxint")
+    if kind == "морось":
+        what, verb = ("слабая морось" if (mi or 0) < 1.0 else "морось"), "наблюдалась"
+    elif kind == "дождь":
+        what, verb = (("%s дождь" % rain_adj(mi)) if mi is not None else "дождь"), "шёл"
+    elif kind == "снег":
+        what, verb = "снег", "шёл"
+    elif kind == "ливень":
+        what, verb = "ливень", "шёл"
+    elif kind == "гроза":
+        what, verb = "гроза", "наблюдалась"
+    else:
+        what, verb = "осадки", "наблюдались"
+    amount = ""
+    mm = b.get("mm")
+    if mm is not None and mm >= 0.2:
+        amount = ", выпало %s мм" % num(mm, 1)
+    elif mm is not None and mm > 0:
+        amount = ", выпало менее 0,2 мм"
+    if b.get("start") and b.get("end"):
+        return "%s, с %s до %s, %s %s%s." % (cap(part_of_day(b["start"].hour)), hhmm(b["start"]), hhmm(b["end"]), verb, what, amount)
+    return "%s %s %s%s." % (cap(part_of_day(term_hour)), verb, what, amount)
+
+
+def now_precip(sy):
+    """Фраза про осадки в момент срока (ww) или None. 'dry' если явных осадков нет."""
+    ww = sy.get("ww")
+    txt = sy.get("ww_text")
+    try:
+        c = int(ww)
+    except Exception:
+        return None, None
+    if c in (10,):
+        return "dry", "дымка"
+    if 40 <= c <= 49:
+        return "dry", "туман"
+    if c >= 50 and txt:
+        return "wet", txt
+    return "dry", None
+
+
+# ---------------------------------------------------------------- совет
+
+ADVICE = {
+    "нестерпимая жара": ["Жара опасна: без нужды лучше не выходить, пить больше воды и держаться в тени."],
+    "изнуряющая жара": ["Днём лучше оставаться в прохладе, а выходя, взять воду и надеть головной убор."],
+    "очень жарко": ["Лёгкая светлая одежда, головной убор и вода с собой будут кстати.", "Пейте больше воды и ищите тень."],
+    "жарко": ["Одевайтесь легко и не забывайте про воду.", "Лёгкая одежда из натуральных тканей будет кстати."],
+    "тепло": ["Достаточно лёгкой одежды.", "Можно обойтись без верхней одежды."],
+    "комфортно": ["Одевайтесь по настроению.", "Подойдёт лёгкая куртка или свитер."],
+    "свежо": ["Пригодится лёгкая куртка или кофта.", "Лучше взять что-нибудь с длинным рукавом."],
+    "прохладно": ["Выбирайте куртку и закрытую обувь.", "Надевайте куртку средней плотности."],
+    "холодновато": ["Лучше надеть тёплую куртку и шапку.", "Пригодятся шапка и шарф."],
+    "холодно": ["Выбирайте многослойную одежду, шапку и перчатки.", "Оденьтесь потеплее и не забудьте шапку."],
+    "очень холодно": ["Тёплая верхняя одежда, шапка, шарф и перчатки обязательны.", "Одевайтесь в несколько слоёв."],
+    "сильный холод": ["На улице лучше долго не задерживаться и одеваться максимально тепло.", "Нужны тёплая обувь, шапка и перчатки."],
+    "опасный мороз": ["Без необходимости лучше оставаться дома, а выходя, закрывайте лицо и руки."],
+}
+WET_ADD = ["Возьмите зонт или надевайте непромокаемую одежду.", "Одежда должна не промокать."]
+SNOW_ADD = ["Будьте осторожны на скользких дорогах."]
+WIND_ADD = ["Ветер усиливает холод, лучше надеть что-то ветронепроницаемое.", "Ветрено, поэтому ветрозащитная одежда будет кстати."]
+DAMP_ADD = ["Сырость пробирает сильнее, чем кажется по термометру."]
+
+
+def advice_text(u, rh, wind, wet_now, wet_soon, snow, rng):
+    k = feel_key(u)
+    base = rng.choice(ADVICE[k])
+    extra = []
+    if snow:
+        extra.append(rng.choice(SNOW_ADD))
+    elif wet_now or wet_soon:
+        extra.append(rng.choice(WET_ADD))
+    if wind is not None and wind >= 8 and u < 13:
+        extra.append(rng.choice(WIND_ADD))
+    elif u < 9 and rh is not None and rh >= 85 and not extra:
+        extra.append(rng.choice(DAMP_ADD))
+    return " ".join([base] + extra)
+
+
+# ---------------------------------------------------------------- прогноз
+
+def trend_verbs(d, up, down, same, thr):
+    return up if d >= thr else down if d <= -thr else same
+
+
+def seg_sentences(f, cur_wind, cur_wave, rng):
+    """Предложения про один отрезок прогноза. f из outlook.seg_facts + p0, p1, hours, rh0, rh1, wave_max."""
+    S = []
+    # небо и явления
+    sky = None
+    c = f.get("cloud")
+    if c is not None:
+        sky = "ясно" if c < 20 else "малооблачно" if c < 50 else "облачно с прояснениями" if c < 80 else "пасмурно, небо затянуто облаками"
+    if f.get("rain_sum", 0) >= 0.5:
+        rng_txt = ("с %s до %s" % (hhmm(f["rain_from"]), hhmm(f["rain_to"]))) if f.get("rain_from") and f["rain_from"] != f["rain_to"] else ("около %s" % hhmm(f["rain_from"]))
+        if f.get("snow"):
+            ph = "ожидается снег %s" % rng_txt
+        else:
+            ph = "ожидаются осадки %s, всего около %s мм" % (rng_txt, num(f["rain_sum"], 1))
+    elif f.get("snow"):
+        ph = "возможен небольшой снег"
+    else:
+        ph = rng.choice(["осадков не ожидается", "обойдётся без осадков"])
+    S.append(("%s, %s." % (cap(sky), ph)) if sky else cap(ph) + ".")
+    if f.get("fog"):
+        vm = max(50, int(round(f["vis_min"] / 50.0)) * 50) if f["vis_min"] is not None else None
+        S.append("Туман %s%s." % (
+            ("с %s до %s" % (hhmm(f["fog"][0]), hhmm(f["fog"][-1]))) if f["fog"][0] != f["fog"][-1] else "около %s" % hhmm(f["fog"][0]),
+            (", видимость до %d метров" % vm) if vm and vm < 1000 else ""))
+    elif f.get("haze"):
+        S.append("%s опустится дымка." % ("С %s" % hhmm(f["haze"][0]) if f["haze"][0] != f["haze"][-1] else "Около %s" % hhmm(f["haze"][0])))
+    # температура
+    if f.get("tmin") is not None:
+        a, b = round(f["tmin"]), round(f["tmax"])
+        if a == b:
+            a, b = a - 1, b + 1
+        S.append("Температура воздуха будет колебаться от %s до %s." % (tdeg(a), tdeg(b)))
+    # ветер
+    if f.get("w") is not None:
+        w = round(f["w"])
+        g = round(f.get("g") or f["w"])
+        if cur_wind is not None:
+            verb = trend_verbs(w - cur_wind, "усилится", "ослабнет", "сохранится", 2)
+        else:
+            verb = "составит"
+        gust = (", в порывах — до %d м/с" % g) if g >= w + 3 else ""
+        S.append("Ветер %s до %d м/с%s." % (verb, w, gust) if verb in ("усилится", "ослабнет") else "Ветер %s, %d м/с%s." % (verb, w, gust))
+    # давление
+    if f.get("p0") is not None and f.get("p1") is not None and f.get("hours", 0) >= 2:
+        rate = (f["p1"] - f["p0"]) * 3.0 / max(f["hours"], 1)
+        tw = trend_word(rate)
+        if tw == "почти не меняется":
+            S.append("Давление почти не изменится.")
+        else:
+            S.append("Давление будет %s." % tw.replace("растёт", "расти").replace("падает", "падать"))
+    # влажность
+    if f.get("rh0") is not None and f.get("rh1") is not None:
+        d = f["rh1"] - f["rh0"]
+        if abs(d) >= 10:
+            S.append("Влажность воздуха %s до %d%%." % ("вырастет" if d > 0 else "снизится", round(f["rh1"])))
+        else:
+            S.append("Влажность существенно не изменится.")
+    # море
+    if f.get("wave_max") is not None:
+        h = f["wave_max"]
+        d = h - cur_wave if cur_wave is not None else None
+        verb = "останутся" if d is None or abs(d) < 0.1 else ("поднимутся" if d > 0 else "уменьшатся")
+        if h < 0.1:
+            S.append("На море почти гладко.")
+        elif verb == "останутся":
+            S.append("Волны на море останутся около %s." % wave_cm(h))
+        else:
+            S.append("Волны на море %s до %s." % (verb, wave_cm(h)))
+    return S
+
+
+# ---------------------------------------------------------------- выпуск
+
+def bulletin(c):
+    """c: {lnow, term (datetime местное), sy, sea, between, fc (список отрезков), alerts (список строк), rng}. Возвращает текст."""
+    rng = c.get("rng") or random.Random()
+    sy = c["sy"]
+    term = c["term"]
+    out = ["🎙 <b>Сводка погоды в Одессе | %s</b>" % hhmm(term), "По данным Гидрометцентра Чёрного и Азовского морей.", ""]
+    # --- сейчас
+    kind, ptxt = now_precip(sy)
+    sky = sky_phrase(sy)
+    pre = rng.choice(["В городе", "На улице"])
+    pr = ptxt if ptxt else rng.choice(["обойдётся без осадков", "осадков не наблюдается", "сухо", "без осадков"])
+    first = ("%s %s, %s." % (pre, sky, pr)) if sky else ("%s %s." % (pre, pr))
+    now_parts = [first]
+    bp = between_phrase(c.get("between"), term.hour)
+    if bp:
+        now_parts.append(bp)
+    t = sy.get("temp")
+    if t is not None:
+        now_parts.append("%s %s." % (rng.choice(["Столбики термометров показывают", "Термометры показывают", "Температура воздуха"]), tdeg(t, 1)))
+    w = sy.get("wind")
+    if w is not None:
+        if w < 0.3:
+            now_parts.append("Ветра почти нет, штиль.")
+        else:
+            d = compass(sy.get("wind_dir"))
+            gust = sy.get("gust")
+            g = (", порывы до %s" % ms(gust)) if gust is not None and gust >= w + 4 else ""
+            now_parts.append("Ветер %s%s — %s%s." % ((d + ", ") if d else "", wind_adj(w), ms(w), g))
+    pr_bits = []
+    if sy.get("p_sea") is not None:
+        s = "Атмосферное давление %s — %s гПа" % (pressure_word(sy["p_sea"]), num(sy["p_sea"], 0))
+        tw = trend_word(sy.get("tend"))
+        if tw:
+            s += ", " + tw
+        pr_bits.append(s)
+    if sy.get("rh") is not None:
+        pr_bits.append("влажность воздуха %d%%" % round(sy["rh"]))
+    if sy.get("vis") is not None:
+        pr_bits.append("видимость %s" % vis_word(sy["vis"]))
+    if pr_bits:
+        now_parts.append(", ".join(pr_bits) + ".")
+    out += ["<b>Сейчас за окном:</b>", " ".join(now_parts), ""]
+    # --- море
+    sea = c.get("sea")
+    if sea:
+        sp = []
+        if sea.get("wind") is not None:
+            sw = sea["wind"]
+            if w is None:
+                sp.append("На побережье ветер %s — %s." % (wind_adj(sw), ms_short(sw)))
+            else:
+                rel = "ощутимее" if sw - w >= 3 else "слабее" if w - sw >= 3 else "почти такой же"
+                sp.append("На побережье ветер %s — %s, %s." % (rel, wind_adj(sw), ms_short(sw)))
+        if sea.get("wave") is not None:
+            wp, hh = wave_phrase(sea["wave"])
+            sp.append("%s%s." % (wp, (", высота около " + hh) if hh else ""))
+        if sea.get("sst") is not None:
+            sp.append("Температура морской воды — %s." % tdeg(sea["sst"], 1))
+        if sp:
+            out += ["<b>Обстановка на море:</b>", " ".join(sp), ""]
+    # --- прогноз
+    fc = c.get("fc") or []
+    if fc:
+        out.append("<b>Прогноз на ближайшие часы:</b>")
+        cur_wind = round(sy["wind"]) if sy.get("wind") is not None else None
+        cur_wave = sea.get("wave") if sea else None
+        for i, f in enumerate(fc):
+            S = seg_sentences(f, cur_wind, cur_wave, rng)
+            txt = " ".join(S)
+            if len(fc) > 1:
+                txt = cap(f["label"]) + ": " + txt[:1].lower() + txt[1:]
+            out.append(txt)
+        out.append("")
+    # --- совет
+    u = None
+    if t is not None and sy.get("rh") is not None:
+        u = utci(t, sy.get("wind") if sy.get("wind") is not None else 1.0, sy["rh"])
+    if u is not None:
+        wet_now = kind == "wet"
+        wet_soon = any(f.get("rain_sum", 0) >= 0.5 for f in fc)
+        snow = any(f.get("snow") for f in fc) or (kind == "wet" and "снег" in (ptxt or ""))
+        out.append("💡 <b>Совет:</b> по ощущениям %s. %s" % (feel_phrase(u, sy.get("rh")), advice_text(u, sy.get("rh"), sy.get("wind"), wet_now, wet_soon, snow, rng)))
+    if c.get("alerts"):
+        out += ["", "⚠️ <b>Обратите внимание:</b>"] + list(c["alerts"])
+    return "\n".join(out).strip()
