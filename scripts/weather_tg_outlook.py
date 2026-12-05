@@ -125,7 +125,7 @@ def cloud_word(c):
 
 
 def wind_word(g):
-    return "слабый" if g < 5 else "умеренный" if g < 9 else "сильный"
+    return "лёгкий" if g < 3.4 else "слабый" if g < 5.5 else "умеренный" if g < 8.0 else "довольно сильный" if g < 10.8 else "сильный" if g < 13.9 else "очень сильный"
 
 
 def seg_facts(label, a, b, hours, extra):
@@ -225,6 +225,37 @@ def ask_ai(facts, kind, recent, log, lnow):
     if recent:
         pr += "\nНедавние прогнозы (не повторяй конструкции):\n- " + "\n- ".join(r[:160] for r in recent[-3:]) + "\n"
     return ai._ask(sys_, pr + "\nВерни только JSON.", "outlook", facts, MAX_LEN[kind], log)
+
+
+def radio_segments(hours, now, log):
+    """Отрезки прогноза для радио-выпуска: seg_facts + давление, влажность в начале и конце отрезка, максимум волн."""
+    from weather_tg_ensemble import KYIV
+    lnow = now.astimezone(KYIV)
+    kind = kind_for(lnow)
+    extra = fetch_extra(log)
+    marine = fetch_marine(log)
+    out = []
+    for label, a, b in segments(kind, lnow):
+        f = seg_facts(label, a, b, hours, extra)
+        if not f:
+            continue
+        hs = [h for h in hours if a <= h["dt"] < b]
+        ps = [h["P"] for h in hs if h.get("P") is not None]
+        f["p0"], f["p1"] = (ps[0], ps[-1]) if len(ps) >= 2 else (None, None)
+        f["hours"] = len(hs)
+        rhs = [extra.get(h["dt"].strftime("%Y-%m-%dT%H")) for h in hs]
+        rhs = [e[2] for e in rhs if e and e[2] is not None]
+        f["rh0"], f["rh1"] = (rhs[0], rhs[-1]) if len(rhs) >= 2 else (None, None)
+        ws = []
+        t = a.replace(minute=0, second=0, microsecond=0)
+        while t < b:
+            e = marine.get(t.strftime("%Y-%m-%dT%H"))
+            if e and e[0] is not None:
+                ws.append(e[0])
+            t += timedelta(hours=1)
+        f["wave_max"] = max(ws) if ws else None
+        out.append(f)
+    return out
 
 
 def outlook_lines(hours, now, state, log, use_ai=True):
