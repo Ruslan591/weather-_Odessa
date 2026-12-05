@@ -235,15 +235,16 @@ SST_WINDOW_DAYS, SST_MIN_N = 30, 10   # как в marine.js
 
 
 def wave_word(h):
-    if h < 0.25:
+    """Простыми словами по шкале волнения (3 балла 0,5–1,25 м, 4 балла 1,25–2,5 м)."""
+    if h < 0.1:
         return "почти штиль"
     if h < 0.5:
-        return "слабое волнение"
+        return "мелкая рябь"
     if h < 1.25:
-        return "умеренное волнение"
+        return "небольшие волны"
     if h < 2.5:
-        return "значительное волнение"
-    return "сильное волнение"
+        return "заметные волны"
+    return "крупные волны"
 
 
 def sea_facts(now):
@@ -310,7 +311,7 @@ def sea_line(sea):
 
 
 def sea_wind_word(w):
-    return "слабый" if w < 5 else "умеренный" if w < 9 else "сильный"
+    return "лёгкий" if w < 3.4 else "слабый" if w < 5.5 else "умеренный" if w < 8.0 else "довольно сильный" if w < 10.8 else "сильный" if w < 13.9 else "очень сильный"
 
 
 def sea_now_line(sea):
