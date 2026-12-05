@@ -955,6 +955,8 @@ def rain_between(ok, sy, now):
     if past:
         kind = {9: "гроза", 8: "ливень", 7: "снег", 6: "дождь", 5: "морось"}[max(past)]
     mx = max([x["mx"] for x in sts], default=None)
+    if kind == "ливень" and sy.get("temp") is not None and sy["temp"] <= 0.5:
+        kind = "снег"   # W1/W2 = 8 это ливневые осадки любого вида, при минусе называем снегом
     if kind is None:
         kind = "осадки" if (sy.get("temp") is not None and sy["temp"] <= 0.5) else ("морось" if (mx or 0) < 0.5 else "дождь")
     b = {"kind": kind, "maxint": mx, "mm": None, "start": None, "end": None}
