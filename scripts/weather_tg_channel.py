@@ -936,6 +936,57 @@ def forecast_block(hours, ro, fo, raining, now, peak=None):
     return L
 
 
+def rain_between(ok, sy, now):
+    """Осадки между сроками (последние 3 часа): станции города дают часы и сумму, SYNOP W1/W2 тип. None, если осадков не было
+    или они идут прямо сейчас (это уже «осадки сейчас»)."""
+    since = now - timedelta(hours=3)
+    sts = []
+    for s in ok:
+        obs = [o for o in s["obs"] if o["ts"] >= since]
+        wet = [o for o in obs if o.get("rate_ok", 0) >= RAIN_MM_H or o["dp"] >= RAIN_MM_H]
+        if wet:
+            sts.append({"first": wet[0]["ts"], "last": wet[-1]["ts"], "mm": sum(o["dp"] for o in obs), "mx": max(o["int"] for o in wet)})
+    past = [w for w in (sy.get("w1"), sy.get("w2")) if w in (5, 6, 7, 8, 9)]
+    if len(sts) < 2 and not past:
+        return None
+    if sts and any((now - x["last"]).total_seconds() < 900 for x in sts):
+        return None
+    kind = None
+    if past:
+        kind = {9: "гроза", 8: "ливень", 7: "снег", 6: "дождь", 5: "морось"}[max(past)]
+    mx = max([x["mx"] for x in sts], default=None)
+    if kind is None:
+        kind = "осадки" if (sy.get("temp") is not None and sy["temp"] <= 0.5) else ("морось" if (mx or 0) < 0.5 else "дождь")
+    b = {"kind": kind, "maxint": mx, "mm": None, "start": None, "end": None}
+    if len(sts) >= 2:
+        b["start"] = min(x["first"] for x in sts).astimezone(KYIV)
+        b["end"] = max(x["last"] for x in sts).astimezone(KYIV)
+        mms = sorted(x["mm"] for x in sts)
+        b["mm"] = round(mms[len(mms) // 2], 1)
+    return b
+
+
+def build_radio(ok, sy, hours, ro, fo, raining, now, peak):
+    """Выпуск ГМЦ в формате «радиоэфир» (см. weather_tg_radio). Бросает исключение при сбое, вызывающий откатывается на карточку."""
+    import weather_tg_radio as radio
+    import weather_tg_outlook as outl
+    import weather_tg_issue as iss
+    sea = None
+    try:
+        sea = iss.sea_facts(now)
+    except Exception as e:
+        log("радио: море недоступно (%s)" % type(e).__name__)
+    fc = []
+    if hours:
+        try:
+            fc = outl.radio_segments(hours, now, log)
+        except Exception as e:
+            log("радио: прогноз недоступен (%s)" % type(e).__name__)
+    return radio.bulletin({"lnow": now.astimezone(KYIV), "term": sy["time"].astimezone(KYIV), "sy": sy, "sea": sea,
+                           "between": rain_between(ok, sy, now), "fc": fc,
+                           "alerts": forecast_block(hours, ro, fo, raining, now, peak)})
+
+
 def build_digest(ok, raining, gusty, sy, hours, ro, fo, now, official, epi=None, peak=None):
     lnow = now.astimezone(KYIV)
     L = ["📋 <b>Сводка по Одессе, %s</b>" % lnow.strftime("%H:%M")]
@@ -1232,10 +1283,17 @@ def main():
     messages = list(alerts)
     digest_meta = None
     digest_idx = None
+    radio_done = False
     if hourly or synop_new or force_digest:
         digest_idx = len(messages)
         messages.append((build_digest(ok, raining, gusty, sy, hours, ro, fo, now, official=synop_new or force_digest, epi=epi, peak=peak), True))
-        if sy and (synop_new or force_digest) and "--text" not in args:
+        if sy and (synop_new or force_digest) and (ai.env_flag("CHANNEL_RADIO") or "--radio" in args):
+            try:
+                messages[digest_idx] = (build_radio(ok, sy, hours, ro, fo, raining, now, peak), True)
+                radio_done = True
+            except Exception as e:
+                log("радио-выпуск не собрался (%s: %s), будет карточка" % (type(e).__name__, e))
+        if sy and (synop_new or force_digest) and "--text" not in args and not radio_done:
             try:
                 import weather_tg_card as _card
                 digest_meta = {"idx": len(messages) - 1, "png": _card.render_gmc(gmc_data(sy)), "sy": sy,
@@ -1254,6 +1312,9 @@ def main():
         new_msgs = []
         for i, (t, silent) in enumerate(messages):
             line = None
+            if radio_done and i == digest_idx:
+                new_msgs.append((t, silent))
+                continue
             try:
                 line = ai.alert_line(t, log, state.get("advice", [])) if i < n_al else ai.verdict(t, state.get("verdicts", []), log, now.astimezone(KYIV))
             except Exception as e:
@@ -1269,7 +1330,7 @@ def main():
             new_msgs.append((t, silent))
         messages = new_msgs
     # 8б2. текущее море на момент наблюдения: строка после вердикта (без ИИ)
-    if digest_idx is not None and digest_idx < len(messages):
+    if digest_idx is not None and digest_idx < len(messages) and not radio_done:
         try:
             import weather_tg_issue as iss
             sl = iss.sea_now_line(iss.sea_facts(now))
