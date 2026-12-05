@@ -752,8 +752,8 @@ def bulletin(c):
         else:
             d = compass(sy.get("wind_dir"))
             gust = sy.get("gust")
-            g = (", порывы до %s" % ms(gust)) if gust is not None and gust >= w + 4 else ""
-            now_parts.append("Ветер %s%s — %s%s." % ((d + ", ") if d else "", wind_adj(w), ms(w), g))
+            g = (", порывы до %s" % ms_short(gust)) if gust is not None and gust >= w + 4 else ""
+            now_parts.append("Ветер %s%s — %s%s." % ((d + ", ") if d else "", wind_adj(w), ms_short(w), g))
     pr_bits = []
     if sy.get("p_sea") is not None:
         s = "Атмосферное давление %s — %s гПа" % (pressure_word(sy["p_sea"]), num(sy["p_sea"], 0))
