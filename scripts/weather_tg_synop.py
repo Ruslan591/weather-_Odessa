@@ -134,7 +134,7 @@ def parse(line):
     d = {"temp": None, "dew": None, "p_sea": None, "p_sta": None, "tend": None,
          "wind_dir": None, "wind": None, "gust": None, "vis": None, "ww": None,
          "precip": None, "precip_h": None, "precip_trace": False, "daily": None,
-         "tmin": None, "tmax": None, "n_total": None, "base_m": None}
+         "tmin": None, "tmax": None, "n_total": None, "base_m": None, "w1": None, "w2": None}
     if len(wg) == 5 and wg[0].isdigit():
         d["n_total"] = int(wg[0])   # общая облачность, окты (9 = небо не видно)
     if len(irixhvv) == 5 and irixhvv[2].isdigit():
@@ -169,6 +169,8 @@ def parse(line):
                 d["precip"] = float(rrr)
         elif re.match(r"^7\d{4}$", g):
             d["ww"] = g[1:3]
+            d["w1"] = int(g[3]) if g[3].isdigit() else None   # прошедшая погода W1, W2 (коды 5-9: морось, дождь, снег, ливень, гроза)
+            d["w2"] = int(g[4]) if g[4].isdigit() else None
     for g in s333:
         if re.match(r"^1[01]\d{3}$", g):
             d["tmax"] = _signed(g)
