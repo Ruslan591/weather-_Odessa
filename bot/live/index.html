@@ -444,7 +444,11 @@ function renderShadow(){ /*SHADOW_V3*/
       const v=h('div');v.style.cssText='display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;margin-top:3px;font-variant-numeric:tabular-nums';
       const a1=h('span');a1.append(h('span','mut small','$ '),h('b','big '+cls(pn),bal.toFixed(3)),h('span','small '+cls(pn),' ('+sg(pn,3)+')'));
       const a2=h('span');a2.append(h('span','mut small','R '),h('b','big '+cls(rl),rl==null?'—':sg(rl,3)));
-      v.append(a1,a2);c.append(v);
+      const a3=h('span');{let sw=0,nw=0,sl=0,nl=0;for(const z of (L.tl||[])){const r=z[10];if(r==null)continue;if(r>0){sw+=r;nw++}else if(r<0){sl+=-r;nl++}}/*RR_V1*/
+        const aw=nw?sw/nw:null,al=nl?sl/nl:null,rr=(aw!=null&&al>0)?aw/al:null;
+        a3.append(h('span','mut small','R:R '),h('b','big '+(rr==null?'':rr*nw/(nw+nl)>nl/(nw+nl)?'g':'r'),rr==null?'—':rr.toFixed(2)));
+        if(aw!=null||al!=null)a3.append(h('span','mut small',' (плюс '+(aw!=null?'+'+aw.toFixed(2):'—')+' / минус '+(al!=null?'−'+al.toFixed(2):'—')+')'))}
+      v.append(a1,a2,a3);c.append(v);
       if(L.risk_avg!=null)c.append(h('div','mut small','риск на сделку (потеря по стопу с комиссиями, % баланса на входе): средний '+L.risk_avg.toFixed(2)+'%, максимум '+L.risk_max.toFixed(2)+'%'+(BL.risk_cap?' · выше '+BL.risk_cap+'% (мельче минимума биржи не бывает): '+L.risk_over+' из '+L.taken:'')));/*LEDRISK_V1*/
       c.append(h('div','mut small','сделок '+L.closed+' (плюс '+L.wins+') · Win '+(L.closed?Math.round(L.wins/L.closed*100)+'%':'—')+(L.open?' · открыто '+L.open+' (нереал. '+sg(U.u,3)+' $, '+sg(U.ur,3)+' R)':'')+' · слотов '+L.slots+(L.skip_slots!=null?(L.skip_slots?' · не хватило слотов '+L.skip_slots:''):(L.skipped?' · не хватило слотов '+L.skipped:''))+(L.skip_rule?' · отсеяно правилами '+L.skip_rule:'')));
       const F=L.full;if((L.skip_slots!=null?L.skip_slots:L.skipped)&&F){const FU=unr(F.open_list),fp=F.pnl+FU.u,fr=F.r!=null?F.r+FU.ur:null,d=h('div','small');d.append(h('span','mut','при всех слотах (без пропусков): нужен был старт '+F.need.toFixed(3)+' $, пик '+F.maxc+' сделок одновременно за весь период · итог '),h('b',cls(fp),sg(fp,3)+' $'),h('span','mut',' · '),h('b',cls(fr),fr==null?'—':sg(fr,3)+' R'),h('span','mut',' (сделок '+F.taken+', плюс '+F.wins+(F.open?', открыто '+F.open:'')+')'));c.append(d)}
