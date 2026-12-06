@@ -229,7 +229,9 @@ def build_shadow():
         if _pred(i.get("tf"), (i.get("rg") or {}).get("regime"), i.get("kind")): r["nb"] = 1   # не идёт в баланс (фильтр)
         out.append(r)
     out.sort(key=lambda x: (x["status"] in ("gate", "open"), x.get("t_out") or x.get("t_sig") or x.get("t_in") or 0), reverse=True)
-    _BSC["mt"] = _mt; _BSC["out"] = out[:150]
+    _run = [x for x in out if x["status"] in ("gate", "open") or (x["status"] == "filtered" and x.get("cfs") not in (None, "closed"))]      # SHRUN_V1: идущие условные тени всегда в окне (раньше их вытесняли закрытые 5m)
+    _ids = set(id(x) for x in _run); _rest = [x for x in out if id(x) not in _ids]
+    _BSC["mt"] = _mt; _BSC["out"] = _run + _rest[:max(0, 150 - len(_run))]
     return _BSC["out"]
 
 
