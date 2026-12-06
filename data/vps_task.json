@@ -1,1 +1,1 @@
-{"task_id": "rr_pos_1796562228", "cmd": "cd /opt/trading-bot/positions; git hash-object pos.py exit_cfg.py; grep -n 'exit_cfg\\|def step\\|def eff\\|EC\\.\\|lock_px\\|be_px\\|armed' pos.py | head -80 | iconv -c -f UTF-8 -t UTF-8 | LC_ALL=C sed 's/[^ -~]/?/g' | cut -c1-230", "timeout": 60}
+{"task_id": "rr_ec_1796562250", "cmd": "base64 -w0 /opt/trading-bot/positions/exit_cfg.py", "timeout": 60}
