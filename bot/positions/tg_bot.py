@@ -26,6 +26,8 @@ try: import tg_review as RV        # разбор закрытых сделок 
 except Exception: RV = None
 try: import tg_learn as LRN        # журнал «согласен / не согласен»; можно отключить кнопкой или удалить файл
 except Exception: LRN = None
+try: import tg_shadow as SH        # теневые бумажные позиции по пропущенным сигналам «ЗАХОДИТЬ» (на счёт не влияют); удалить файл -> без них
+except Exception: SH = None
 
 D = os.environ.get("POS_DIR", "/opt/trading-bot/positions_regr")
 ACCT = os.environ.get("TG_ACCT_NAME", "Регрессия")
@@ -48,6 +50,7 @@ def api(method, **kw):
 
 
 def hhmm(ms): return datetime.fromtimestamp(ms / 1000, T._tz()).strftime("%H:%M")
+def hms(ms): return datetime.fromtimestamp(ms / 1000, T._tz()).strftime("%H:%M:%S")      # время с секундами (контроль входа)
 
 
 def jload(path, default):
@@ -327,6 +330,10 @@ def send_watch(wid, kind):
     if V: m[key]["v"] = {k: V.get(k) for k in ("call", "feat", "plan", "geo", "t", "sym", "side", "b1", "rg", "tf")}; m[key]["v"]["ans"] = None
     msgs_save(m)
     post_add({"mid": mid_new, "wid": wid, "sym": w["sym"], "kind": kind, "ts": int(time.time() * 1000), "prev": prev, "v": m[key].get("v"), "chat": "mon" if dest == MONCHAT else "main"})
+    if SH and not auto:     # теневая бумажная позиция: сигнал «заходить», который не стал ордером Автоордера (на счёт не влияет, tg_shadow.py)
+        try:
+            if (V and V.get("call") == "enter") or (Bk and Bk.get("call") == "enter"): SH.record(w, V, Bk, mid_new, "mon" if dest == MONCHAT else "main", ao_pick(V, Bk))
+        except Exception as e: log("shadow record: %s" % e)
     if auto and ao_on():     # Автоордер: ставим через тот же путь, что кнопка «Выставить ордер» (w_place), отметка auto
         inbox({"type": "w_place", "wid": wid, "entry": "market", "target": auto[1], "setup": auto[0], "auto": 1}); log("autoorder %s %s %s" % (wid, auto[0], auto[1]))
         if auto[0] == "bounce" and V and lok(V):     # Автоордер = автоматическое «Согласен открыть сейчас»: запись в базу обучения как при нажатии кнопки (пробой в базу отбоя не пишем: другое направление плана)
@@ -529,7 +536,7 @@ def handle_event(ev):
         if o: api("sendMessage", chat_id=CHAT, text="▶️ Позиция #%s открыта: %s %s по %s (%s, ордер #%s)." % (ev.get("pos"), o["sym"], o["side"].upper(), T.fmt_px(o.get("fill_px") or o["price"]), ORD_RULE.get(o.get("rule"), "лимит"), oid), reply_markup={"inline_keyboard": REFRESH + MENU[:1]})
 
 
-_res_t = [0.0]; _pos_t = [0.0]; _rev_t = [0.0]; _rb_t = [0.0]; _rg_t = [0.0]
+_sh_t = [0.0]; _res_t = [0.0]; _pos_t = [0.0]; _rev_t = [0.0]; _rb_t = [0.0]; _rg_t = [0.0]
 
 
 def outbox_loop():
@@ -573,6 +580,7 @@ def outbox_loop():
             _pos_t[0] = time.time()
             try: TGT.learn_positions(limit=2)
             except Exception: log("learn positions: " + traceback.format_exc()[-300:])
+        # тени v2: движок работает в своём потоке (SH.loop), сообщения в канал шлёт shadow_tg_loop
         time.sleep(2)
 
 
@@ -694,6 +702,7 @@ def on_callback(cq):
     elif p[0] == "tf":      # выбор таймфрейма сканера слежения
         if len(p) < 2: api("answerCallbackQuery", callback_query_id=cid); tf_picker()
         else: inbox({"type": "tf", "tf": p[1]}); api("answerCallbackQuery", callback_query_id=cid, text="Переключаю таймфрейм: %s" % TFRU.get(p[1], p[1]))
+    elif p[0] == "shs": shadow_stats_cb(msg, cid, p)      # меню статистики теней в канале
     elif p[0] == "cr":      # откат коррекции порога
         txt = RV.revert(int(p[1])) if RV else "Самообучение недоступно."
         api("answerCallbackQuery", callback_query_id=cid, text=txt[:180], show_alert="true"); api("sendMessage", chat_id=(msg.get("chat") or {}).get("id", CHAT), text="↩ " + txt)
@@ -814,6 +823,42 @@ def on_callback(cq):
             pending_text.clear(); inbox({"type": "reject", "id": oid, "code": code}); api("answerCallbackQuery", callback_query_id=cid, text="Записал: %s" % REASON_RU.get(code, code)); edit_order(oid, "⏳ Отклоняю (%s)…" % REASON_RU.get(code, code))
 
 
+def exit5m_cmd(raw):      # EXIT5M_V1: цель, БУ и лок теневых 5m из Telegram (shadow_cfg.json, раздел exit_tf); действует только на новые 5m-тени
+    f = getattr(SH, "CFGF", None) or os.path.join(os.environ.get("POS_DIR", "/opt/trading-bot/positions"), "shadow_cfg.json")
+    try: c = json.load(open(f, encoding="utf-8"))
+    except Exception as e: api("sendMessage", chat_id=CHAT, text="Не могу прочитать настройки: %s" % e); return
+    ex = dict(c.get("exit_tf") or {}); cur = ex.get("5m"); KM = {"tp": "tp_r", "цель": "tp_r", "be": "be_r", "бу": "be_r", "lock": "lock_pct", "лок": "lock_pct"}
+    def line(v):
+        if not v: return "5m тени: свои значения выключены, цель и БУ как у счёта."
+        return "5m тени: цель %sR, БУ на %sR, лок до %s%% (не больше половины пути до БУ)." % (v.get("tp_r"), v.get("be_r"), v.get("lock_pct"))
+    hint = "\nМеняю: /exit5m tp 1.2 be 0.6 lock 0.3 (можно часть параметров). Выключить: /exit5m off. Действует на новые 5m-тени, открытые не меняются."
+    toks = raw.lower().replace(",", ".").split()[1:]
+    if not toks: api("sendMessage", chat_id=CHAT, text=line(cur) + hint); return
+    new = dict(cur) if cur else {"tp_r": 1.2, "be_r": 0.6, "lock_pct": 0.2}; off = False; i = 0
+    while i < len(toks):
+        k = toks[i]
+        if k in ("off", "выкл"): off = True; i += 1; continue
+        if k in KM and i + 1 < len(toks):
+            try: new[KM[k]] = float(toks[i + 1])
+            except ValueError: api("sendMessage", chat_id=CHAT, text="Не понял число после «%s». %s" % (k, hint.strip())); return
+            i += 2; continue
+        api("sendMessage", chat_id=CHAT, text="Не понял «%s». %s" % (k, hint.strip())); return
+    if off: ex.pop("5m", None)
+    else:
+        tp, be, lk = new["tp_r"], new["be_r"], new["lock_pct"]
+        if not (0.3 <= tp <= 5 and 0.1 <= be < tp and 0 <= lk <= 1):
+            api("sendMessage", chat_id=CHAT, text="Значения вне границ: цель 0.3-5R, БУ от 0.1R и меньше цели, лок 0-1%%. Сейчас: %s\nНичего не менял." % line(cur)); return
+        ex["5m"] = {"tp_r": tp, "be_r": be, "lock_pct": lk}
+    c["exit_tf"] = ex
+    if not ex: c.pop("exit_tf")
+    try:
+        try: import shutil; shutil.copy2(f, f + ".bak_exit5m")
+        except Exception: pass
+        tmp = f + ".tmp"; json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1); os.replace(tmp, f)
+    except Exception as e: api("sendMessage", chat_id=CHAT, text="Не удалось записать настройки: %s" % e); return
+    api("sendMessage", chat_id=CHAT, text="✓ Записал. " + line(ex.get("5m")) + "\nДействует на новые 5m-тени, открытые не меняются.")
+
+
 def on_message(m):
     if m["from"]["id"] != ADMIN: log("ignored message from other user"); return
     raw = (m.get("text") or "").strip(); t = raw.lower()
@@ -851,12 +896,14 @@ def on_message(m):
     elif t.startswith(("/learn", "/corr")):
         api("sendMessage", chat_id=CHAT, text=(RV.summary(LRN) if RV else "Самообучение недоступно."))
     elif t.startswith("/tf"): tf_picker()
+    elif t.startswith("/shadow"): api("sendMessage", chat_id=CHAT, text=(SH.summary_text(hms) if SH else "Теневые позиции недоступны."))
     elif t.startswith("/alerts"):
         on = bool(mode_state().get("alerts_off")); inbox({"type": "alerts", "on": on})
         api("sendMessage", chat_id=CHAT, text="Включаю алерты…" if on else "Отключаю алерты…")
     elif t.startswith(("/orders", "/ordera")): txt, kb = orders_list(); api("sendMessage", chat_id=CHAT, text=txt, reply_markup={"inline_keyboard": kb})
     elif t.startswith(("/status", "/balance")): status_card()
-    else: api("sendMessage", chat_id=CHAT, text="Команды: /mode (режим), /tf (таймфрейм сканера), /alerts (алерты вкл/выкл), /status (состояние), /orders (ордера и отмена).")
+    elif t.startswith("/exit5m"): exit5m_cmd(raw)
+    else: api("sendMessage", chat_id=CHAT, text="Команды: /mode (режим), /tf (таймфрейм сканера), /alerts (алерты вкл/выкл), /status (состояние), /orders (ордера и отмена), /exit5m (цель, БУ и лок для теней 5m).")
 
 
 # ---------- Живая карточка счёта в канале TG_CHAT_LIVE (картинка редко, подпись часто) ----------
@@ -1093,12 +1140,12 @@ def journal_caption(p, last_px=None, rec=None):
     rule = T.RULE_RU.get(p.get("rule"), p.get("rule") or "")
     if cl:
         pnl = float(p.get("pnl_usd", 0) or 0); ic = "✅" if pnl > 0 else ("❌" if pnl < 0 else "⚪"); mins = int((p["t_out"] - p["t_in"]) / 60000)
-        L = ["%s #%s %s %s · закрыта %s · %s" % (ic, p["id"], sym, p["side"].upper(), hhmm(p["t_out"]), ("%d ч %d мин" % (mins // 60, mins % 60)) if mins >= 60 else ("%d мин" % mins)),
+        L = ["%s #%s %s %s · закрыта %s · %s" % (ic, p["id"], sym, p["side"].upper(), hms(p["t_out"]), ("%d ч %d мин" % (mins // 60, mins % 60)) if mins >= 60 else ("%d мин" % mins)),
              "вход %s → выход %s · %s" % (T.fmt_px(p["entry"]), T.fmt_px(p["exit"]), T.POS_REASON_RU.get(p.get("reason"), p.get("reason", ""))),
              "net %s · %s $ · %s R" % (sg(p.get("net_pct", 0), 2, "%"), sg(pnl, 3), sg(p.get("r_mult", 0), 2)),
              "ход в плюс до %s, против до -%s" % (sg(p.get("mfe_pct", 0), 2, "%"), "%.2f%%" % abs(p.get("mae_pct", 0)))]
     else:
-        L = ["🟢 #%s %s %s · открыта %s" % (p["id"], sym, p["side"].upper(), hhmm(p["t_in"])),
+        L = ["🟢 #%s %s %s · открыта %s" % (p["id"], sym, p["side"].upper(), hms(p["t_in"])),
              "вход %s · стоп %s · цель %s" % (T.fmt_px(p["entry"]), T.fmt_px(p["stop"]), T.fmt_px(p["tp"]) if p.get("tp") is not None else "—"),
              "ставка %.0f $ · плечо %d× · БУ: %s%s" % (p.get("stake", 0), p.get("lev", 5), "да" if p.get("armed") else "нет", " · часть закрыта" if p.get("rem", 1) < 0.999 else "")]
         if last_px: L.append("цена %s · %s до комиссий" % (T.fmt_px(last_px), sg(side * (last_px / p["entry"] - 1) * 100, 2, "%")))
@@ -1156,6 +1203,130 @@ def journal_loop():
         except Exception: log("journal error: " + traceback.format_exc()[-500:]); time.sleep(10)
 
 
+# ---------- Тени: канал TG_CHAT_SHADOW (все события теневых сделок идут только сюда, остальные ленты не затрагиваются; tg_shadow.py) ----------
+_SHW = [0.0]
+
+
+def shadow_link(it):
+    try:
+        mid = it.get("mid")
+        if not mid: return None
+        ch = str(kchat(mid))
+        return ("пост https://t.me/c/%s/%s" % (ch[4:], rmid(mid))) if ch.startswith("-100") else None
+    except Exception: return None
+
+
+def _shc(method, fields, files=None):
+    r = tg_try(method, fields, files)
+    if r[0] == "wait": _SHW[0] = time.time() + r[1] + 1
+    elif r[0] is False: _SHW[0] = time.time() + 30; log("shadow: ошибка Telegram: %s" % str(r[1])[:200])
+    return r
+
+
+def shadow_kl(sym, t_in, tf):
+    """Свечи графика тени на таймфрейме сигнала (5m, 15m, 1h, 4h, 1d); возвращает (свечи, размер свечи мс)."""
+    import urllib.request
+    tf = tf if tf in ("5m", "15m", "1h", "4h", "1d") else "5m"; bar = T.TFMS.get(tf, 300000)
+    return json.load(urllib.request.urlopen("https://data-api.binance.vision/api/v3/klines?symbol=%s&interval=%s&startTime=%d&limit=500" % (sym, tf, max(0, int(t_in) - 60 * bar)), timeout=15)), bar
+
+
+def _mid_of(r):
+    try: return r[1]["result"]["message_id"]
+    except Exception: return None
+
+
+def shadow_tg_step(chat, n_max=4):
+    """Один проход: по каждой тени (А) текст сигнала и проверки входа, правится по ходу; (Б) график позиции с событиями, правится; (В) разбор итога отдельным сообщением со звуком."""
+    shadow_menu_ensure(chat)
+    n = 0
+    for it in sorted(SH.snapshot(), key=lambda x: x["id"]):
+        if n >= n_max or time.time() < _SHW[0]: break
+        if it["status"] == "taken" or (it.get("var") == "B" and not SH.cfg().get("b_post")): continue      # вариант B: только статистика и страница
+        iid = it["id"]; m = SH.msg_get(iid)
+        if m.get("skip"): continue
+        now = time.time(); st = it["status"]; ta = SH.text_gate(it, hms, shadow_link(it))
+        if not m.get("a"):
+            r = _shc("sendMessage", {"chat_id": chat, "text": ta, "disable_notification": "true", "disable_web_page_preview": "true"})
+            if r[0] is not True or not _mid_of(r): continue
+            SH.msg_set(iid, a=_mid_of(r), a_sig=ta, a_t=now); m = SH.msg_get(iid); n += 1
+        elif m.get("a_sig") != ta and now - m.get("a_t", 0) >= 20:
+            r = _shc("editMessageText", {"chat_id": chat, "message_id": m["a"], "text": ta, "disable_web_page_preview": "true"})
+            if r[0] is True: SH.msg_set(iid, a_sig=ta, a_t=now); n += 1
+            elif r[0] == "gone": SH.msg_set(iid, a=None); continue
+            m = SH.msg_get(iid)
+        p = it.get("p")
+        if st in ("open", "closed") and p:
+            closed = p.get("status") == "closed"; sig = [closed, bool(p.get("armed")), round(p.get("rem", 1.0), 3), p.get("stop"), len(it.get("ev") or [])]
+            if m.get("b_sig") != sig or (not closed and now - m.get("b_t", 0) >= 300):
+                try:
+                    kl, bar = shadow_kl(p["sym"], p["t_in"], it.get("tf")); ob = T.BAR_MS; T.BAR_MS = bar
+                    try: png = T.render_position(p, kl, chan=it.get("chan"))
+                    finally: T.BAR_MS = ob
+                    cap = SH.caption(it, hms, float(kl[-1][4]) if kl else None)
+                except Exception as e:
+                    fl = int(m.get("b_fail", 0)) + 1; log("shadow: график #%s не построен (%d): %s" % (iid, fl, e)); SH.msg_set(iid, b_t=now, b_fail=fl, **({"b_sig": sig} if fl >= 3 else {})); m = SH.msg_get(iid); png = None
+                if png:
+                    files = {"photo": ("trade.png", png, "image/png")}
+                    if m.get("b"): r = _shc("editMessageMedia", {"chat_id": chat, "message_id": m["b"], "media": json.dumps({"type": "photo", "media": "attach://photo", "caption": cap}, ensure_ascii=False)}, files)
+                    else: r = _shc("sendPhoto", {"chat_id": chat, "caption": cap, "disable_notification": "true"}, files)
+                    if r[0] is True: SH.msg_set(iid, b=(m.get("b") or _mid_of(r)), b_sig=sig, b_t=now, b_fail=0); n += 1
+                    elif r[0] == "gone": SH.msg_set(iid, b=None)
+                    m = SH.msg_get(iid)
+        need_c = (st == "closed" and (m.get("b_sig") or [False])[0] is True) or (st == "filtered" and (not it.get("cf") or it["cf"].get("status") == "closed"))
+        if need_c and not m.get("c") and n < n_max:
+            f = {"chat_id": chat, "text": SH.postmortem(it, hms), "disable_web_page_preview": "true"}; rp = m.get("b") or m.get("a")
+            r = _shc("sendMessage", dict(f, reply_to_message_id=rp) if rp else f)
+            if r[0] == "gone": r = _shc("sendMessage", f)
+            if r[0] is True: SH.msg_set(iid, c=_mid_of(r) or 1); n += 1
+    return n
+
+
+def shadow_menu_ensure(chat):
+    """Одно закрепляемое сообщение-меню в канале теней: кнопки таймфрейма и вида сделки, сводка меняется по нажатию."""
+    m = SH.msg_get("menu")
+    if m.get("mid") or time.time() < _SHW[0]: return
+    r = _shc("sendMessage", {"chat_id": chat, "text": SH.stats_text("all", "all"), "reply_markup": json.dumps({"inline_keyboard": SH.menu_keyboard("all", "all")}, ensure_ascii=False), "disable_notification": "true"})
+    if r[0] is True and _mid_of(r):
+        SH.msg_set("menu", mid=_mid_of(r))
+        try: tg_try("pinChatMessage", {"chat_id": chat, "message_id": _mid_of(r), "disable_notification": "true"})
+        except Exception as e: log("shadow: закрепить меню не удалось: %s" % e)
+
+
+def shadow_stats_cb(msg, cid, p):
+    """Нажатие в меню статистики теней: shs:<таймфрейм|all>:<all|bl|bs|brk>."""
+    tf = p[1] if len(p) > 1 and p[1] in ("all", "5m", "15m", "1h", "4h", "1d") else "all"; kind = p[2] if len(p) > 2 and p[2] in ("all", "bl", "bs", "brk") else "all"
+    try: api("answerCallbackQuery", callback_query_id=cid)
+    except Exception: pass
+    try: api("editMessageText", chat_id=(msg.get("chat") or {}).get("id"), message_id=msg.get("message_id"), text=SH.stats_text(tf, kind), reply_markup={"inline_keyboard": SH.menu_keyboard(tf, kind)})
+    except Exception as e: log("shadow stats: %s" % str(e)[:200])
+
+
+def shadow_note(m):
+    """Сообщение пользователя в канале теней (ответ на сообщение тени или текст с #номером) -> shadow_notes.jsonl; бот отвечает тихим подтверждением."""
+    try:
+        chat = ENV.get("TG_CHAT_SHADOW")
+        if not chat or not SH or str((m.get("chat") or {}).get("id")) != str(chat): return
+        txt = m.get("text") or m.get("caption") or ""
+        if not txt.strip() or txt.startswith("/"): return
+        ids = SH.note_add(txt, mid=m.get("message_id"), reply_to=(m.get("reply_to_message") or {}).get("message_id"), t=int((m.get("date") or time.time()) * 1000))
+        ack = "📝 Записал" + ((" к тени " + ", ".join("#%s" % t for t in SH.tags(ids))) if ids else " (без привязки к тени: ответьте на сообщение тени или укажите #номер)") + "."
+        tg_try("sendMessage", {"chat_id": chat, "text": ack, "reply_to_message_id": m.get("message_id"), "disable_notification": "true"})
+    except Exception as e: log("shadow note: %s" % e)
+
+
+def shadow_tg_loop():
+    chat = ENV.get("TG_CHAT_SHADOW")
+    if not chat or not SH: log("shadow: TG_CHAT_SHADOW не задан или модуль не загружен: сообщения в канал выключены (записи и страница работают)"); return
+    log("shadow: канал %s" % chat)
+    try:
+        for it in SH.snapshot():     # при первом запуске старые итоги не выкладываем
+            if it["status"] in ("closed", "filtered", "void", "taken") and not SH.msg_get(it["id"]): SH.msg_set(it["id"], skip=1)
+    except Exception as e: log("shadow: старт: %s" % e)
+    while True:
+        try: time.sleep(8); shadow_tg_step(chat)
+        except Exception: log("shadow tg: " + traceback.format_exc()[-400:]); time.sleep(20)
+
+
 # ---------- Сводка обучения в канале TG_CHAT_REVIEWS (одно сообщение, правится; команда /learn в личном чате работает как раньше) ----------
 DGF = os.path.join(D, "tg_digest.json")
 
@@ -1195,11 +1366,13 @@ def seen_chat(c):
 
 def main():
     log("tg_bot start, POS_DIR=%s" % D)
-    try: api("setMyCommands", commands=[{"command": "mode", "description": "Режим: сон / монитор / авто"}, {"command": "status", "description": "Счёт, баланс, позиции"}, {"command": "tf", "description": "Таймфрейм сканера"}, {"command": "orders", "description": "Выставленные ордера и отмена"}, {"command": "alerts", "description": "Алерты: отключить / включить"}])
+    try: api("setMyCommands", commands=[{"command": "mode", "description": "Режим: сон / монитор / авто"}, {"command": "status", "description": "Счёт, баланс, позиции"}, {"command": "tf", "description": "Таймфрейм сканера"}, {"command": "orders", "description": "Выставленные ордера и отмена"}, {"command": "alerts", "description": "Алерты: отключить / включить"}, {"command": "shadow", "description": "Теневые позиции (пропущенные сигналы)"}])
     except Exception as e: log("setMyCommands fail: %s" % e)
     threading.Thread(target=outbox_loop, daemon=True).start()
     threading.Thread(target=live_loop, daemon=True).start()
     threading.Thread(target=journal_loop, daemon=True).start()
+    if SH: threading.Thread(target=SH.loop, daemon=True).start()
+    threading.Thread(target=shadow_tg_loop, daemon=True).start()
     threading.Thread(target=digest_loop, daemon=True).start()
     threading.Thread(target=radar_loop, daemon=True).start()
     offset = None
@@ -1212,7 +1385,7 @@ def main():
                 try:
                     if "callback_query" in u: on_callback(u["callback_query"])
                     elif "message" in u: on_message(u["message"])
-                    elif "channel_post" in u: seen_chat(u["channel_post"].get("chat"))
+                    elif "channel_post" in u: seen_chat(u["channel_post"].get("chat")); shadow_note(u["channel_post"])
                     elif "my_chat_member" in u: seen_chat(u["my_chat_member"].get("chat"))
                 except Exception: log("update error: " + traceback.format_exc()[-500:])
         except Exception as e:
