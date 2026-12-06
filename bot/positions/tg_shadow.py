@@ -493,8 +493,11 @@ def tick():
                 _save()
     with lock:      # чистка
         cl = sorted([i for i in S["items"] if i.get("status") in ("closed", "filtered", "taken", "void")], key=lambda x: x.get("t_out") or x.get("t_end") or x.get("t0") or 0); kc = int(cfg().get("keep_closed", 300))
-        if len(cl) > kc:
-            drop = {i["id"] for i in cl[:len(cl) - kc]}; S["items"] = [i for i in S["items"] if i["id"] not in drop]
+        prot = set()      # KEEPTF_V1: закрытые тени старших ТФ хранятся отдельным лимитом (shadow_cfg.json keep_tf), иначе их вытесняют закрытые 5m/30m и у сделки пропадает график
+        for _tf, _n in (cfg().get("keep_tf") or {"1h": 40, "2h": 40, "4h": 40, "6h": 40, "1d": 40}).items(): prot |= {i["id"] for i in [x for x in cl if x.get("tf") == _tf][-int(_n):]}
+        npr = [x for x in cl if x["id"] not in prot]
+        if len(npr) > kc:
+            drop = {i["id"] for i in npr[:len(npr) - kc]}; S["items"] = [i for i in S["items"] if i["id"] not in drop]
             for d in drop: S["msg"].pop(str(d), None)
             _save()
 
