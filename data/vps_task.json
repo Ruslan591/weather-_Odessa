@@ -1,1 +1,1 @@
-{"task_id": "rr_sh2_1796562367", "cmd": "cd /opt/tg-notify; ls | head -60; git hash-object tg_shadow.py; grep -n 'def _mkpos' tg_shadow.py; systemctl is-active tg-bot-regr | LC_ALL=C sed 's/[^ -~]/?/g'", "timeout": 60}
+{"task_id": "rr_tgs0_1796562435", "cmd": "base64 -w0 /opt/tg-notify/tg_shadow.py | tail -c +1 | head -c 40000", "timeout": 60}
