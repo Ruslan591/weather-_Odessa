@@ -21,7 +21,7 @@ QF = os.path.join(D, "shadow_in.jsonl"); QOFF = os.path.join(D, "shadow_in.off")
 F = os.path.join(D, "shadow.json"); PF = os.path.join(D, "shadow_paths.jsonl"); ORDF = os.path.join(D, "orders.json"); CFGF = os.path.join(D, "shadow_cfg.json")
 KL = "https://data-api.binance.vision/api/v3/klines"
 DEF = {"enabled": True, "max_wait_min": 10, "keep_closed": 300, "path": True, "cf": True, "b_enabled": True, "b_post": False, "reg_k": 2.0, "tfs": ["5m"]}      # tfs: на каких таймфреймах ведутся тени (пока только 5m: решение пользователя 20.11, выше 5m входы остановлены)      # число одновременных теней не ограничено (не привязаны к балансу и слотам)
-TFMS = {"1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000}
+TFMS = {"1m": 60000, "5m": 300000, "15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 7200000, "4h": 14400000, "6h": 21600000, "1d": 86400000}
 REG_LO, REG_HI, REG_FLAT = 40, 350, 0.03      # как chan_src (регрессионный канал: окно 40..350 свечей по максимуму |r|)
 WK = ("id", "sym", "side", "line", "ctype", "t_alert", "updates", "tf", "last", "chan")      # поля слежения, нужные для _tg_mkorder
 lock = threading.RLock()
@@ -293,6 +293,10 @@ def _mkpos(E, it, o, fp, ft, a1):
     except Exception as e: log_once("ext", "tp_ext: %r" % e)
     if o.get("setup") == "breakout" and (o.get("regime") or {}).get("regime") == "flat":     # правило выхода «флэт + пробой»: 50% на +0.4R, остаток в БУ
         if (o["tp"] - fp) * side > 0.4 * R: p["xr"] = "flat_brk"
+    try:      # XO_V1: персональный выход теневой позиции по таймфрейму (shadow_cfg.json exit_tf: {"5m": {"tp_r", "be_r", "lock_pct"}}); флаг xo хранится в позиции, поэтому открытые и закрытые не меняются
+        xt = (cfg().get("exit_tf") or {}).get(p["tf"])
+        if isinstance(xt, dict) and xt.get("tp_r") and xt.get("be_r") and p.get("xr") != "flat_brk": p["xo"] = {"tp_r": float(xt["tp_r"]), "be_r": float(xt["be_r"]), "lock_pct": float(xt.get("lock_pct", 0.2))}
+    except Exception as e: log_once("xo", "exit_tf: %r" % e)
     return p, None
 
 
@@ -649,7 +653,7 @@ def summary_text(hhmm=None, last=8):
 
 
 # ---------- статистика по выбору (меню в канале: таймфрейм и вид сделки) ----------
-TFL = ("5m", "15m", "1h", "4h", "1d")
+TFL = ("5m", "15m", "30m", "1h", "2h", "4h", "6h", "1d")
 KIND_RU = {"all": "всё", "bl": "отбой LONG", "bs": "отбой SHORT", "brk": "пробой"}
 
 
