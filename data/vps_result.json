@@ -1,7 +1,7 @@
 {
-  "task_id": "rr_754_1796591018",
-  "returncode": 0,
-  "stdout": "items 301 sn range 834 989\n754: []\nCounter({'30m': 112, '5m': 94, '1h': 67, '2h': 16, '6h': 6, '4h': 6})\nCounter({'filtered': 286, 'closed': 12, 'void': 2, 'open': 1})\nshadow.json 1691214\nshadow.json.bak_20261120_212003 224730\nshadow_bal.json 301\nshadow_bal.json.bak_20261202_000302 234\nshadow_bal_trades.json 7586\nshadow_cfg.json 469\nshadow_cfg.json.bak_20261128_182602 205\nshadow_cfg.json.bak_20261202_000302 272\nshadow_cfg.json.bak_flat15_20261204_082602 395\nshadow_cfg.json.bak_nobrk_20261204_074101 337\nshadow_cfg.json.bak_w_20261126 204\nshadow_in.jsonl 2014097\nshadow_in.off 7\nshadow_notes.jsonl 6644\nshadow_paths.jsonl 157069\nshadow_scan 4096\nshadow_shift.json 60\n23:DEF = {\"enabled\": True, \"max_wait_min\": 10, \"keep_closed\": 300, \"path\": True, \"cf\": True, \"b_enabled\": True, \"b_post\": False, \"reg_k\": 2.0, \"tfs\": [\"5m\"]}      # tfs: на каких таймфреймах ведутся тени (пока только 5m: решение пользователя 20.11, выше 5m входы остановлены)      # число одновременных теней не ограничено (не привязаны к балансу и слотам)\n24:TFMS = {\"1m\": 60000, \"5m\": 300000, \"15m\": 900000, \"30m\": 1800000, \"1h\": 3600000, \"2h\": 7200000, \"4h\": 14400000, \"6h\": 21600000, \"1d\": 86400000}\n435:            rows = _klines(it[\"sym\"], p[\"t_in\"] // 300000 * 300000, \"5m\"); s = 1 if p[\"side\"] == \"long\" else -1; en, R = p[\"entry\"], p[\"R\"]; out = []\n443:                                    \"reason\": p.get(\"reason\"), \"r\": p.get(\"r_mult\"), \"step\": 300000, \"hlc\": out}, ensure_ascii=False, separators=(\",\", \":\")) + \"\\n\")\n495:        cl = sorted([i for i in S[\"items\"] if i.get(\"status\") in (\"closed\", \"filtered\", \"taken\", \"void\")], key=lambda x: x.get(\"t_out\") or x.get(\"t_end\") or x.get(\"t0\") or 0); kc = int(cfg().get(\"keep_closed\", 300))\n",
+  "task_id": "rr_kt_1796591079",
+  "returncode": 1,
+  "stdout": "4337eddbe2b3fc526a72333e9b6380152846889b\ntg=active\n301\n0\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-06T21:04:01Z"
+  "completed_at_utc": "2026-12-06T21:05:17Z"
 }
