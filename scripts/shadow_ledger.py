@@ -81,6 +81,16 @@ def skip_pred(cfg, scfg):
     return f, (skip_tf, skip_rg, ft, bt)
 
 
+def _tpe(x, src):
+    """Цель позиции по движку выхода (exit_cfg.levels: настройки счёта, персональный xo, ручная цель), % от входа; None если посчитать нельзя."""
+    try:
+        import exit_cfg as _EC
+        pp = dict(src); pp.setdefault("side", x.get("side")); pp.setdefault("entry", src.get("entry"))
+        tp = _EC.levels(pp).get("tp"); e = float(pp["entry"])
+        return round(abs(float(tp) - e) / e * 100, 4) if tp else None
+    except Exception: return None
+
+
 def _simulate(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_side=None, grow=False, rcap=None):
     """trades: [{t_in, t_out|None, net_pct|None, n0?}] -> итог одной линии. Нотионал сделки: n0 (минимум биржи для монеты) или stake; при grow растёт пропорционально балансу (bal/start, не меньше 1)."""
     bal = float(start); opn = []; nn = {}; risks = []; taken = skipped = wins = maxc = skip_rule = 0; rsum = 0.0; ids = []; tl = []
@@ -96,7 +106,7 @@ def _simulate(trades, start, stake, lev, slot_eq, min_slots, one_sym=False, max_
         used = sum(nn[id(o)] for o in opn) / lev
         if len(opn) < slots and bal - used >= n / lev:
             rk = n * ((tr.get("rp") or 0) + 0.12) / bal; risks.append(rk)
-            opn.append(tr); nn[id(tr)] = n; taken += 1; maxc = max(maxc, len(opn)); ids.append(tr.get("id")); tl.append([tr.get("id"), tr.get("sn"), tr.get("sym"), (tr.get("side") or "?")[0], tr.get("tf"), tr.get("kind"), tr.get("k"), tr.get("t_in"), tr.get("t_out"), tr.get("net_pct"), tr.get("r"), round(n, 3), round(rk, 3), tr.get("rp"), tr.get("tpp")])  # TPP_V1: [13] стоп % от входа, [14] цель % от входа
+            opn.append(tr); nn[id(tr)] = n; taken += 1; maxc = max(maxc, len(opn)); ids.append(tr.get("id")); tl.append([tr.get("id"), tr.get("sn"), tr.get("sym"), (tr.get("side") or "?")[0], tr.get("tf"), tr.get("kind"), tr.get("k"), tr.get("t_in"), tr.get("t_out"), tr.get("net_pct"), tr.get("r"), round(n, 3), round(rk, 3), tr.get("rp"), tr.get("tpe")])  # TPP_V1: [13] стоп % от входа, [14] цель движка % от входа (exit_cfg.levels)
         else: skipped += 1
     for o in sorted([o for o in opn if o["t_out"] is not None], key=lambda o: o["t_out"]):
         bal += nn[id(o)] * o["net_pct"] / 100.0; wins += 1 if o["net_pct"] > 0 else 0; rsum += o.get("r") or 0.0; opn.remove(o)
@@ -153,7 +163,7 @@ def compute(pos_dir):
         done = src.get("status") == "closed" and src.get("t_out") and src.get("net_pct") is not None
         rec = {"id": iid, "sn": x.get("sn"), "sym": x.get("sym"), "side": x.get("side"), "tf": x.get("tf"), "k": k, "t_in": int(src["t_in"]),
                "t_out": int(src["t_out"]) if done else None, "net_pct": float(src["net_pct"]) if done else None, "r": src.get("r_mult") if done else None,
-               "rg": (x.get("rg") or {}).get("regime"), "entry": src.get("entry"), "rp": src.get("R_pct"), "tpp": (round(abs(float(src["tp"]) - float(src["entry"])) / float(src["entry"]) * 100, 4) if src.get("tp") and src.get("entry") else None), "kind": x.get("kind"), "n0": min_notional(x.get("sym"), src.get("entry"), FM, buf) if FM else None}
+               "rg": (x.get("rg") or {}).get("regime"), "entry": src.get("entry"), "rp": src.get("R_pct"), "tpe": _tpe(x, src), "kind": x.get("kind"), "n0": min_notional(x.get("sym"), src.get("entry"), FM, buf) if FM else None}
         key = iid + k
         if done: cur[key] = rec
         else: live[key] = rec
