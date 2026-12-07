@@ -823,15 +823,25 @@ def on_callback(cq):
             pending_text.clear(); inbox({"type": "reject", "id": oid, "code": code}); api("answerCallbackQuery", callback_query_id=cid, text="Записал: %s" % REASON_RU.get(code, code)); edit_order(oid, "⏳ Отклоняю (%s)…" % REASON_RU.get(code, code))
 
 
-def exit5m_cmd(raw):      # EXIT5M_V1: цель, БУ и лок теневых 5m из Telegram (shadow_cfg.json, раздел exit_tf); действует только на новые 5m-тени
-    f = getattr(SH, "CFGF", None) or os.path.join(os.environ.get("POS_DIR", "/opt/trading-bot/positions"), "shadow_cfg.json")
-    try: c = json.load(open(f, encoding="utf-8"))
+def _scfg_path():
+    return getattr(SH, "CFGF", None) or os.path.join(os.environ.get("POS_DIR", "/opt/trading-bot/positions"), "shadow_cfg.json")
+
+
+def _scfg_save(c):
+    f = _scfg_path()
+    try: import shutil; shutil.copy2(f, f + ".bak_tg")
+    except Exception: pass
+    tmp = f + ".tmp"; json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1); os.replace(tmp, f)
+
+
+def exit5m_cmd(raw):      # EXIT5M_V2: цель, БУ, лок и стоп теневых 5m из Telegram (shadow_cfg.json, раздел exit_tf); действует только на новые 5m-тени
+    try: c = json.load(open(_scfg_path(), encoding="utf-8"))
     except Exception as e: api("sendMessage", chat_id=CHAT, text="Не могу прочитать настройки: %s" % e); return
-    ex = dict(c.get("exit_tf") or {}); cur = ex.get("5m"); KM = {"tp": "tp_r", "цель": "tp_r", "be": "be_r", "бу": "be_r", "lock": "lock_pct", "лок": "lock_pct"}
+    ex = dict(c.get("exit_tf") or {}); cur = ex.get("5m"); KM = {"tp": "tp_r", "цель": "tp_r", "be": "be_r", "бу": "be_r", "lock": "lock_pct", "лок": "lock_pct", "stop": "stop_pct", "стоп": "stop_pct"}
     def line(v):
-        if not v: return "5m тени: свои значения выключены, цель и БУ как у счёта."
-        return "5m тени: цель %sR, БУ на %sR, лок до %s%% (не больше половины пути до БУ)." % (v.get("tp_r"), v.get("be_r"), v.get("lock_pct"))
-    hint = "\nМеняю: /exit5m tp 1.2 be 0.6 lock 0.3 (можно часть параметров). Выключить: /exit5m off. Действует на новые 5m-тени, открытые не меняются."
+        if not v: return "5m тени: свои значения выключены, цель, БУ и стоп как у счёта."
+        return "5m тени: цель %sR, БУ на %sR, лок %s%% (не выше уровня БУ), стоп %s." % (v.get("tp_r"), v.get("be_r"), v.get("lock_pct"), ("%s%% от входа" % v["stop_pct"]) if v.get("stop_pct") else "по правилу счёта")
+    hint = "\nМеняю: /exit5m tp 1.2 be 0.6 lock 0.3 stop 0.6 (можно часть параметров; stop 0 возвращает стоп по правилу счёта). Выключить всё: /exit5m off. Действует на новые 5m-тени, открытые не меняются."
     toks = raw.lower().replace(",", ".").split()[1:]
     if not toks: api("sendMessage", chat_id=CHAT, text=line(cur) + hint); return
     new = dict(cur) if cur else {"tp_r": 1.2, "be_r": 0.6, "lock_pct": 0.2}; off = False; i = 0
@@ -845,18 +855,51 @@ def exit5m_cmd(raw):      # EXIT5M_V1: цель, БУ и лок теневых 5
         api("sendMessage", chat_id=CHAT, text="Не понял «%s». %s" % (k, hint.strip())); return
     if off: ex.pop("5m", None)
     else:
-        tp, be, lk = new["tp_r"], new["be_r"], new["lock_pct"]
-        if not (0.3 <= tp <= 5 and 0.1 <= be < tp and 0 <= lk <= 1):
-            api("sendMessage", chat_id=CHAT, text="Значения вне границ: цель 0.3-5R, БУ от 0.1R и меньше цели, лок 0-1%%. Сейчас: %s\nНичего не менял." % line(cur)); return
-        ex["5m"] = {"tp_r": tp, "be_r": be, "lock_pct": lk}
+        if new.get("stop_pct") == 0: new.pop("stop_pct", None)
+        tp, be, lk, sp = new["tp_r"], new["be_r"], new["lock_pct"], new.get("stop_pct")
+        if not (0.3 <= tp <= 5 and 0.1 <= be < tp and 0 <= lk <= 1 and (sp is None or 0.2 <= sp <= 3)):
+            api("sendMessage", chat_id=CHAT, text="Значения вне границ: цель 0.3-5R, БУ от 0.1R и меньше цели, лок 0-1%%, стоп 0 или 0.2-3%%. Сейчас: %s\nНичего не менял." % line(cur)); return
+        ex["5m"] = {k_: new[k_] for k_ in ("tp_r", "be_r", "lock_pct", "stop_pct") if new.get(k_) is not None}
     c["exit_tf"] = ex
     if not ex: c.pop("exit_tf")
-    try:
-        try: import shutil; shutil.copy2(f, f + ".bak_exit5m")
-        except Exception: pass
-        tmp = f + ".tmp"; json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1); os.replace(tmp, f)
+    try: _scfg_save(c)
     except Exception as e: api("sendMessage", chat_id=CHAT, text="Не удалось записать настройки: %s" % e); return
     api("sendMessage", chat_id=CHAT, text="✓ Записал. " + line(ex.get("5m")) + "\nДействует на новые 5m-тени, открытые не меняются.")
+
+
+def knife5m_cmd(raw):      # KNIFE_V1: фильтр «нож на линии» для 5m из Telegram (shadow_cfg.json, раздел knife)
+    try: c = json.load(open(_scfg_path(), encoding="utf-8"))
+    except Exception as e: api("sendMessage", chat_id=CHAT, text="Не могу прочитать настройки: %s" % e); return
+    kn = dict(c.get("knife") or {}); cur = kn.get("5m") or {}
+    def line(v):
+        if not v.get("on"): return "Фильтр «нож на линии» для 5m выключен."
+        return "Фильтр «нож на линии» для 5m включён: за последние 4 свечи объём не меньше %s× среднего И (закрытие за линией в последних %s свечах ИЛИ прокол линии тенью от %s%%). Такой вход не делается, сделка ведётся вхолостую и в балансы не попадает." % (v.get("vol_x"), v.get("cb_n"), v.get("pierce_pct"))
+    def stats():
+        try:
+            its = [i for i in SH.snapshot() if i.get("knife") and i.get("var") != "B"]; cl = [i for i in its if (i.get("cf") or {}).get("status") == "closed" and (i.get("cf") or {}).get("r_mult") is not None]
+            w = sum(1 for i in cl if i["cf"]["r_mult"] > 0); s_ = sum(i["cf"]["r_mult"] for i in cl)
+            return "\nОтфильтровано «ножом»: %d, закрыто %d (в плюс %d, сумма %+.2f R). Если сумма отрицательная, фильтр отсекает убытки." % (len(its), len(cl), w, s_)
+        except Exception: return ""
+    hint = "\nМеняю: /knife5m on | off, vol 2.0 (во сколько раз объём выше среднего), pierce 0.2 (прокол линии, %), n 3 (сколько последних свечей смотреть)."
+    toks = raw.lower().replace(",", ".").split()[1:]
+    if not toks: api("sendMessage", chat_id=CHAT, text=line(cur) + stats() + hint); return
+    new = dict(cur) if cur else {"on": 1, "vol_x": 2.0, "cb_n": 3, "pierce_pct": 0.2}; i = 0
+    while i < len(toks):
+        k = toks[i]
+        if k in ("on", "вкл"): new["on"] = 1; i += 1; continue
+        if k in ("off", "выкл"): new["on"] = 0; i += 1; continue
+        km = {"vol": "vol_x", "объём": "vol_x", "pierce": "pierce_pct", "прокол": "pierce_pct", "n": "cb_n"}.get(k)
+        if km and i + 1 < len(toks):
+            try: new[km] = int(float(toks[i + 1])) if km == "cb_n" else float(toks[i + 1])
+            except ValueError: api("sendMessage", chat_id=CHAT, text="Не понял число после «%s». %s" % (k, hint.strip())); return
+            i += 2; continue
+        api("sendMessage", chat_id=CHAT, text="Не понял «%s». %s" % (k, hint.strip())); return
+    if not (1.2 <= new["vol_x"] <= 10 and 0 <= new["pierce_pct"] <= 2 and 1 <= new["cb_n"] <= 6):
+        api("sendMessage", chat_id=CHAT, text="Значения вне границ: vol 1.2-10, pierce 0-2, n 1-6. Ничего не менял."); return
+    kn["5m"] = new; c["knife"] = kn
+    try: _scfg_save(c)
+    except Exception as e: api("sendMessage", chat_id=CHAT, text="Не удалось записать настройки: %s" % e); return
+    api("sendMessage", chat_id=CHAT, text="✓ Записал. " + line(new) + "\nДействует на новые входы 5m.")
 
 
 def on_message(m):
@@ -903,7 +946,8 @@ def on_message(m):
     elif t.startswith(("/orders", "/ordera")): txt, kb = orders_list(); api("sendMessage", chat_id=CHAT, text=txt, reply_markup={"inline_keyboard": kb})
     elif t.startswith(("/status", "/balance")): status_card()
     elif t.startswith("/exit5m"): exit5m_cmd(raw)
-    else: api("sendMessage", chat_id=CHAT, text="Команды: /mode (режим), /tf (таймфрейм сканера), /alerts (алерты вкл/выкл), /status (состояние), /orders (ордера и отмена), /exit5m (цель, БУ и лок для теней 5m).")
+    elif t.startswith("/knife5m"): knife5m_cmd(raw)
+    else: api("sendMessage", chat_id=CHAT, text="Команды: /mode (режим), /tf (таймфрейм сканера), /alerts (алерты вкл/выкл), /status (состояние), /orders (ордера и отмена), /exit5m (цель, БУ, лок, стоп теней 5m), /knife5m (фильтр «нож на линии» для 5m).")
 
 
 # ---------- Живая карточка счёта в канале TG_CHAT_LIVE (картинка редко, подпись часто) ----------
