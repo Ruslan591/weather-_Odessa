@@ -736,7 +736,7 @@ def bulletin(c):
     kind, ptxt = now_precip(sy)
     sky = sky_phrase(sy)
     pre = rng.choice(["В городе", "На улице"])
-    pr = ptxt if ptxt else rng.choice(["обойдётся без осадков", "осадков не наблюдается", "сухо", "без осадков"])
+    pr = ptxt if ptxt else rng.choice(["осадков не наблюдается", "сухо", "без осадков"])
     first = ("%s %s, %s." % (pre, sky, pr)) if sky else ("%s %s." % (pre, pr))
     now_parts = [first]
     bp = between_phrase(c.get("between"), term.hour)
@@ -774,11 +774,7 @@ def bulletin(c):
         sp = []
         if sea.get("wind") is not None:
             sw = sea["wind"]
-            if w is None:
-                sp.append("На побережье ветер %s — %s." % (wind_adj(sw), ms_short(sw)))
-            else:
-                rel = "ощутимее" if sw - w >= 3 else "слабее" if w - sw >= 3 else "почти такой же"
-                sp.append("На побережье ветер %s — %s, %s." % (rel, wind_adj(sw), ms_short(sw)))
+            sp.append("На побережье ветер %s, %s." % (wind_adj(sw), ms_short(sw)))
         if sea.get("wave") is not None:
             wp, hh = wave_phrase(sea["wave"])
             sp.append("%s%s." % (wp, (", высота около " + hh) if hh else ""))
