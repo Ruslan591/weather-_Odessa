@@ -276,6 +276,10 @@ def _mkpos(E, it, o, fp, ft, a1):
     side = 1 if o["side"] == "long" else -1
     try: stp = exit_cfg.stop_at_fill(exit_cfg.load(), side, fp, a1, o["stop"])
     except Exception: stp = o["stop"]
+    try:      # STOP5_V1: фиксированное расстояние до стопа для ТФ из shadow_cfg.json exit_tf.<ТФ>.stop_pct (% от цены входа); без ключа стоп по правилу счёта
+        xs = (cfg().get("exit_tf") or {}).get(it.get("tf") or "5m")
+        if isinstance(xs, dict) and float(xs.get("stop_pct") or 0) > 0: stp = fp * (1 - side * float(xs["stop_pct"]) / 100.0)
+    except Exception as e: log_once("stop5", "stop_pct: %r" % e)
     R = abs(fp - stp)
     if R <= 0 or (side > 0 and stp >= fp) or (side < 0 and stp <= fp): return None, "стоп по ту сторону входа"
     th = "Теневой рыночный вход %s %s из слежения по цене %.6g (с проскальзыванием 0.03%%), исполнен %s UTC." % (o["side"], o["sym"], fp, pos.tstr(ft))
@@ -356,6 +360,31 @@ def _side_block(it):
     return None
 
 
+def _knife(it, now):
+    """KNIFE_V1 «Нож на линии» (shadow_cfg.json knife: {"5m": {"on", "vol_x", "cb_n", "pierce_pct"}}): за последние 4 закрытые свечи объём не меньше vol_x от среднего предыдущих 20
+    И в последних cb_n свечах закрытие за линией канала против отбоя ИЛИ прокол линии тенью не меньше pierce_pct %: линию давят объёмом, это пробой, а не отскок.
+    Проверка в момент входа; вход не делается (filtered), сделка ведётся вхолостую cf, в балансы не попадает (метка it[\"knife\"])."""
+    try:
+        tf = it.get("tf") or "5m"; kc = (cfg().get("knife") or {}).get(tf)
+        if not isinstance(kc, dict) or not kc.get("on"): return None
+        side = it.get("side"); L = (it.get("chan") or {}).get("lower" if side == "long" else "upper")
+        if not L: return None
+        ms = TFMS.get(tf, 300000); k = [r for r in _klines_last(it["sym"], tf, 60) if int(r[0]) + ms <= now]
+        if len(k) < 26: return None
+        sg = 1 if side == "long" else -1; base = k[-24:-4]; va = sum(float(r[5]) for r in base) / len(base)
+        if va <= 0: return None
+        vol = max(float(r[5]) for r in k[-4:]) / va; cb = False; depth = -9.0
+        for r in k[-int(kc.get("cb_n", 3)):]:
+            ln = L["p1"] + L["s"] * (int(r[0]) + ms - L["t1"]); cl = float(r[4]); ex = float(r[3]) if sg > 0 else float(r[2])
+            if (sg > 0 and cl < ln) or (sg < 0 and cl > ln): cb = True
+            depth = max(depth, (ln - ex) / ln * 100 * sg)
+        if vol >= float(kc.get("vol_x", 2.0)) and (cb or depth >= float(kc.get("pierce_pct", 0.2))):
+            it["knife"] = {"vol": round(vol, 1), "cb": cb, "depth": round(depth, 2), "t": now}
+            return "нож на линии: объём ×%.1f от среднего, %s" % (vol, "закрытие за линией" if cb else "прокол линии %.2f%%" % depth)
+    except Exception as e: log_once("knife", "knife: %r" % e)
+    return None
+
+
 def _tick_gate(E, it):
     CO = E["CO"]; now = now_ms()
     if it.get("o") is None:
@@ -376,6 +405,8 @@ def _tick_gate(E, it):
         if it.get("var") == "B" and ri is not None and not ri["brk"]: return      # B ждёт пробоя канала по ходу сделки
     if g == "cancel": return _filtered(E, it, why or "вход отменён фильтром", now)
     if g == "go":
+        wk = _knife(it, now)      # KNIFE_V1
+        if wk: return _filtered(E, it, wk, now)
         a1 = _snap(E["pos"].atr1h, it["sym"] + "USDT") or o["atr"] * 3.46
         p, why = _mkpos(E, it, o, float(o["price"]), now, a1)
         if not p: it.update(status="void", why=why, t_end=now); return
