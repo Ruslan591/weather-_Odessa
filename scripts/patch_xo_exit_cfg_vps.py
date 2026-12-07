@@ -85,10 +85,10 @@ def eff(p, c=None):
     """Настройки выхода для конкретной позиции: настройки счёта; для позиций с правилом flat_brk - частичная цель (0.4R, 50%), стоп остатка на -0.15R сразу после неё
     и второй этап be2: на +0.8R стоп в безубыток с комиссиями (комиссия входа + комиссия стопа + проскальзывание, остаток при выходе по нему даёт 0 после всех издержек)."""
     c = c or load()
-    if isinstance(p, dict) and p.get("xo") and p.get("xr") != "flat_brk":      # XO_V1: персональный выход позиции (теневые 5m, shadow_cfg.json exit_tf): цель tp_r R, БУ на be_r R, замок не больше lock_pct % и не больше половины пути до БУ
+    if isinstance(p, dict) and p.get("xo") and p.get("xr") != "flat_brk":      # XO_V1: персональный выход позиции (теневые 5m, shadow_cfg.json exit_tf): цель tp_r R, БУ на be_r R, замок не больше lock_pct % и не выше уровня БУ (иначе тень засчитала бы прибыль по цене, которой на рынке не было)
         try:
             x = p["xo"]; e = json.loads(json.dumps(c)); trig = float(x["be_r"]) * float(p.get("R_pct") or 0)
-            e["tp"].update(mode="r", val=float(x["tp_r"])); e["be"].update(on=1, trig="r", val=float(x["be_r"]), lock_unit="pct", lock_val=round(max(0.0, min(float(x.get("lock_pct", 0.2)), 0.5 * trig)), 3))
+            e["tp"].update(mode="r", val=float(x["tp_r"])); e["be"].update(on=1, trig="r", val=float(x["be_r"]), lock_unit="pct", lock_val=round(max(0.0, min(float(x.get("lock_pct", 0.2)), trig)), 3))
             return e
         except Exception: return c
     if not isinstance(p, dict) or p.get("xr") != "flat_brk": return c
