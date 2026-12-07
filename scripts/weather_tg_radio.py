@@ -870,7 +870,7 @@ def _noun(n_int, frac, gen, one, few, many, one_gen=None):
     return many
 
 
-def _num_words(whole, frac_digit, gen):
+def _num_words(whole, frac_digit, gen, acc=False):
     """«ноль целых четыре десятых» / «одна целая три десятых» / целое."""
     if frac_digit is None:
         return words(whole, gen, False)
@@ -881,6 +881,13 @@ def _num_words(whole, frac_digit, gen):
     else:
         wn = "целая" if whole % 10 == 1 and whole % 100 != 11 else "целых"
         fr = words(frac_digit, False, True) + (" десятая" if frac_digit == 1 else " десятых")
+        if acc:   # «на одну целую шесть десятых»
+            if w.endswith("одна"):
+                w = w[:-4] + "одну"
+            if wn == "целая":
+                wn = "целую"
+            if fr.endswith("одна десятая"):
+                fr = fr[:-12] + "одну десятую"
     return "%s %s %s" % (w, wn, fr)
 
 
@@ -891,7 +898,12 @@ _UNIT = {
     "гПа": ("гектопаскаль", "гектопаскаля", "гектопаскалей", "гектопаскаля", ""),
     "%": ("процент", "процента", "процентов", "процента", ""),
     "мм": ("миллиметр", "миллиметра", "миллиметров", "миллиметра", ""),
+    "км/ч": ("километр", "километра", "километров", "километра", " в час"),
+    "км": ("километр", "километра", "километров", "километра", ""),
+    "м": ("метр", "метра", "метров", "метра", ""),
 }
+_ABBR = [(r"\bна пос\.\s", "на посёлке "), (r"\bв пос\.\s", "в посёлке "), (r"\bпос\.\s", "посёлок "),
+         (r"\bул\.\s", "улица "), (r"\bг\.\s", "город "), (r"\bр-н\b", "район"), (r"\bобл\.", "область")]
 
 
 def tts_text(text):
@@ -900,11 +912,25 @@ def tts_text(text):
     t = re.sub(r"<[^>]+>", "", text)
     t = _html.unescape(t)
     t = re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", t)
+    for pat, rep_ in _ABBR:
+        t = re.sub(pat, rep_, t)
     t = t.replace("|", ",").replace(" — ", ", ").replace("—", ",")
 
     def prev_word(s, pos):
         m = re.search(r"([А-Яа-яЁё]+)\W*$", s[:pos])
         return m.group(1).lower() if m else ""
+
+    months = "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря"
+    ORD = {1: "первого", 2: "второго", 3: "третьего", 4: "четвёртого", 5: "пятого", 6: "шестого", 7: "седьмого", 8: "восьмого", 9: "девятого", 10: "десятого",
+           11: "одиннадцатого", 12: "двенадцатого", 13: "тринадцатого", 14: "четырнадцатого", 15: "пятнадцатого", 16: "шестнадцатого",
+           17: "семнадцатого", 18: "восемнадцатого", 19: "девятнадцатого", 20: "двадцатого", 30: "тридцатого"}
+
+    def date_sub(m):
+        d = int(m.group(1))
+        w = ORD.get(d) or ({2: "двадцать ", 3: "тридцать "}[d // 10] + ORD[d % 10])
+        return w + " " + m.group(2)
+
+    t = re.sub(r"(?<![\d,])(\d{1,2})\s+(%s)" % months, date_sub, t)
 
     def time_sub(m):
         h, mi = int(m.group(1)), int(m.group(2))
@@ -930,7 +956,7 @@ def tts_text(text):
         elif sign in ("−", "-") and (whole or frac):
             out = "минус "
         # после знака «минус/плюс» число стоит в том же падеже, что и вся группа
-        out += _num_words(whole, frac, gen)
+        out += _num_words(whole, frac, gen, acc=prev_word(m.string, m.start()) in ("на", "за", "через"))
         if unit in _UNIT:
             one, few, many, gsg, tail = _UNIT[unit]
             out += " " + _noun(whole, frac, gen, one, few, many, gsg) + tail
@@ -938,9 +964,10 @@ def tts_text(text):
             out += " " + unit
         return out
 
-    t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?\s?(?P<u>°C|м/с|гПа|%|мм|сантиметр\w*|метр\w*|километр\w*)?", num_sub, t)
+    t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?(?:\s?(?P<u>°C|м/с|км/ч|гПа|%|мм|км(?![\w/])|м(?![\w/])|сантиметр\w*|метр\w*|километр\w*))?", num_sub, t)
     t = re.sub(r"\s+,", ",", t)
     t = re.sub(r"[ \t]{2,}", " ", t)
     t = re.sub(r"\n[ \t]+", "\n", t)
+    t = re.sub(r"[ \t]+\n", "\n", t)
     t = re.sub(r"\n{3,}", "\n\n", t)
     return t.strip()
