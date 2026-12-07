@@ -391,7 +391,9 @@ def _tick_gate(E, it):
         if not _create_order(E, it): return
         if it["status"] != "gate": return
     why_sf = _side_block(it)
-    if why_sf: return _filtered(E, it, why_sf, now)
+    if why_sf:
+        _knife(it, now)      # KNIFE_V1: метка для баланса: другой фильтр уже не пустил, но такой вход был бы «ножом» (в балансы не попадает)
+        return _filtered(E, it, why_sf, now)
     o = it["o"]; wait = CO._gate_cap_ms(o) if hasattr(CO, "_gate_cap_ms") else int(cfg().get("max_wait_min", 10)) * 60000; ctf = (o.get("live1m") or {}).get("ctf") or (CO._ctrl_tf(o) if hasattr(CO, "_ctrl_tf") else "1m")
     if now - it["t0"] > wait:
         return _filtered(E, it, ("вариант B: пробоя канала регрессии %s по ходу сделки не было за %d мин (попыток %s)" if it.get("var") == "B" else "вход по рынку не выполнен за %d мин: свеча контроля %s так и не показала ход по сделке (попыток %s)") % ((ctf, wait // 60000, o.get("live1m_tries") or 0) if it.get("var") == "B" else (wait // 60000, ctf, o.get("live1m_tries") or 0)), now)
