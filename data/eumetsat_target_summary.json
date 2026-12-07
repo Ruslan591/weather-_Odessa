@@ -1,19 +1,19 @@
 {
-  "timestamp": "2026-12-07T02:32:23Z",
+  "timestamp": "2026-12-07T02:37:37Z",
   "status": "ok",
-  "cloud_forecast_timestamp": "2026-12-07T02:00:00.000Z",
-  "target_id": 2,
-  "target_area_km2": 244.2,
-  "target_distance_km": 188.4,
-  "target_bearing_deg": 242.0,
-  "target_compass": "ЮЗ",
+  "cloud_forecast_timestamp": "2026-12-07T02:15:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 60.0,
+  "target_distance_km": 203.1,
+  "target_bearing_deg": 117.0,
+  "target_compass": "ЮВ",
   "system": {
     "target_id": 0,
-    "area_km2": 198630.2,
+    "area_km2": 202008.6,
     "distance_km": 0.8,
     "bearing_deg": 326.0,
     "compass": "СЗ",
-    "elongation_aspect_ratio": 1.55,
+    "elongation_aspect_ratio": 1.52,
     "elongation_axis_deg": 179.0,
     "elongation_axis_compass": "Ю-С",
     "frontlike": false,
@@ -25,7 +25,7 @@
   },
   "local_candidates": [
     {
-      "target_id": 3,
+      "target_id": 1,
       "area_km2": 60.0,
       "distance_km": 203.1,
       "bearing_deg": 117.0,
@@ -42,9 +42,9 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 1,
+  "local_suppressed_count": 0,
   "system_candidates": [],
-  "system_suppressed_count": 2,
+  "system_suppressed_count": 1,
   "frontal_tracks": [],
   "target_phase": {
     "label": "безоблачно",
@@ -57,27 +57,27 @@
         "timestamp": "2026-12-07T02:10:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-07T02:00:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-07T02:10:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2026-12-07T02:27:06Z"
+        "timestamp": "2026-12-07T02:37:15Z"
       }
     },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-07T02:22:17Z"
+      "timestamp": "2026-12-07T02:37:23Z"
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-07T02:32:07Z"
+      "timestamp": "2026-12-07T02:37:25Z"
     }
   },
-  "verdict": "CLM отметил цель в 188км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (198630км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
+  "verdict": "Цель в 203км ЮВ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (202009км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
 }
