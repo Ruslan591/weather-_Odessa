@@ -626,7 +626,7 @@ ADVICE = {
     "сильный холод": ["На улице лучше долго не задерживаться и одеваться максимально тепло.", "Нужны тёплая обувь, шапка и перчатки."],
     "опасный мороз": ["Без необходимости лучше оставаться дома, а выходя, закрывайте лицо и руки."],
 }
-WET_ADD = ["Возьмите зонт или надевайте непромокаемую одежду.", "Одежда должна не промокать."]
+WET_ADD = ["Возьмите зонт или надевайте непромокаемую одежду.", "Одежда не должна промокать."]
 SNOW_ADD = ["Будьте осторожны на скользких дорогах."]
 WIND_ADD = ["Ветер усиливает холод, лучше надеть что-то ветронепроницаемое.", "Ветрено, поэтому ветрозащитная одежда будет кстати."]
 DAMP_ADD = ["Сырость пробирает сильнее, чем кажется по термометру."]
@@ -807,3 +807,140 @@ def bulletin(c):
     if c.get("alerts"):
         out += ["", "⚠️ <b>Обратите внимание:</b>"] + list(c["alerts"])
     return "\n".join(out).strip()
+
+
+# ---------------------------------------------------------------- текст для озвучки
+
+_ONES = {"m": ["ноль", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"],
+         "f": ["ноль", "одна", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"]}
+_ONES_G = {"m": ["нуля", "одного", "двух", "трёх", "четырёх", "пяти", "шести", "семи", "восьми", "девяти"],
+           "f": ["нуля", "одной", "двух", "трёх", "четырёх", "пяти", "шести", "семи", "восьми", "девяти"]}
+_TEENS = ["десять", "одиннадцать", "двенадцать", "тринадцать", "четырнадцать", "пятнадцать", "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать"]
+_TEENS_G = ["десяти", "одиннадцати", "двенадцати", "тринадцати", "четырнадцати", "пятнадцати", "шестнадцати", "семнадцати", "восемнадцати", "девятнадцати"]
+_TENS = ["", "", "двадцать", "тридцать", "сорок", "пятьдесят", "шестьдесят", "семьдесят", "восемьдесят", "девяносто"]
+_TENS_G = ["", "", "двадцати", "тридцати", "сорока", "пятидесяти", "шестидесяти", "семидесяти", "восьмидесяти", "девяноста"]
+_HUND = ["", "сто", "двести", "триста", "четыреста", "пятьсот", "шестьсот", "семьсот", "восемьсот", "девятьсот"]
+_HUND_G = ["", "ста", "двухсот", "трёхсот", "четырёхсот", "пятисот", "шестисот", "семисот", "восьмисот", "девятисот"]
+
+
+def words(n, gen=False, fem=False):
+    """Целое 0…9999 прописью, именительный или родительный падеж; fem: женский род (одна, две)."""
+    n = int(n)
+    if n == 0:
+        return "ноля" if gen and False else ("нуля" if gen else "ноль")
+    g = "f" if fem else "m"
+    ones = (_ONES_G if gen else _ONES)[g]
+    teens, tens, hund = (_TEENS_G, _TENS_G, _HUND_G) if gen else (_TEENS, _TENS, _HUND)
+    parts = []
+    th, rest = divmod(n, 1000)
+    if th:
+        t = words(th, gen, True)
+        last = th % 10
+        if gen:
+            form = "тысяча" if False else ("тысячи" if last == 1 and th % 100 != 11 else "тысяч")
+        else:
+            form = "тысяча" if last == 1 and th % 100 != 11 else "тысячи" if 2 <= last <= 4 and not 11 <= th % 100 <= 14 else "тысяч"
+        parts.append(("тысяча" if (th == 1 and not gen) else t + " " + form) if not (th == 1 and not gen) else "тысяча")
+    h, r2 = divmod(rest, 100)
+    if h:
+        parts.append(hund[h])
+    if r2:
+        if r2 < 10:
+            parts.append(ones[r2])
+        elif r2 < 20:
+            parts.append(teens[r2 - 10])
+        else:
+            parts.append(tens[r2 // 10])
+            if r2 % 10:
+                parts.append(ones[r2 % 10])
+    return " ".join(parts)
+
+
+def _noun(n_int, frac, gen, one, few, many, one_gen=None):
+    """Форма существительного при числе: после дроби родительный ед.; целое: 1 / 2-4 / 5+ (в родительном 1 → one_gen)."""
+    if frac:
+        return few
+    n = abs(n_int)
+    if gen:
+        return (one_gen or few) if n % 10 == 1 and n % 100 != 11 else many
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 11 <= n % 100 <= 14:
+        return few
+    return many
+
+
+def _num_words(whole, frac_digit, gen):
+    """«ноль целых четыре десятых» / «одна целая три десятых» / целое."""
+    if frac_digit is None:
+        return words(whole, gen, False)
+    w = words(whole, gen, True)
+    if gen:
+        wn = "целой" if whole % 10 == 1 and whole % 100 != 11 else "целых"
+        fr = words(frac_digit, True, True) + (" десятой" if frac_digit == 1 else " десятых")
+    else:
+        wn = "целая" if whole % 10 == 1 and whole % 100 != 11 else "целых"
+        fr = words(frac_digit, False, True) + (" десятая" if frac_digit == 1 else " десятых")
+    return "%s %s %s" % (w, wn, fr)
+
+
+_GEN_PREV = {"от", "до", "около", "с", "со", "без", "из", "у", "после"}
+_UNIT = {
+    "°C": ("градус", "градуса", "градусов", "градуса", " Цельсия"),
+    "м/с": ("метр", "метра", "метров", "метра", " в секунду"),
+    "гПа": ("гектопаскаль", "гектопаскаля", "гектопаскалей", "гектопаскаля", ""),
+    "%": ("процент", "процента", "процентов", "процента", ""),
+    "мм": ("миллиметр", "миллиметра", "миллиметров", "миллиметра", ""),
+}
+
+
+def tts_text(text):
+    """Текст для озвучки: убирает разметку и эмодзи, числа, знаки и единицы пишет словами в нужном падеже."""
+    import html as _html
+    t = re.sub(r"<[^>]+>", "", text)
+    t = _html.unescape(t)
+    t = re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", t)
+    t = t.replace("|", ",").replace(" — ", ", ").replace("—", ",")
+
+    def prev_word(s, pos):
+        m = re.search(r"([А-Яа-яЁё]+)\W*$", s[:pos])
+        return m.group(1).lower() if m else ""
+
+    def time_sub(m):
+        h, mi = int(m.group(1)), int(m.group(2))
+        gen = prev_word(m.string, m.start()) in _GEN_PREV
+        hw = words(h, gen, False) + (" часа" if gen and h % 10 == 1 and h % 100 != 11 else " часов") if gen else words(h, False, False) + " " + (
+            "час" if h % 10 == 1 and h % 100 != 11 else "часа" if 2 <= h % 10 <= 4 and not 11 <= h % 100 <= 14 else "часов")
+        if mi == 0:
+            return hw
+        mw = words(mi, gen, True) + " " + (("минуты" if mi % 10 == 1 and mi % 100 != 11 else "минут") if gen else (
+            "минута" if mi % 10 == 1 and mi % 100 != 11 else "минуты" if 2 <= mi % 10 <= 4 and not 11 <= mi % 100 <= 14 else "минут"))
+        return hw + " " + mw
+
+    t = re.sub(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)", time_sub, t)
+
+    def num_sub(m):
+        sign, whole_s, frac_s, unit = m.group("sign"), m.group("w"), m.group("f"), m.group("u")
+        gen = prev_word(m.string, m.start()) in _GEN_PREV
+        whole = int(whole_s)
+        frac = int(frac_s[0]) if frac_s and frac_s.strip("0") else None
+        out = ""
+        if sign == "+":
+            out = "плюс "
+        elif sign in ("−", "-") and (whole or frac):
+            out = "минус "
+        # после знака «минус/плюс» число стоит в том же падеже, что и вся группа
+        out += _num_words(whole, frac, gen)
+        if unit in _UNIT:
+            one, few, many, gsg, tail = _UNIT[unit]
+            out += " " + _noun(whole, frac, gen, one, few, many, gsg) + tail
+        elif unit:
+            out += " " + unit
+        return out
+
+    t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?\s?(?P<u>°C|м/с|гПа|%|мм|сантиметр\w*|метр\w*|километр\w*)?", num_sub, t)
+    t = re.sub(r"\s+,", ",", t)
+    t = re.sub(r"[ \t]{2,}", " ", t)
+    t = re.sub(r"\n[ \t]+", "\n", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return t.strip()
