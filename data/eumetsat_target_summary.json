@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-07T04:02:16Z",
+  "timestamp": "2026-12-07T04:07:28Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-07T03:45:00.000Z",
   "target_id": 2,
@@ -51,10 +51,10 @@
       "elongation_axis_deg": 2.0,
       "elongation_axis_compass": "С-Ю",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": null,
-      "has_lightning": null,
+      "phase_label": "безоблачно",
+      "type_label": "безоблачно",
+      "has_precip": false,
+      "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     }
@@ -67,6 +67,10 @@
     "signature": "180_-95",
     "area_km2": 60.0
   },
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.0
+  },
   "existence": {
     "modules": {
       "ir_motion": {
@@ -78,23 +82,23 @@
         "timestamp": "2026-12-07T03:40:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-07T03:57:06Z"
+        "confirmed": false,
+        "timestamp": "2026-12-07T04:07:07Z"
       }
     },
     "votes_confirmed": 1,
-    "votes_not_confirmed": 1,
+    "votes_not_confirmed": 2,
     "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
-      "confirmed": null,
-      "timestamp": "2026-12-07T03:48:57Z"
+      "confirmed": false,
+      "timestamp": "2026-12-07T04:07:15Z"
     },
     "lightning_forecast": {
-      "confirmed": null,
-      "timestamp": "2026-12-07T03:57:13Z"
+      "confirmed": false,
+      "timestamp": "2026-12-07T04:07:16Z"
     }
   },
-  "verdict": "Цель в 294км ЮЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (200993км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
+  "verdict": "Цель в 294км ЮЗ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (200993км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
 }
