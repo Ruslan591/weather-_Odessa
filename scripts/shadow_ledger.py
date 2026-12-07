@@ -156,7 +156,7 @@ def compute(pos_dir):
         iid = str(x.get("id"))
         if st in ("closed", "open") and p.get("t_in"):
             src, k = p, "in"
-        elif st == "filtered" and cf.get("t_in"):
+        elif st == "filtered" and cf.get("t_in") and not x.get("knife"):      # KNIFE_V1: отфильтрованные «ножом на линии» не входят ни в один баланс
             src, k = cf, "cf"
         else: continue
         if src["t_in"] < t0: continue
