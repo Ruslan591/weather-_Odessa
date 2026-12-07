@@ -249,7 +249,7 @@ def _claude_block(model, code, body):
         set_block(model, time.time() + 120)
 
 
-def claude_json(model, max_tokens=1500):
+def claude_json(model, max_tokens=3000):
     """Фабрика CALLER для Claude: возвращает функцию (system, prompt) -> (dict, model)."""
     def call(system, prompt):
         key = anthropic_key()
@@ -257,7 +257,9 @@ def claude_json(model, max_tokens=1500):
             raise RuntimeError("нет ANTHROPIC_API_KEY")
         rem = left()
         t0 = time.time()
-        body = {"model": model, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": prompt}]}
+        # thinking выключено: Haiku 5.5 по умолчанию сначала «думает» и на длинных текстах (выпуски) все токены уходили в рассуждение, текст приходил пустым (07.12.2026)
+        body = {"model": model, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": prompt}],
+                "thinking": {"type": "disabled"}}
         req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(), method="POST",
                                      headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
         try:
@@ -276,6 +278,8 @@ def claude_json(model, max_tokens=1500):
         if blocked_until(model):
             set_block(model, None)
         txt = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
+        if not txt.strip():
+            raise RuntimeError("%s пустой ответ (stop_reason=%s)" % (model, resp.get("stop_reason")))
         u = resp.get("usage", {})
         USAGE.append((model, u.get("input_tokens", 0), u.get("output_tokens", 0)))
         log_request(model, 200, {"promptTokenCount": u.get("input_tokens", 0), "candidatesTokenCount": u.get("output_tokens", 0)})
