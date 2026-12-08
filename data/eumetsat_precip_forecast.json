@@ -1,46 +1,39 @@
 {
-  "timestamp": "2026-12-08T15:42:05Z",
+  "timestamp": "2026-12-08T15:57:06Z",
   "current_state": "no_precip",
   "target_type": "precip_mass",
-  "distance_km_now": 211.0,
-  "bearing_deg": 2.0,
+  "distance_km_now": 137.4,
+  "bearing_deg": 356.0,
   "compass": "С",
-  "speed_kmh": 62.8,
-  "direction_compass": "З",
-  "cpa_km": 199.2,
+  "speed_kmh": 119.6,
+  "direction_compass": "Ю",
+  "cpa_km": 38.2,
   "eta_min": null,
-  "blob_area_km2": 1135.0,
+  "blob_area_km2": 105.0,
   "verdict": "пройдёт мимо, город, скорее всего, не заденет",
   "approaching": true,
   "frame_pairs_used": 3,
-  "probability_percent": 49,
+  "probability_percent": 42,
   "probability_note": "эвристика (близость точки сближения + размер поля + уверенность в скорости), не физическая модель осадков",
   "method_note": "Скорость усреднена по 4 кадрам msg_fes:h60b (шаг 15 мин, phase correlation). Presence = непрозрачный пиксель. Край ищется только среди связных областей >= 40px (~53км²). Линейная экстраполяция, годится на ~1 час.",
   "target_confirmation": {
     "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура -155_-260), других локальных целей нет"
+    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
   },
   "system_analysis": {
     "available": true,
     "target_id": 0,
-    "area_km2": 207762.1,
-    "roi_precip_fraction": 0.076,
+    "area_km2": 208247.8,
+    "roi_precip_fraction": 0.103,
     "has_precip": true
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_precip_fraction": 0.076,
+      "roi_precip_fraction": 0.103,
       "has_precip": true
     }
   ],
-  "local_analysis_all": [
-    {
-      "target_id": 1,
-      "available": true,
-      "roi_precip_fraction": 0.0,
-      "has_precip": false
-    }
-  ]
+  "local_analysis_all": []
 }
