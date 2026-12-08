@@ -885,6 +885,11 @@ def main():
         ist["days"] = days[-HIST_DAYS:]
     save_issue_state(ist)
     ch.log("issue: %s отправлен (%d символов, %s)" % (kind, len(text), src))
+    try:   # озвучка отдельным постом после текста; сбой озвучки текстовый пост не затрагивает
+        import weather_tg_tts as tts
+        tts.speak(env, text, "утренний выпуск" if kind == "morning" else "вечерний выпуск", ISSUE_SILENT, ch.log)
+    except Exception as e:
+        ch.log("issue: озвучка недоступна (%s)" % type(e).__name__)
     return 0
 
 
