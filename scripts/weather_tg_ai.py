@@ -758,4 +758,5 @@ def alert_line(alert_text, log, recent=None):
     pr = "ПОСТ-ПРЕДУПРЕЖДЕНИЕ:\n%s\n" % facts
     if recent:
         pr += "\nНедавние советы (не повторяй их и не повторяй одни и те же предметы советов):\n- " + "\n- ".join(recent[-6:]) + "\n"
+    extra = tuple(extra) + ("в порывах",)   # «с порывами», не «в порывах» (замечание пользователя 08.12)
     return _ask(sys_, pr + "\nВерни только JSON.", "advice", facts, 190, log, False, extra)
