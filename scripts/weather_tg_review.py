@@ -427,6 +427,11 @@ def main():
     st = {k: v for k, v in st.items() if not k.startswith("sent_") or k[-10:] >= (ln - timedelta(days=10)).strftime("%Y-%m-%d")}
     save_state(st)
     ch.log("review: %s отправлен (%d символов, %s)" % (kind, len(text), src))
+    try:   # озвучка отдельным постом после текста
+        import weather_tg_tts as tts
+        tts.speak(env, text, "обзор недели" if kind == "week" else "прогноз на выходные", SILENT, ch.log)
+    except Exception as e:
+        ch.log("review: озвучка недоступна (%s)" % type(e).__name__)
     return 0
 
 
