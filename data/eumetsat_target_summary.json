@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-08T09:37:35Z",
+  "timestamp": "2026-12-08T09:42:42Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-08T09:15:00.000Z",
   "target_id": 1,
@@ -19,7 +19,7 @@
     "frontlike": true,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.175,
+    "cloud_fraction": 0.154,
     "has_precip": false,
     "has_lightning": false
   },
@@ -34,8 +34,8 @@
       "elongation_axis_deg": 10.0,
       "elongation_axis_compass": "С-Ю",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -51,8 +51,8 @@
       "elongation_axis_deg": 6.0,
       "elongation_axis_compass": "С-Ю",
       "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
+      "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -246,23 +246,27 @@
       "front_type_confidence": "station"
     }
   ],
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.026
+  },
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-08T09:10:00.000Z"
+        "timestamp": "2026-12-08T09:20:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
         "timestamp": "2026-12-08T09:10:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-08T09:28:21Z"
+        "confirmed": false,
+        "timestamp": "2026-12-08T09:42:09Z"
       }
     },
     "votes_confirmed": 1,
-    "votes_not_confirmed": 1,
+    "votes_not_confirmed": 2,
     "consensus": "disputed"
   },
   "phenomena": {
@@ -272,8 +276,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-08T09:37:25Z"
+      "timestamp": "2026-12-08T09:42:33Z"
     }
   },
-  "verdict": "Цель в 158км ЮЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (22448км²) в 114км ЮЗ (вытянута Ю-С (177°), похоже на фронт)."
+  "verdict": "Цель в 158км ЮЗ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (22448км²) в 114км ЮЗ (вытянута Ю-С (177°), похоже на фронт)."
 }
