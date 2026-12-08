@@ -1,18 +1,22 @@
 {
-  "timestamp": "2026-12-08T08:38:55Z",
+  "timestamp": "2026-12-08T08:53:23Z",
   "mode": "day",
   "unclassified_fraction_now": 1.0,
   "verdict": "недостаточно классифицированных пикселей в локальной области",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "мало классифицированных пикселей в ROI цели CLM (облачно, но цвет неуверенный, либо вне окна)",
-    "target_id": 1
+    "confirmed": true,
+    "target_id": 2,
+    "target_area_km2": 141.4,
+    "roi_cloud_fraction": 0.528,
+    "roi_dominant_phase_ordinal": 0.0,
+    "roi_dominant_phase_label": "безоблачно",
+    "verdict": "Phase/Type подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis": {
     "available": true,
     "target_id": 0,
-    "area_km2": 10830.5,
-    "roi_cloud_fraction": 0.295,
+    "area_km2": 16351.8,
+    "roi_cloud_fraction": 0.279,
     "roi_dominant_phase_ordinal": 0.0,
     "roi_dominant_phase_label": "безоблачно",
     "roi_dominant_type_label": "плотная/высокая"
@@ -21,24 +25,26 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.295,
+      "roi_cloud_fraction": 0.279,
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "плотная/высокая"
+    },
+    {
+      "target_id": 1,
+      "available": true,
+      "roi_cloud_fraction": 0.833,
       "roi_dominant_phase_label": "безоблачно",
       "roi_dominant_type_label": "плотная/высокая"
     }
   ],
   "local_analysis_all": [
     {
-      "target_id": 1,
-      "available": false,
-      "reason": "мало классифицированных пикселей в ROI (облачно, но цвет неуверенный, либо вне окна)"
-    },
-    {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.991,
+      "roi_cloud_fraction": 0.528,
       "confirmed": true,
-      "roi_dominant_phase_label": "средняя водяная",
-      "roi_dominant_type_label": "низкая/средняя"
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "плотная/высокая"
     }
   ],
   "buffer_status": {
