@@ -700,10 +700,44 @@ def front_text(fo):
     return L
 
 
-def rain_text_upcoming(ro):
-    s = "🌧 Осадки: с %s до ~%s" % (hhmm(ro["start"]), hhmm(ro["end"]))
+SNOW_WMO = {71, 73, 75, 77, 85, 86}
+RAIN_WMO = {51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99}
+MIX_WMO = {68, 69}
+
+
+def precip_label(ro, hours):
+    """Вид ожидаемых осадков по кодам погоды ансамбля в окне осадков (при отсутствии кодов по температуре): (эмодзи, название)."""
+    sn = ra = 0
+    ts = []
+    for h in hours or []:
+        if ro["start"] <= h["dt"] <= ro["end"]:
+            cd = h.get("C")
+            if cd in SNOW_WMO:
+                sn += 1
+            elif cd in RAIN_WMO:
+                ra += 1
+            elif cd in MIX_WMO:
+                sn += 1
+                ra += 1
+            if h.get("T") is not None:
+                ts.append(h["T"])
+    if not sn and not ra and ts:
+        m = sum(ts) / len(ts)
+        sn, ra = (1, 0) if m <= -0.5 else (0, 1) if m >= 2.0 else (1, 1)
+    if sn and ra:
+        return "🌨", "Мокрый снег"
+    if sn:
+        return "❄️", "Снег"
+    if ra:
+        return "🌧", "Дождь"
+    return "🌧", "Осадки"
+
+
+def rain_text_upcoming(ro, hours=None):
+    em, nm = precip_label(ro, hours)
+    s = "%s %s: с %s до ~%s" % (em, nm, hhmm(ro["start"]), hhmm(ro["end"]))
     if ro["beyond"]:
-        s = "🌧 Осадки: с %s, до конца прогнозного периода" % hhmm(ro["start"])
+        s = "%s %s: с %s, до конца прогнозного периода" % (em, nm, hhmm(ro["start"]))
     s += "; наибольшая интенсивность ~%s мм/ч (%s–%s); всего ~%s мм." % (
         f1(ro["peak_rate"]), hhmm(ro["peak_b"]), hhmm(ro["peak_e"]), f1(ro["total"]))
     return s
@@ -932,7 +966,7 @@ def forecast_block(hours, ro, fo, raining, now, peak=None):
         elif hours:
             L.append("⏱ По прогнозу значимых осадков в ближайшие часы нет.")
     elif ro and ro["start"] < now + timedelta(hours=12):
-        L.append(rain_text_upcoming(ro))
+        L.append(rain_text_upcoming(ro, hours))
     return L
 
 
@@ -1177,7 +1211,7 @@ def main():
             d = gusty[0].get("gust_dir")
             tail = ""
             if d is not None and w is not None:
-                tail = "\nВетер %s, %s м/с." % (compass_word(d), f0(w))
+                tail = "\nВ целом ветер %s, %s м/с." % (compass_word(d), f0(w))
             head = "💨 <b>Порывы усилились</b>" if state.get("gust_active") else "💨 <b>Порывы ветра</b>"
             alerts.append(("%s до <b>%s м/с</b>\n%s (м/с).%s\n🕐 %s" % (
                 head, f1(gmax), lst, tail, hhmm(now)), False))
@@ -1205,7 +1239,7 @@ def main():
         body = [head or "☔ <b>Ожидаются осадки</b> %s, около %s." % (lead_txt, hhmm(max(ro["start"], now)))]
         if fo:
             body += front_text(fo)
-        body.append(rain_text_upcoming(ro))
+        body.append(rain_text_upcoming(ro, hours))
         body.append("Сейчас: %s." % now_summary(ok))
         body.append("🕐 %s" % hhmm(now))
         if end_idx is not None and head:
@@ -1222,7 +1256,7 @@ def main():
             and not cooldown("front_t", FRONT_COOLDOWN_H):
         body = front_text(fo)
         if ro and ro["start"] < now + timedelta(hours=12) and not raining:
-            body.append(rain_text_upcoming(ro))
+            body.append(rain_text_upcoming(ro, hours))
         body.append("Сейчас: %s." % now_summary(ok))
         body.append("🕐 %s" % hhmm(now))
         alerts.append(("\n".join(body), False))
@@ -1315,6 +1349,9 @@ def main():
         for i, (t, silent) in enumerate(messages):
             line = None
             if radio_done and i == digest_idx:
+                new_msgs.append((t, silent))
+                continue
+            if i < n_al and t.startswith("💨"):   # порывы: только компактная сводка, без ИИ-совета (решение пользователя 08.12)
                 new_msgs.append((t, silent))
                 continue
             try:
