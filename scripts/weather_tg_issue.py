@@ -640,8 +640,8 @@ import weather_tg_ai as ai  # noqa: E402
 from weather_tg_ai import gemini_key, gemini_json, BANNED_WORDS  # noqa: E402
 
 LIGHT_RULES = (
-    "СВЕТЛОЕ ВРЕМЯ: восход и закат из сводки называй, и мягко вплети реальное световое время по строкам сводки про сумерки: «утренние сумерки начнутся в …», «вечерние сумерки продлятся до …». "
-    "Если в сводке сказано, что небо облачное и время сумерек называть нельзя, скажи лишь, что из-за облаков светает позже, а темнеет раньше. Слов «окончательная темнота наступит» и «окончательно стемнеет» не используй. "
+    "СВЕТЛОЕ ВРЕМЯ: про восход, закат, сумерки и светлое или тёмное время суток сам не пиши: если в сводке есть указание поставить {ДЕНЬ}, поставь это слово отдельным абзацем один раз (текст подставит программа). "
+    "Не выдумывай, куда и зачем идёт читатель: слов «путь», «дорога», «выход из дома», «фонари», «в момент выхода выпуска» не используй, о действиях читателя не рассуждай. "
     "ВРЕМЯ СУТОК по часам: утро 06:00-12:00, день 12:00-17:00, вечер 17:00-23:00, ночь 23:00-06:00; конец вечерних сумерек это ещё вечер, не начало ночи. "
     "СОВЕТ ПО ОДЕЖДЕ: только если в сводке есть указание поставить {ОДЕЖДА}: поставь это слово отдельным абзацем один раз, сам совет и предметы одежды не пиши (текст подставит программа); иначе про одежду не пиши. "
     "Море называй «море» или «акватория», слово «акварель» недопустимо. Десятичные числа пиши с запятой. ")
@@ -704,6 +704,25 @@ def validate(art, facts, pro, parts):
     return probs
 
 
+def daylight_line(kind, dawn, rise, sset, dusk, cm, ce):
+    """Световой день по-человечески (решение пользователя 08.12): восход и закат, когда начнёт светать (начало гражданских сумерек),
+    до какого времени продлились бы вечерние сумерки при ясном небе, и «стемнеет раньше», если небо в облаках. cm, ce: облачность, %, утром и вечером."""
+    f = lambda t: t.strftime("%H:%M")
+    pre = "Завтра восход" if kind == "evening" else "Восход"
+    s1 = "%s в %s, светать начнёт около %s." % (pre, f(rise), f(dawn))
+    if cm is not None and cm >= 90:
+        s1 += " Небо затянуто облаками, поэтому светать будет заметно позже."
+    elif cm is not None and cm >= 60:
+        s1 += " Из-за облаков светать будет позже."
+    if ce is not None and ce >= 90:
+        s2 = "Закат в %s, при ясном небе сумерки продлились бы до %s. Но небо затянуто облаками, поэтому стемнеет значительно раньше." % (f(sset), f(dusk))
+    elif ce is not None and ce >= 60:
+        s2 = "Закат в %s, при ясном небе сумерки продлились бы до %s. Но небо облачное, поэтому стемнеет раньше." % (f(sset), f(dusk))
+    else:
+        s2 = "Закат в %s, сумерки продлятся до %s." % (f(sset), f(dusk))
+    return s1 + " " + s2
+
+
 def ai_text(kind, parts, ist):
     """Публицистический текст от Gemini с проверкой; None при неудаче (тогда шаблон)."""
     key = gemini_key()
@@ -711,10 +730,11 @@ def ai_text(kind, parts, ist):
         ch.log("issue: ИИ выключен или нет ключа, шаблон")
         return None
     facts = re.sub(r"<[^>]+>", "", parts["facts"])
+    day_line = None
     try:
         import weather_tg_ai as _ai
-        dawn, rise, sset, dusk = _ai.light_times(parts["days"][0])
-        facts += "\nСветлое время сегодня: восход %s, закат %s." % (rise.strftime("%H:%M"), sset.strftime("%H:%M"))
+        day_ = parts["days"][0] + (timedelta(days=1) if kind == "evening" else timedelta(0))
+        dawn, rise, sset, dusk = _ai.light_times(day_)
         try:
             import weather_tg_outlook as _ol
             extra = _ol.fetch_extra(ch.log)
@@ -729,19 +749,8 @@ def ai_text(kind, parts, ist):
                     vals.append(e_[0])
                 t_ += timedelta(hours=1)
             return sum(vals) / len(vals) if vals else None
-        cm, ce = _cloud(dawn, rise), _cloud(sset, dusk)
-        if cm is not None:
-            facts += ("\nУтренние сумерки начнутся в %s, солнце взойдёт в %s (небо в это время малооблачное или ясное)." % (dawn.strftime("%H:%M"), rise.strftime("%H:%M"))
-                      if cm < 50 else "\nУтром небо облачное, светает позже и слабее; время начала утренних сумерек не называй.")
-        if ce is not None:
-            facts += ("\nВечерние сумерки при малооблачном небе продлятся до %s." % dusk.strftime("%H:%M")
-                      if ce < 50 else "\nВечером небо облачное, темнеть будет раньше и быстрее; время конца вечерних сумерек не называй.")
-        if kind == "morning":
-            ref = parts["days"][0].replace(hour=MORNING_H, minute=0, second=0, microsecond=0)
-            if ref < dawn:
-                facts += "\nВ момент выхода выпуска на улице ещё темно."
-            elif ref < rise:
-                facts += "\nВ момент выхода выпуска уже светает, но солнце ещё не взошло."
+        day_line = daylight_line(kind, dawn, rise, sset, dusk, _cloud(dawn, rise), _cloud(sset, dusk))
+        facts += "\nСВЕТЛОЕ ВРЕМЯ: на подходящем месте отдельным абзацем поставь ровно {ДЕНЬ}; про восход, закат, сумерки и светлое или тёмное время суток сам не пиши."
     except Exception:
         pass
     cl_line = next((l for l in facts.split("\n") if l.startswith("🧥")), None)
@@ -765,6 +774,13 @@ def ai_text(kind, parts, ist):
         art["headline"], art["body"] = ai.fix_text(str(art.get("headline", ""))), ai.fix_text(str(art.get("body", "")))
         probs = validate(art, facts, parts["pro"], parts)
         bl = art["body"].lower()
+        if day_line:
+            if art["body"].count("{ДЕНЬ}") != 1:
+                probs.append("поставь {ДЕНЬ} отдельным абзацем ровно один раз")
+            if re.search(r"восход|закат|сумерк|светает|светать|стемнеет|темнеет|темно\b|светло\b", bl.replace("{день}", "")):
+                probs.append("про восход, закат, сумерки и светлое время не пиши, на их месте только {ДЕНЬ}")
+        if re.search(r"\bпут[ьиюе]\b|по дороге|фонар|выход[а-я]* из дома|в момент выхода", bl):
+            probs.append("не выдумывай, куда и зачем идёт читатель (путь, дорога, выход из дома, фонари)")
         if cl_line:
             if art["body"].count("{ОДЕЖДА}") != 1:
                 probs.append("поставь {ОДЕЖДА} отдельным абзацем ровно один раз")
@@ -776,6 +792,8 @@ def ai_text(kind, parts, ist):
             body_ = str(art["body"]).strip()
             if cl_line:
                 body_ = body_.replace("{ОДЕЖДА}", esc(cl_line))
+            if day_line:
+                body_ = body_.replace("{ДЕНЬ}", esc(day_line))
             return {"headline": str(art["headline"]).strip(), "body": body_, "model": model}
         ch.log("issue: Gemini текст отклонён (%s): %s" % (model, "; ".join(probs)))
         prompt = base + "\nПредыдущий вариант отклонён: %s. Исправь и верни только JSON." % "; ".join(probs)
