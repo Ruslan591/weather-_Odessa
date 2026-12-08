@@ -612,39 +612,64 @@ def now_precip(sy):
 # ---------------------------------------------------------------- совет
 
 ADVICE = {
-    "нестерпимая жара": ["Жара опасна: без нужды лучше не выходить, пить больше воды и держаться в тени."],
-    "изнуряющая жара": ["Днём лучше оставаться в прохладе, а выходя, взять воду и надеть головной убор."],
-    "очень жарко": ["Лёгкая светлая одежда, головной убор и вода с собой будут кстати.", "Пейте больше воды и ищите тень."],
-    "жарко": ["Одевайтесь легко и не забывайте про воду.", "Лёгкая одежда из натуральных тканей будет кстати."],
-    "тепло": ["Достаточно лёгкой одежды.", "Можно обойтись без верхней одежды."],
-    "комфортно": ["Одевайтесь по настроению.", "Подойдёт лёгкая куртка или свитер."],
-    "свежо": ["Пригодится лёгкая куртка или кофта.", "Лучше взять что-нибудь с длинным рукавом."],
-    "прохладно": ["Выбирайте куртку и закрытую обувь.", "Надевайте куртку средней плотности."],
-    "холодновато": ["Лучше надеть тёплую куртку и шапку.", "Пригодятся шапка и шарф."],
-    "холодно": ["Выбирайте многослойную одежду, шапку и перчатки.", "Оденьтесь потеплее и не забудьте шапку."],
-    "очень холодно": ["Тёплая верхняя одежда, шапка, шарф и перчатки обязательны.", "Одевайтесь в несколько слоёв."],
-    "сильный холод": ["На улице лучше долго не задерживаться и одеваться максимально тепло.", "Нужны тёплая обувь, шапка и перчатки."],
-    "опасный мороз": ["Без необходимости лучше оставаться дома, а выходя, закрывайте лицо и руки."],
+    "нестерпимая жара": ["Жара опасная: без нужды лучше не выходить, а если придётся, то с водой и в головном уборе."],
+    "изнуряющая жара": ["Днём лучше оставаться в прохладе, а на улицу выходить с водой и в головном уборе."],
+    "очень жарко": ["Нужны лёгкая светлая одежда, головной убор и вода с собой.", "Выходите в лёгком и светлом, воду берите с собой, а в полдень держитесь в тени."],
+    "жарко": ["Подойдёт лёгкая одежда из натуральных тканей, воду лучше иметь при себе.", "Оденьтесь полегче и не забывайте пить воду."],
+    "тепло": ["Достаточно лёгкой одежды, куртка не нужна.", "Можно выходить налегке, а на вечер взять тонкую кофту."],
+    "комфортно": ["Подойдёт любая повседневная одежда.", "Хватит лёгкой куртки или свитера."],
+    "свежо": ["Лучше накинуть лёгкую куртку или кофту.", "Пригодится что-нибудь с длинным рукавом."],
+    "прохладно": ["Подойдёт куртка средней плотности и закрытая обувь.", "Лучше надеть куртку и закрытую обувь."],
+    "холодновато": ["Лучше надеть тёплую куртку, а шапка не помешает.", "Пригодятся тёплая куртка и шапка."],
+    "холодно": ["Оденьтесь потеплее: тёплая куртка, шапка и перчатки.", "Лучше надеть несколько слоёв, сверху тёплую куртку, и не забыть шапку с перчатками.",
+                "Пригодятся шапка, перчатки и тёплая куртка, а под неё свитер."],
+    "очень холодно": ["Нужна тёплая зимняя одежда: пуховик, шапка, шарф и перчатки.", "Оденьтесь в несколько слоёв и не забудьте шарф, шапку и тёплые перчатки."],
+    "сильный холод": ["Одевайтесь максимально тепло, в тёплой обуви, шапке и перчатках, и надолго на улице не задерживайтесь.",
+                      "Нужны пуховик, шапка, шарф и тёплая обувь, а на улице лучше долго не задерживаться."],
+    "опасный мороз": ["Без нужды лучше не выходить, а если придётся, закрывайте лицо, уши и руки."],
 }
-WET_ADD = ["Возьмите зонт или надевайте непромокаемую одежду.", "Одежда не должна промокать."]
-SNOW_ADD = ["Будьте осторожны на скользких дорогах."]
-WIND_ADD = ["Ветер усиливает холод, лучше надеть что-то ветронепроницаемое.", "Ветрено, поэтому ветрозащитная одежда будет кстати."]
-DAMP_ADD = ["Сырость пробирает сильнее, чем кажется по термометру."]
+RAIN_ADD = ["Возьмите зонт и обувь, которая не промокает.", "Пригодятся зонт и непромокаемая обувь.", "Зонт сегодня лишним не будет."]
+DRIZZLE_ADD = ["Пригодится куртка с капюшоном: морось промочит быстрее, чем кажется.", "От мороси спасёт капюшон или небольшой зонт."]
+SNOW_ADD = ["Обувь лучше выбрать непромокаемую.", "Пригодится непромокаемая обувь с рифлёной подошвой."]
+SLIP_ADD = ["На тротуарах возможна наледь, ступайте осторожнее.", "Местами скользко, особенно на тротуарах и ступенях."]
+WIND_ADD = ["Ветер порывистый и продувает, капюшон или шарф не помешают.", "Порывы ветра заметны, лучше надеть что-нибудь ветрозащитное."]
+FOG_ADD = ["Видимость плохая, пешеходам лучше надеть что-нибудь светлое."]
 
 
-def advice_text(u, rh, wind, wet_now, wet_soon, snow, rng):
-    k = feel_key(u)
-    base = rng.choice(ADVICE[k])
+def wet_kind(kind, ptxt, fc):
+    """Осадки сейчас или в ближайшие часы для совета: None | 'drizzle' | 'rain' | 'snow'."""
+    t = (ptxt or "").lower() if kind == "wet" else ""
+    if "морос" in t:
+        return "drizzle"
+    if "снег" in t or "снеж" in t:
+        return "snow"
+    if t:
+        return "rain"
+    for f in fc or []:
+        if f.get("rain_sum", 0) >= 0.5:
+            return "snow" if f.get("snow") else "rain"
+        if f.get("snow"):
+            return "snow"
+    return None
+
+
+def advice_text(u, wind, gust, temp, vis, wet, rng):
+    """Совет: одежда по ступени ощущений, затем до двух уточнений (осадки, скользко, ветер, туман)."""
+    out = [rng.choice(ADVICE[feel_key(u)])]
     extra = []
-    if snow:
+    if wet == "rain":
+        extra.append(rng.choice(RAIN_ADD))
+    elif wet == "drizzle":
+        extra.append(rng.choice(DRIZZLE_ADD))
+    elif wet == "snow":
         extra.append(rng.choice(SNOW_ADD))
-    elif wet_now or wet_soon:
-        extra.append(rng.choice(WET_ADD))
-    if wind is not None and wind >= 8 and u < 13:
+    if wet and temp is not None and -4 <= temp <= 1:
+        extra.append(rng.choice(SLIP_ADD))
+    elif (wind is not None and wind >= 8 and u < 13) or (gust is not None and gust >= 12 and u < 13):
         extra.append(rng.choice(WIND_ADD))
-    elif u < 9 and rh is not None and rh >= 85 and not extra:
-        extra.append(rng.choice(DAMP_ADD))
-    return " ".join([base] + extra)
+    if vis is not None and vis < 1 and len(extra) < 2:
+        extra.append(rng.choice(FOG_ADD))
+    return " ".join(out + extra[:2])
 
 
 # ---------------------------------------------------------------- прогноз
@@ -653,25 +678,38 @@ def trend_verbs(d, up, down, same, thr):
     return up if d >= thr else down if d <= -thr else same
 
 
+def temp_phrase(lo, hi):
+    """«колебаться» только при небольшом размахе: до 2 градусов; 3-4 «в пределах»; от 5 «составит»."""
+    a, b = round(lo), round(hi)
+    if a == b:
+        a, b = a - 1, b + 1
+    spread = b - a
+    if spread <= 2:
+        return "Температура воздуха будет колебаться от %s до %s." % (tdeg(a), tdeg(b))
+    if spread < 5:
+        return "Температура воздуха будет в пределах от %s до %s." % (tdeg(a), tdeg(b))
+    return "Температура воздуха составит от %s до %s." % (tdeg(a), tdeg(b))
+
+
 def seg_sentences(f, cur_wind, cur_wave, rng):
-    """Предложения про один отрезок прогноза. f из outlook.seg_facts + p0, p1, hours, rh0, rh1, wave_max."""
+    """Предложения про один отрезок прогноза (будущее время). f из outlook.seg_facts + p0, p1, hours, rh0, rh1, wave_max."""
     S = []
-    # небо и явления
-    sky = None
     c = f.get("cloud")
+    sky = None
     if c is not None:
-        sky = "ясно" if c < 20 else "малооблачно" if c < 50 else "облачно с прояснениями" if c < 80 else "пасмурно, небо затянуто облаками"
+        sky = ("Ожидается ясная погода" if c < 20 else "Ожидается малооблачная погода" if c < 50
+               else "Ожидается облачная погода с прояснениями" if c < 80 else "Ожидается пасмурная погода")
     if f.get("rain_sum", 0) >= 0.5:
         rng_txt = ("с %s до %s" % (hhmm(f["rain_from"]), hhmm(f["rain_to"]))) if f.get("rain_from") and f["rain_from"] != f["rain_to"] else ("около %s" % hhmm(f["rain_from"]))
         if f.get("snow"):
-            ph = "ожидается снег %s" % rng_txt
+            ph = "будет идти снег %s" % rng_txt
         else:
-            ph = "ожидаются осадки %s, всего около %s мм" % (rng_txt, num(f["rain_sum"], 1))
+            ph = "будет идти дождь %s, около %s мм" % (rng_txt, num(f["rain_sum"], 1))
     elif f.get("snow"):
         ph = "возможен небольшой снег"
     else:
-        ph = rng.choice(["осадков не ожидается", "обойдётся без осадков"])
-    S.append(("%s, %s." % (cap(sky), ph)) if sky else cap(ph) + ".")
+        ph = rng.choice(["осадков не будет", "без осадков", "сухо"])
+    S.append(("%s, %s." % (sky, ph)) if sky else cap(ph) + ".")
     if f.get("fog"):
         vm = max(50, int(round(f["vis_min"] / 50.0)) * 50) if f["vis_min"] is not None else None
         S.append("Туман %s%s." % (
@@ -679,23 +717,17 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
             (", видимость до %d метров" % vm) if vm and vm < 1000 else ""))
     elif f.get("haze"):
         S.append("%s опустится дымка." % ("С %s" % hhmm(f["haze"][0]) if f["haze"][0] != f["haze"][-1] else "Около %s" % hhmm(f["haze"][0])))
-    # температура
     if f.get("tmin") is not None:
-        a, b = round(f["tmin"]), round(f["tmax"])
-        if a == b:
-            a, b = a - 1, b + 1
-        S.append("Температура воздуха будет колебаться от %s до %s." % (tdeg(a), tdeg(b)))
-    # ветер
+        S.append(temp_phrase(f["tmin"], f["tmax"]))
     if f.get("w") is not None:
         w = round(f["w"])
         g = round(f.get("g") or f["w"])
-        if cur_wind is not None:
-            verb = trend_verbs(w - cur_wind, "усилится", "ослабнет", "сохранится", 2)
+        gust = (", с порывами до %d м/с" % g) if g >= w + 3 else ""
+        verb = trend_verbs(w - cur_wind, "усилится", "ослабнет", "сохранится", 2) if cur_wind is not None else "составит"
+        if verb in ("усилится", "ослабнет"):
+            S.append("Ветер %s до %d м/с%s." % (verb, w, gust))
         else:
-            verb = "составит"
-        gust = (", в порывах — до %d м/с" % g) if g >= w + 3 else ""
-        S.append("Ветер %s до %d м/с%s." % (verb, w, gust) if verb in ("усилится", "ослабнет") else "Ветер %s, %d м/с%s." % (verb, w, gust))
-    # давление
+            S.append("Ветер %s, %d м/с%s." % (verb, w, gust))
     if f.get("p0") is not None and f.get("p1") is not None and f.get("hours", 0) >= 2:
         rate = (f["p1"] - f["p0"]) * 3.0 / max(f["hours"], 1)
         tw = trend_word(rate)
@@ -703,14 +735,12 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
             S.append("Давление почти не изменится.")
         else:
             S.append("Давление будет %s." % tw.replace("растёт", "расти").replace("падает", "падать"))
-    # влажность
     if f.get("rh0") is not None and f.get("rh1") is not None:
         d = f["rh1"] - f["rh0"]
         if abs(d) >= 10:
             S.append("Влажность воздуха %s до %d%%." % ("вырастет" if d > 0 else "снизится", round(f["rh1"])))
         else:
             S.append("Влажность существенно не изменится.")
-    # море
     if f.get("wave_max") is not None:
         h = f["wave_max"]
         d = h - cur_wave if cur_wave is not None else None
@@ -726,8 +756,14 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
 
 # ---------------------------------------------------------------- выпуск
 
+def _precip_family(txt):
+    t = (txt or "").lower()
+    return "снег" if ("снег" in t or "снеж" in t) else ("дождь" if ("дожд" in t or "ливен" in t or "ливн" in t or "морос" in t) else None)
+
+
 def bulletin(c):
-    """c: {lnow, term (datetime местное), sy, sea, between, fc (список отрезков), alerts (список строк), rng}. Возвращает текст."""
+    """c: {lnow, term (datetime местное), sy, sea, between, fc (список отрезков), alerts (список строк), rng}. Возвращает текст.
+    Заголовки разделов обычным шрифтом (решение пользователя 08.12)."""
     rng = c.get("rng") or random.Random()
     sy = c["sy"]
     term = c["term"]
@@ -735,11 +771,13 @@ def bulletin(c):
     # --- сейчас
     kind, ptxt = now_precip(sy)
     sky = sky_phrase(sy)
-    pre = rng.choice(["В городе", "На улице"])
     pr = ptxt if ptxt else rng.choice(["осадков не наблюдается", "сухо", "без осадков"])
-    first = ("%s %s, %s." % (pre, sky, pr)) if sky else ("%s %s." % (pre, pr))
+    first = ("В городе %s, %s." % (sky, pr)) if sky else ("В городе %s." % pr)
     now_parts = [first]
-    bp = between_phrase(c.get("between"), term.hour)
+    b = c.get("between")
+    if b and kind == "wet" and _precip_family(b.get("kind")) and _precip_family(b.get("kind")) == _precip_family(ptxt):
+        b = None   # осадки того же вида идут и сейчас: «шёл снег» рядом с «идёт снег» только путает
+    bp = between_phrase(b, (term.hour - 2) % 24)
     if bp:
         now_parts.append(bp)
     t = sy.get("temp")
@@ -752,45 +790,43 @@ def bulletin(c):
         else:
             d = compass(sy.get("wind_dir"))
             gust = sy.get("gust")
-            g = (", порывы до %s" % ms_short(gust)) if gust is not None and gust >= w + 4 else ""
+            g = (", с порывами до %s" % ms_short(gust)) if gust is not None and gust >= w + 4 else ""
             now_parts.append("Ветер %s%s — %s%s." % ((d + ", ") if d else "", wind_adj(w), ms_short(w), g))
     pr_bits = []
     if sy.get("p_sea") is not None:
-        s = "Атмосферное давление %s — %s гПа" % (pressure_word(sy["p_sea"]), num(sy["p_sea"], 0))
+        s_ = "Атмосферное давление %s — %s гПа" % (pressure_word(sy["p_sea"]), num(sy["p_sea"], 1))
         tw = trend_word(sy.get("tend"))
         if tw:
-            s += ", " + tw
-        pr_bits.append(s)
+            s_ += ", " + tw
+        pr_bits.append(s_)
     if sy.get("rh") is not None:
         pr_bits.append("влажность воздуха %d%%" % round(sy["rh"]))
     if sy.get("vis") is not None:
         pr_bits.append("видимость %s" % vis_word(sy["vis"]))
     if pr_bits:
         now_parts.append(", ".join(pr_bits) + ".")
-    out += ["<b>Сейчас за окном:</b>", " ".join(now_parts), ""]
+    out += ["Сейчас за окном:", " ".join(now_parts), ""]
     # --- море
     sea = c.get("sea")
     if sea:
         sp = []
         if sea.get("wind") is not None:
-            sw = sea["wind"]
-            sp.append("На побережье ветер %s, %s." % (wind_adj(sw), ms_short(sw)))
+            sp.append("Ветер %s, %s." % (wind_adj(sea["wind"]), ms_short(sea["wind"])))
         if sea.get("wave") is not None:
             wp, hh = wave_phrase(sea["wave"])
             sp.append("%s%s." % (wp, (", высота около " + hh) if hh else ""))
         if sea.get("sst") is not None:
             sp.append("Температура морской воды — %s." % tdeg(sea["sst"], 1))
         if sp:
-            out += ["<b>Обстановка на море:</b>", " ".join(sp), ""]
+            out += [rng.choice(["На море:", "На побережье:"]), " ".join(sp), ""]
     # --- прогноз
     fc = c.get("fc") or []
     if fc:
-        out.append("<b>Прогноз на ближайшие часы:</b>")
+        out.append("Прогноз на ближайшие часы:")
         cur_wind = round(sy["wind"]) if sy.get("wind") is not None else None
         cur_wave = sea.get("wave") if sea else None
-        for i, f in enumerate(fc):
-            S = seg_sentences(f, cur_wind, cur_wave, rng)
-            txt = " ".join(S)
+        for f in fc:
+            txt = " ".join(seg_sentences(f, cur_wind, cur_wave, rng))
             if len(fc) > 1:
                 txt = cap(f["label"]) + ": " + txt[:1].lower() + txt[1:]
             out.append(txt)
@@ -800,12 +836,10 @@ def bulletin(c):
     if t is not None and sy.get("rh") is not None:
         u = utci(t, sy.get("wind") if sy.get("wind") is not None else 1.0, sy["rh"])
     if u is not None:
-        wet_now = kind == "wet"
-        wet_soon = any(f.get("rain_sum", 0) >= 0.5 for f in fc)
-        snow = any(f.get("snow") for f in fc) or (kind == "wet" and "снег" in (ptxt or ""))
-        out.append("💡 <b>Совет:</b> по ощущениям %s. %s" % (feel_phrase(u, sy.get("rh")), advice_text(u, sy.get("rh"), sy.get("wind"), wet_now, wet_soon, snow, rng)))
+        wet = wet_kind(kind, ptxt, fc)
+        out.append("💡 Совет: по ощущениям %s. %s" % (feel_phrase(u, sy.get("rh")), advice_text(u, sy.get("wind"), sy.get("gust"), t, sy.get("vis"), wet, rng)))
     if c.get("alerts"):
-        out += ["", "⚠️ <b>Обратите внимание:</b>"] + list(c["alerts"])
+        out += ["", "⚠️ Обратите внимание:"] + list(c["alerts"])
     return "\n".join(out).strip()
 
 
