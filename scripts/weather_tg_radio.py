@@ -906,6 +906,67 @@ _ABBR = [(r"\bна пос\.\s", "на посёлке "), (r"\bв пос\.\s", "�
          (r"\bул\.\s", "улица "), (r"\bг\.\s", "город "), (r"\bр-н\b", "район"), (r"\bобл\.", "область")]
 
 
+def _temp_abs(sign, whole, frac, gen, pw):
+    """Абсолютная температура для эфира: округляем до целых («минус семь»), полградуса как «полтора» и «два с половиной»,
+    меньше полуградуса «около нуля». Возвращает текст с маркером единицы (см. _units_pass)."""
+    neg = sign in ("−", "-")
+    v = whole + (frac / 10.0 if frac else 0.0)
+    half = frac == 5
+    if v < 0.5:
+        txt = "нуля" if pw == "около" else "около нуля"
+        return txt + "\x01градусов|a\x02"
+    pre = "минус " if neg else ("плюс " if sign == "+" else "")
+    if half and whole >= 1:
+        if whole == 1:
+            body = "полутора" if gen else "полтора"
+        else:
+            body = words(whole, gen, False) + " с половиной"
+        form = "градусов" if gen else "градуса"
+        return pre + body + "\x01" + form + "|a\x02"
+    n = whole + (1 if (frac or 0) >= 5 else 0)
+    if v < 1.0 and n == 1:
+        n = 1
+    body = words(n, gen, False)
+    form = _noun(n, None, gen, "градус", "градуса", "градусов", "градуса")
+    return pre + body + "\x01" + form + "|a\x02"
+
+
+def _units_pass(t):
+    """Единицу «градусов» не повторяем: в предложении остаётся у последней абсолютной температуры (и у разностей),
+    у предыдущих убирается, если они стоят рядом (перечисление, диапазон). «Цельсия» один раз за весь текст."""
+    marks = list(re.finditer("\x01([^|\x02]+)\\|([ad])\x02", t))
+    if not marks:
+        return t
+    # границы предложений
+    bounds = [m.end() for m in re.finditer(r"[.!?\n]", t)]
+    def sent_id(pos):
+        return sum(1 for b in bounds if b <= pos)
+    keep = {}
+    for i, m in enumerate(marks):
+        k = True
+        if m.group(2) == "a":
+            for m2 in marks[i + 1:]:
+                if sent_id(m2.start()) != sent_id(m.start()):
+                    break
+                if m2.group(2) == "a":
+                    if m2.start() - m.end() <= 110:
+                        k = False
+                    break
+        keep[i] = k
+    out, last, first_done = [], 0, False
+    for i, m in enumerate(marks):
+        out.append(t[last:m.start()])
+        if keep[i]:
+            word = " " + m.group(1)
+            if not first_done:
+                word += " Цельсия"
+                first_done = True
+            out.append(word)
+        last = m.end()
+    out.append(t[last:])
+    return "".join(out)
+
+
 def tts_text(text):
     """Текст для озвучки: убирает разметку и эмодзи, числа, знаки и единицы пишет словами в нужном падеже."""
     import html as _html
@@ -950,14 +1011,29 @@ def tts_text(text):
         gen = prev_word(m.string, m.start()) in _GEN_PREV
         whole = int(whole_s)
         frac = int(frac_s[0]) if frac_s and frac_s.strip("0") else None
+        pw = prev_word(m.string, m.start())
+        if unit == "м" and whole == 0 and frac:
+            cm = frac * 10
+            return "%s %s" % (words(cm, gen, False), _noun(cm, None, gen, "сантиметр", "сантиметра", "сантиметров", "сантиметра"))
+        if unit == "°C":
+            delta = pw in ("на", "за", "через", "разница", "разницу", "перепад")
+            if not delta:
+                return _temp_abs(sign, whole, frac, gen, pw)
         out = ""
+        ctx = m.string[max(0, m.start() - 30):m.start()].lower()
+        if unit == "°C" and ((sign in ("−", "-") and re.search(r"падени|снижен|понижен|уменьш|похолодан|упал|опустил|снизил|похолодал", ctx)) or
+                             (sign == "+" and re.search(r"рост|повышен|увеличен|потеплен|вырос|поднял|потеплел|прибавил", ctx))):
+            sign = None   # направление уже названо словом
         if sign == "+":
             out = "плюс "
         elif sign in ("−", "-") and (whole or frac):
             out = "минус "
         # после знака «минус/плюс» число стоит в том же падеже, что и вся группа
         out += _num_words(whole, frac, gen, acc=prev_word(m.string, m.start()) in ("на", "за", "через"))
-        if unit in _UNIT:
+        if unit == "°C":   # разность температур: единица остаётся всегда, «Цельсия» добавит последний проход
+            one, few, many, gsg, tail = _UNIT[unit]
+            out += "\x01" + _noun(whole, frac, gen, one, few, many, gsg) + "|d\x02"
+        elif unit in _UNIT:
             one, few, many, gsg, tail = _UNIT[unit]
             out += " " + _noun(whole, frac, gen, one, few, many, gsg) + tail
         elif unit:
@@ -965,12 +1041,8 @@ def tts_text(text):
         return out
 
     t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?(?:\s?(?P<u>°C|м/с|км/ч|гПа|%|мм|км(?![\w/])|м(?![\w/])|сантиметр\w*|метр\w*|километр\w*))?", num_sub, t)
-    # «Цельсия» на слух слишком навязчиво: в диапазоне единица только после второго числа, «Цельсия» один раз за весь текст
-    t = re.sub(r"(\bот [^.,;\n]*?) градус\w*(?: Цельсия)?( до )", r"\1\2", t)
-    k = t.find(" Цельсия")
-    if k >= 0:
-        k += len(" Цельсия")
-        t = t[:k] + t[k:].replace(" Цельсия", "")
+    t = _units_pass(t)
+    t = re.sub(r"(^|\n)([а-яё])", lambda m: m.group(1) + m.group(2).upper(), t)
     t = re.sub(r"\s+,", ",", t)
     t = re.sub(r"[ \t]{2,}", " ", t)
     t = re.sub(r"\n[ \t]+", "\n", t)
