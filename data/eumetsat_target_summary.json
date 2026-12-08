@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-08T08:17:13Z",
+  "timestamp": "2026-12-08T08:24:44Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-08T07:45:00.000Z",
   "target_id": 1,
@@ -19,7 +19,7 @@
     "frontlike": true,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.372,
+    "cloud_fraction": 0.286,
     "has_precip": false,
     "has_lightning": false
   },
@@ -34,11 +34,11 @@
       "elongation_axis_deg": 161.0,
       "elongation_axis_compass": "Ю-С",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "плотная водяная",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
-      "ir_confirmed": false,
+      "ir_confirmed": true,
       "geocolour_confirmed": true
     },
     {
@@ -51,8 +51,8 @@
       "elongation_axis_deg": 52.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": "смешанная фаза",
-      "type_label": "низкая/средняя",
+      "phase_label": "плотная водяная",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -139,24 +139,28 @@
       "front_type_confidence": null
     }
   ],
+  "target_phase": {
+    "label": "плотная водяная",
+    "cloud_fraction": 1.0
+  },
   "existence": {
     "modules": {
       "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-08T07:50:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-08T08:00:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
-        "timestamp": "2026-12-08T07:50:00.000Z"
+        "timestamp": "2026-12-08T08:00:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-08T08:07:44Z"
+        "confirmed": true,
+        "timestamp": "2026-12-08T08:24:11Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 1,
-    "consensus": "disputed"
+    "votes_confirmed": 3,
+    "votes_not_confirmed": 0,
+    "consensus": "confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -165,8 +169,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-08T08:12:09Z"
+      "timestamp": "2026-12-08T08:24:21Z"
     }
   },
-  "verdict": "Цель в 252км СЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (10830км²) в 160км ЮЗ (вытянута Ю-С (177°), похоже на фронт)."
+  "verdict": "Облачная масса (53км², плотная водяная) в 252км СЗ подтверждена всеми доступными каналами. Отдельно: система синоптического масштаба (10830км²) в 160км ЮЗ (вытянута Ю-С (177°), похоже на фронт)."
 }
