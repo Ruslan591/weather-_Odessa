@@ -97,12 +97,12 @@ def edge_tts(text, log):
     if not os.path.exists(EDGE_BIN):
         raise RuntimeError("edge-tts не установлен")
     last = ""
-    for attempt in range(3):
+    for attempt in range(2):
         with tempfile.TemporaryDirectory() as d:
             src, out = os.path.join(d, "t.txt"), os.path.join(d, "o.mp3")
             open(src, "w", encoding="utf-8").write(text)
             try:
-                subprocess.run([EDGE_BIN, "--voice", EDGE_VOICE, "--file", src, "--write-media", out], capture_output=True, timeout=120, check=True)
+                subprocess.run([EDGE_BIN, "--voice", EDGE_VOICE, "--file", src, "--write-media", out], capture_output=True, timeout=70, check=True)
                 if os.path.getsize(out) > 10000:
                     return open(out, "rb").read()
             except subprocess.CalledProcessError as e:
