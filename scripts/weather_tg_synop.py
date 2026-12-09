@@ -61,6 +61,20 @@ def cloud_text(n):
             5: "облачно с прояснениями", 6: "облачно", 7: "облачно", 8: "пасмурно"}[n]
 
 
+def sky_text(n, nh=None):
+    """Небо словами с учётом ярусов: Nh (нижний и средний ярус, окты). Если низких и средних облаков почти нет (Nh <= 1),
+    а общая облачность большая, это верхний ярус, и «пасмурно» писать нельзя."""
+    if n is None:
+        return None
+    if n == 9 or nh is None or nh == 9 or n < 3:
+        return cloud_text(n)
+    if nh <= 1:
+        return "сплошная высокая облачность" if n == 8 else "высокая облачность" if n >= 6 else "переменная высокая облачность"
+    if n == 8 and nh < 5:
+        return "облачно"
+    return cloud_text(n)
+
+
 def _signed(g):
     if len(g) != 5 or "/" in g[2:]:
         return None
@@ -134,7 +148,8 @@ def parse(line):
     d = {"temp": None, "dew": None, "p_sea": None, "p_sta": None, "tend": None,
          "wind_dir": None, "wind": None, "gust": None, "vis": None, "ww": None,
          "precip": None, "precip_h": None, "precip_trace": False, "daily": None,
-         "tmin": None, "tmax": None, "n_total": None, "base_m": None, "w1": None, "w2": None}
+         "tmin": None, "tmax": None, "n_total": None, "base_m": None, "w1": None, "w2": None,
+         "n_low": None, "ch_type": None}
     if len(wg) == 5 and wg[0].isdigit():
         d["n_total"] = int(wg[0])   # общая облачность, окты (9 = небо не видно)
     if len(irixhvv) == 5 and irixhvv[2].isdigit():
@@ -151,6 +166,9 @@ def parse(line):
             d["temp"] = _signed(g)
         elif re.match(r"^2[01/]\d{3}$", g):
             d["dew"] = _signed(g)
+        elif re.match(r"^8[0-9/]{4}$", g):   # 8NhCLCMCH: Nh = облачность нижнего и среднего яруса (окты), CH = тип верхнего яруса
+            d["n_low"] = int(g[1]) if g[1].isdigit() else None
+            d["ch_type"] = int(g[4]) if g[4].isdigit() else None
         elif re.match(r"^3\d{4}$", g):
             d["p_sta"] = _pressure(g)
         elif re.match(r"^4\d{4}$", g):
