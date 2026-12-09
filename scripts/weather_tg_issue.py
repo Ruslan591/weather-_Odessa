@@ -195,6 +195,12 @@ def dayfc(hours, a, b):
     codes = [int(h["C"]) for h in H if h["C"] is not None]
     cc = Counter(c for c in codes if c in SKY)
     sky = SKY[cc.most_common(1)[0][0]] if cc else None
+    if sky in ("пасмурно", "облачно с прояснениями"):   # код погоды не различает ярусы: уточняем по слоям облачности
+        try:
+            import weather_tg_outlook as _ol
+            sky = _ol.window_sky(a, b, _ol.fetch_extra(ch.log)) or sky
+        except Exception:
+            pass
     fog = sum(1 for c in codes if c in (45, 48)) >= 2
     snow = any(c in SNOW for c in codes) or (bool(wet) and tmx["T"] <= 0.5)
     return {
@@ -489,7 +495,12 @@ def build_morning(st, hours, now, ist=None):
              "headline": re.sub(r"<[^>]+>", "", lines[0])[2:], "days": [ln]}
     lines.append("<blockquote expandable><b>Подробно</b>\n%s</blockquote>" % esc("\n".join(pro)))
     lines += ["", "#утро"]
-    rec = {"date": ln.strftime("%Y-%m-%d"), "pred_tmax": round(d["tmax"], 1), "pred_rain": round(d["rain"], 2)}
+    rec = {"date": ln.strftime("%Y-%m-%d"), "pred_tmax": round(d["tmax"], 1), "pred_rain": round(d["rain"], 2),
+           "pred_tmin": round(d["tmin"], 1)}
+    if d.get("pmin"):
+        rec["pred_pmin"] = round(d["pmin"]["P"], 1)
+    if d.get("gmax"):
+        rec["pred_gust"] = round(d["gmax"]["G"], 1)
     return "\n".join(lines), rec, parts
 
 
@@ -514,6 +525,14 @@ def build_evening(st, hours, now, hist):
     had_rain = rd is not None
     rain_max = (rd[0][1], rd[0][0]) if rd else None
     g = gust[0] if gust else 0.0
+    t7 = ln.replace(hour=7, minute=0, second=0, microsecond=0)
+    ts7 = [x for x in ts if x[0] >= t7]
+    ps7 = [x for x in ps if x[0] >= t7]
+    gust7 = station_extreme(st, "gust", t7.astimezone(timezone.utc), now + timedelta(minutes=1), max)
+    obs_acc = {"obs_tmin": round(min(ts7, key=lambda x: x[1])[1], 1) if ts7 else None,
+               "obs_pmin": round(min(ps7, key=lambda x: x[1])[1], 1) if ps7 else None,
+               "obs_gust": round(gust7[0], 1) if gust7 else 0.0,
+               "obs_rain": round(rain_max[1], 1) if had_rain else 0.0, "had_rain": bool(had_rain)}
 
     if had_rain and rain_max[1] >= 1.0:
         head = "День под дождём: до %s мм" % mm_txt(rain_max[1])
@@ -553,22 +572,52 @@ def build_evening(st, hours, now, hist):
         lines.append("🔢 Цифра дня: %s мм, столько осадков выпало за сутки." % mm_txt(rain_max[1]))
     elif dfy is not None and abs(dfy) >= 2.0:
         lines.append("🔢 Цифра дня: %s°, на столько дневной максимум %s, чем вчера." % (ch.f1(abs(dfy)), "выше" if dfy > 0 else "ниже"))
-    # прогноз против факта
+    # точность прогноза: один параметр случайно + всегда осадки (если были или ожидались)
     today = hist.get("today")
     if today and today.get("date") == ln.strftime("%Y-%m-%d"):
         diff = round(tmx[1], 1) - round(today["pred_tmax"], 1)
-        if abs(diff) <= 1.0:
-            verdict = "прогноз совпал"
-        elif abs(diff) <= 2.0:
-            verdict = "небольшое расхождение"
+        opts = ["tmax"]
+        if today.get("pred_tmin") is not None and obs_acc["obs_tmin"] is not None:
+            opts.append("tmin")
+        if today.get("pred_pmin") is not None and obs_acc["obs_pmin"] is not None:
+            opts.append("pmin")
+        if today.get("pred_gust") is not None:
+            opts.append("gust")
+        which = random.Random(ln.strftime("%Y-%m-%d") + "acc").choice(opts)
+
+        def verdict_(df, ok, small):
+            return "прогноз совпал" if abs(df) <= ok else "небольшое расхождение" if abs(df) <= small else "прогноз разошёлся с фактом"
+        title = pick(rng, ["Немного о точности нашего прогноза", "О точности прогноза", "Точность прогноза"])
+        if which == "tmax":
+            body = "Максимум температуры: ожидали %s°, вышло %s° (%s, разница %s°)." % (
+                tv(today["pred_tmax"], 1), tv(tmx[1], 1), verdict_(diff, 1.0, 2.0), ch.f1(abs(diff)))
+        elif which == "tmin":
+            df_ = obs_acc["obs_tmin"] - today["pred_tmin"]
+            body = "Минимум температуры: ожидали %s°, вышло %s° (%s, разница %s°)." % (
+                tv(today["pred_tmin"], 1), tv(obs_acc["obs_tmin"], 1), verdict_(df_, 1.0, 2.0), ch.f1(abs(df_)))
+        elif which == "pmin":
+            df_ = obs_acc["obs_pmin"] - today["pred_pmin"]
+            body = "Давление: минимум ожидали %s гПа, по станциям вышло %s гПа (%s, разница %s гПа)." % (
+                ch.f1(today["pred_pmin"]), ch.f1(obs_acc["obs_pmin"]), verdict_(df_, 1.5, 3.0), ch.f1(abs(df_)))
         else:
-            verdict = "прогноз разошёлся с фактом"
-        lines += ["", "🎯 <b>Прогноз против факта.</b> Утром обещали максимум %s°, вышло %s° (%s, разница %s°)." % (
-            tv(today["pred_tmax"], 1), tv(tmx[1], 1), verdict, ch.f1(abs(diff)))]
-        errs = [abs(x["obs_tmax"] - x["pred_tmax"]) for x in hist.get("days", []) if "obs_tmax" in x] + [abs(diff)]
-        errs = errs[-7:]
-        if len(errs) >= 3:
-            lines.append("За последние %d дн. средняя ошибка прогноза максимума — %s °C." % (len(errs), ch.f1(statistics.mean(errs))))
+            df_ = obs_acc["obs_gust"] - today["pred_gust"]
+            body = "Ветер: порывы ожидали до %s м/с, максимальный порыв составил %s м/с (%s, разница %s м/с)." % (
+                ch.f0(today["pred_gust"]), ch.f0(obs_acc["obs_gust"]), verdict_(df_, 2.0, 4.0), ch.f0(abs(df_)))
+        # осадки: всегда, если они были или ожидались
+        pr_ = today.get("pred_rain") or 0.0
+        pred_wet, obs_wet = pr_ >= 0.5, bool(obs_acc["had_rain"])
+        if pred_wet and obs_wet:
+            body += " По осадкам прогноз совпал: ожидали около %s мм, на станциях до %s мм." % (mm_txt(pr_), mm_txt(obs_acc["obs_rain"]))
+        elif pred_wet:
+            body += " По осадкам прогноз не сбылся: ожидали около %s мм, но на станциях осадков не зафиксировали." % mm_txt(pr_)
+        elif obs_wet:
+            body += " По осадкам прогноз не сработал: в нём их не было, а на станциях выпало до %s мм." % mm_txt(obs_acc["obs_rain"])
+        lines += ["", "🎯 <b>%s.</b> %s" % (esc(title), body)]
+        if which == "tmax":
+            errs = [abs(x["obs_tmax"] - x["pred_tmax"]) for x in hist.get("days", []) if "obs_tmax" in x] + [abs(diff)]
+            errs = errs[-7:]
+            if len(errs) >= 3:
+                lines.append("За последние %d дн. средняя ошибка прогноза максимума — %s °C." % (len(errs), ch.f1(statistics.mean(errs))))
     # завтра
     tom = (ln + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     dt_ = dayfc(hours, tom.replace(hour=7), tom.replace(hour=23)) if hours else None
@@ -601,7 +650,9 @@ def build_evening(st, hours, now, hist):
     parts = {"head": lines[0], "date": lines[1], "facts": "\n".join(lines[3:]), "pro": "\n".join(pro), "tag": "#итоги",
              "headline": re.sub(r"<[^>]+>", "", lines[0])[2:], "days": [ln, ln + timedelta(days=1)]}
     lines += ["", "<blockquote expandable><b>Подробно</b>\n%s</blockquote>" % esc("\n".join(pro)), "", "#итоги"]
-    return "\n".join(lines), {"date": ln.strftime("%Y-%m-%d"), "obs_tmax": round(tmx[1], 1)}, parts
+    rec_ = {"date": ln.strftime("%Y-%m-%d"), "obs_tmax": round(tmx[1], 1)}
+    rec_.update(obs_acc)
+    return "\n".join(lines), rec_, parts
 
 
 
@@ -899,7 +950,7 @@ def main():
         days = [x for x in ist.get("days", []) if x.get("date") != key]
         t = ist.get("today")
         if t and t.get("date") == key:
-            days.append({"date": key, "pred_tmax": t["pred_tmax"], "obs_tmax": rec["obs_tmax"]})
+            days.append({"date": key, "pred_tmax": t["pred_tmax"], "obs_tmax": rec["obs_tmax"]})   # вспомогательные поля точности живут только в today
         ist["days"] = days[-HIST_DAYS:]
     save_issue_state(ist)
     ch.log("issue: %s отправлен (%d символов, %s)" % (kind, len(text), src))
