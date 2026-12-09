@@ -486,7 +486,7 @@ def gmc_data(sy):
     return {"obs_local": t.astimezone(KYIV).strftime("%d.%m %H:%M"), "obs_utc": t.strftime("%H:%M"),
             "temp": sy.get("temp"), "hum": sy.get("rh"), "wind": sy.get("wind"), "wind_dir": sy.get("wind_dir"),
             "gust": sy.get("gust"), "pressure": sy.get("p_sea"), "p_trend": sy.get("tend"),
-            "n_total": sy.get("n_total"), "cloud_txt": synop.cloud_text(sy.get("n_total")), "vis": sy.get("vis"),
+            "n_total": sy.get("n_total"), "cloud_txt": synop.sky_text(sy.get("n_total"), sy.get("n_low")), "vis": sy.get("vis"),
             "ww_known": sy.get("ww") is not None, "ww_text": ww, "rain": any(x in ww for x in ("дожд", "морос", "ливн", "гроз", "снег", "лив")),
             "lines": lines}
 
@@ -895,7 +895,7 @@ def official_lines(sy, now):
     if p2:
         L.append(" · ".join(p2))
     if sy.get("n_total") is not None:
-        cl = "☁ облачность %d/8, %s" % (sy["n_total"], synop.cloud_text(sy["n_total"])) if sy["n_total"] < 9 else "☁ %s" % synop.cloud_text(9)
+        cl = "☁ облачность %d/8, %s" % (sy["n_total"], synop.sky_text(sy["n_total"], sy.get("n_low"))) if sy["n_total"] < 9 else "☁ %s" % synop.cloud_text(9)
         if sy.get("base_m") and 0 < (sy["n_total"] or 0) < 9:
             cl += ", нижняя граница %s" % sy["base_m"]
         L.append(cl)
