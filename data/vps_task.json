@@ -1,1 +1,1 @@
-{"task_id": "vid0912c", "cmd": "cd /opt/weather-tg && nohup python3 weather_tg_video.py morning --out /tmp/episode.mp4 --send > /tmp/video_run.log 2>&1 &\nsleep 1; echo started", "timeout": 60}
+{"task_id": "log0912c", "cmd": "tail -c 1800 /tmp/video_run.log | iconv -c -f UTF-8 -t UTF-8; ls -la /tmp/episode.mp4 2>&1", "timeout": 60}
