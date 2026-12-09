@@ -1101,7 +1101,7 @@ def rain_between(ok, sy, now):
     return b
 
 
-def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False):
+def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False, wet_ground=False):
     """Выпуск ГМЦ в формате «радиоэфир» (см. weather_tg_radio). Бросает исключение при сбое, вызывающий откатывается на карточку."""
     import weather_tg_radio as radio
     import weather_tg_outlook as outl
@@ -1118,7 +1118,7 @@ def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False):
         except Exception as e:
             log("радио: прогноз недоступен (%s)" % type(e).__name__)
     return radio.bulletin({"lnow": now.astimezone(KYIV), "term": sy["time"].astimezone(KYIV), "sy": sy, "sea": sea,
-                           "between": rain_between(ok, sy, now), "fc": fc, "melt": melting,
+                           "between": rain_between(ok, sy, now), "fc": fc, "melt": melting, "wet_ground": wet_ground,
                            "alerts": forecast_block(hours, ro, fo, raining, now, peak)})
 
 
@@ -1237,6 +1237,8 @@ def main():
             log("таяние снега, не дождь: импульсов %d (%.2f мм не засчитано), городская влажность %s%%" % (
                 len(fresh), sum(o["melt_mm"] for o in fresh), f0(MELT_CTX["city_rh"].get(int(fresh[-1]["ts"].timestamp() // 600), 0))))
     melting = melt_recent(state, now, ok)
+    _tt = [s["temp"] for s in ok if s.get("temp") is not None]
+    wet_ground = bool(melting or (MELT_CTX.get("snow") and _tt and statistics.median(_tt) >= -0.5))   # снег лежит и не мёрзлый: «сухо» не пишем
 
     # 2. состояние дождя по станциям
     rs = state.setdefault("rain", {})
@@ -1439,7 +1441,7 @@ def main():
         messages.append((build_digest(ok, raining, gusty, sy, hours, ro, fo, now, official=synop_new or force_digest, epi=epi, peak=peak), True))
         if sy and (synop_new or force_digest) and (ai.env_flag("CHANNEL_RADIO") or "--radio" in args):
             try:
-                messages[digest_idx] = (build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting), True)
+                messages[digest_idx] = (build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting, wet_ground), True)
                 radio_done = True
             except Exception as e:
                 log("радио-выпуск не собрался (%s: %s), будет карточка" % (type(e).__name__, e))
