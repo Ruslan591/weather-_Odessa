@@ -65,8 +65,11 @@
   "cloud_mass_contrast_sigma": 1.74,
   "temperature_trend_verdict": "потепление верхней границы (возможно ослабление конвекции)",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура -175_-55), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 1,
+    "target_area_km2": 149.4,
+    "roi_contrast_sigma": -1.11,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
@@ -80,7 +83,13 @@
     {
       "target_id": 1,
       "available": true,
-      "roi_contrast_sigma": -1.06,
+      "roi_contrast_sigma": -1.11,
+      "confirmed": false
+    },
+    {
+      "target_id": 2,
+      "available": true,
+      "roi_contrast_sigma": -0.82,
       "confirmed": false
     }
   ],
