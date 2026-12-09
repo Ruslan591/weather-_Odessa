@@ -719,14 +719,96 @@ def demo(out):
     render_video(out, display, spoken, files, data)
 
 
-# ---------------------------------------------------------------- боевой запуск на VPS
-def live(kind, out, no_ai, send):
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# ---------------------------------------------------------------- подготовка выпуска и отправка
+def prepare_issue(text, parts, hours, ln, log=print):
+    """Данные для панели и абзацы (на экран и для озвучки) по готовому тексту утреннего выпуска."""
     import weather_tg_ai as ai
-    import weather_tg_channel as ch
     import weather_tg_issue as iss
     import weather_tg_outlook as ol
     import weather_tg_tts as tts
+    a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
+    b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
+    d = iss.dayfc(hours, a, b)
+    hday = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
+    if len(hday) < 6:
+        raise RuntimeError("мало часов прогноза для графиков (%d)" % len(hday))
+    extra = ol.fetch_extra(log)
+    data = facts_from(hday, extra, d, parts["headline"], re.sub(r"<[^>]+>", "", parts["date"]))
+    spoken_all = tts.voice_text(text)
+    spoken = [p.strip() for p in re.split(r"\n\s*\n", spoken_all) if p.strip()]
+    shown_raw = text.split("<blockquote")[0]
+    ls = [x for x in shown_raw.split("\n") if "href=" not in x and "t.me/" not in x and not x.strip().startswith(("🔗", "#"))]
+    shown_all = re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", _html.unescape(re.sub(r"<[^>]+>", "", ai.degc("\n".join(ls)))))
+    shown = ["\n".join(re.sub(r"\s+", " ", x).strip() for x in p.split("\n") if x.strip()) for p in re.split(r"\n\s*\n", shown_all) if p.strip()]
+    if len(shown) != len(spoken):
+        log("видео: абзацы текста и озвучки не совпали (%d и %d): показываю озвучиваемый текст" % (len(shown), len(spoken)))
+        shown = [re.sub(r"\s+", " ", p) for p in spoken]
+    return shown, spoken, data
+
+
+def tg_send_video(env, chat, path, caption, silent, duration=None):
+    """sendVideo в чат. -> True или строка с причиной."""
+    import json
+    import time
+    import urllib.error
+    import urllib.request
+    b = "----wtgv%d" % int(time.time() * 1000)
+    fields = [("chat_id", chat), ("caption", caption), ("parse_mode", "HTML"), ("supports_streaming", "true"), ("width", str(W)), ("height", str(H)),
+              ("disable_notification", "true" if silent else "false")]
+    if duration:
+        fields.append(("duration", str(int(duration))))
+    parts = [("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode() for k, v in fields]
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"video\"; filename=\"weather.mp4\"\r\nContent-Type: video/mp4\r\n\r\n" % b).encode() + open(path, "rb").read() + b"\r\n")
+    parts.append(("--%s--\r\n" % b).encode())
+    req = urllib.request.Request("https://api.telegram.org/bot%s/sendVideo" % env["WEATHER_TG_TOKEN"], data=b"".join(parts), headers={"Content-Type": "multipart/form-data; boundary=" + b})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return bool(json.loads(r.read().decode()).get("ok"))
+    except urllib.error.HTTPError as e:
+        return "HTTP %s %s" % (e.code, e.read()[:160].decode("utf-8", "replace"))
+    except Exception as e:
+        return type(e).__name__
+
+
+def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title="утренний выпуск"):
+    """Озвучить выпуск, собрать видео и отправить его вместо аудио. Никогда не бросает исключений.
+    -> True, если видео отправлено (тогда отдельное аудио не нужно); False: вызывающий отправит обычную озвучку."""
+    import shutil
+    import time
+    import weather_tg_tts as tts
+    tmpd = None
+    try:
+        t0 = time.time()
+        shown, spoken, data = prepare_issue(text, parts, hours, ln, log)
+        if sum(len(x) for x in spoken) < tts.MIN_CHARS:
+            log("видео: текст слишком короткий, пропущено")
+            return False
+        res = tts.synthesize("\n\n".join(spoken), log)
+        if not res:
+            return False
+        mp3, engine, voice = res
+        tmpd = tempfile.mkdtemp(prefix="wtgvid_")
+        audio = os.path.join(tmpd, "voice.mp3")
+        open(audio, "wb").write(mp3)
+        durs = align_paragraphs(audio, spoken, log)
+        out = os.path.join(tmpd, "episode.mp4")
+        render_video(out, shown, spoken, [audio], data, log=log, durs=durs)
+        ok = tg_send_video(env, chat or env["WEATHER_TG_CHAT_ID"], out, "🎬 <b>Видео:</b> %s" % title, silent, duration=sum(durs))
+        log("видео: %s, %s %s, %d КБ, %.0f с, отправлено: %s" % (title, engine, voice, os.path.getsize(out) // 1024, time.time() - t0, ok))
+        return ok is True
+    except Exception as e:
+        log("видео: сбой %s: %s" % (type(e).__name__, str(e)[:160]))
+        return False
+    finally:
+        if tmpd:
+            shutil.rmtree(tmpd, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- пробный запуск на VPS (в служебный канал)
+def live(kind, out, no_ai, send):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import weather_tg_channel as ch
+    import weather_tg_issue as iss
     now = datetime.now(timezone.utc)
     ln = now.astimezone(iss.KYIV)
     env = ch.load_env()
@@ -735,71 +817,21 @@ def live(kind, out, no_ai, send):
     if not hours:
         raise RuntimeError("Ансамбль не посчитан")
     ist = iss.load_issue_state()
-    a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
-    b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
     text, rec, parts = iss.build_morning(st, hours, now, ist)
-    src = "шаблон"
     if text and not no_ai:
         art = iss.ai_text("morning", parts, ist)
         if art:
-            text, src = iss.assemble("morning", art, parts), "Gemini " + art["model"]
+            text = iss.assemble("morning", art, parts)
             parts["headline"] = art["headline"]
-    print("текст:", src)
-    d = iss.dayfc(hours, a, b)
-    hday = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
-    extra = ol.fetch_extra(print)
-    date_str = re.sub(r"<[^>]+>", "", parts["date"])
-    data = facts_from(hday, extra, d, parts["headline"], date_str)
-    # озвучка по абзацам одним голосом
-    spoken_all = tts.voice_text(text)
-    spoken = [p.strip() for p in re.split(r"\n\s*\n", spoken_all) if p.strip()]
-    shown_raw = text.split("<blockquote")[0]
-    ls = [x for x in shown_raw.split("\n") if "href=" not in x and "t.me/" not in x and not x.strip().startswith(("🔗", "#"))]
-    shown_all = re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", _html.unescape(re.sub(r"<[^>]+>", "", ai.degc("\n".join(ls)))))
-    shown = ["\n".join(re.sub(r"\s+", " ", x).strip() for x in p.split("\n") if x.strip()) for p in re.split(r"\n\s*\n", shown_all) if p.strip()]
-    if len(shown) != len(spoken):
-        print("абзацы текста и озвучки не совпали (%d и %d): показываю озвучиваемый текст" % (len(shown), len(spoken)))
-        shown = [re.sub(r"\s+", " ", p) for p in spoken]
-    voice = random.choice(tts.GEMINI_VOICES)
-    audio, engine = None, "gemini"
-    try:
-        audio_bytes = tts.gemini_tts("\n\n".join(spoken), voice, print)
-    except Exception as e:
-        print("Gemini TTS: %s; пробую запасной голос" % str(e)[:100])
-        engine = "edge"
-        try:
-            audio_bytes = tts.edge_tts("\n\n".join(spoken), print)
-        except Exception as e2:
-            print("запасной голос тоже не сработал: %s" % str(e2)[:100])
-            return 3
-    tmpd = tempfile.mkdtemp(prefix="wtgvoice_")
-    audio = os.path.join(tmpd, "voice.mp3")
-    open(audio, "wb").write(audio_bytes)
-    print("озвучка: %s %s, %d КБ" % (engine, voice, len(audio_bytes) // 1024))
-    durs = align_paragraphs(audio, spoken, print)
-    render_video(out, shown, spoken, [audio], data, durs=durs)
-    return finish(out, send, env, "Пробный видеоэпизод: утренний выпуск")
-
-
-def finish(out, send, env, caption):
-    if not send:
-        return 0
-    import json
-    import time
-    import urllib.request
-    chat = env.get("WEATHER_TG_ADMIN_CHAT_ID")
-    if not chat:
-        print("нет WEATHER_TG_ADMIN_CHAT_ID: видео не отправлено")
-        return 0
-    b = "----wtgv%d" % int(time.time() * 1000)
-    parts = []
-    for k, v in (("chat_id", chat), ("caption", caption), ("supports_streaming", "true"), ("width", str(W)), ("height", str(H))):
-        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode())
-    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"video\"; filename=\"episode.mp4\"\r\nContent-Type: video/mp4\r\n\r\n" % b).encode() + open(out, "rb").read() + b"\r\n")
-    parts.append(("--%s--\r\n" % b).encode())
-    req = urllib.request.Request("https://api.telegram.org/bot%s/sendVideo" % env["WEATHER_TG_TOKEN"], data=b"".join(parts), headers={"Content-Type": "multipart/form-data; boundary=" + b})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        print("sendVideo:", json.loads(r.read().decode()).get("ok"))
+    chat = env.get("WEATHER_TG_ADMIN_CHAT_ID") if send else None
+    if send and not chat:
+        print("нет WEATHER_TG_ADMIN_CHAT_ID")
+        return 2
+    if send:
+        ok = send_issue_video(env, text, parts, hours, ln, True, print, chat=chat, title="пробный видеоэпизод")
+        return 0 if ok else 3
+    shown, spoken, data = prepare_issue(text, parts, hours, ln, print)
+    print("\n\n".join(spoken))
     return 0
 
 
