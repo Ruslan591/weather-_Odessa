@@ -1,1 +1,1 @@
-{"task_id": "up0912a", "cmd": "cd /opt/weather-tg && python3 upload_file.py /tmp/episode.mp4 data/channel_video_test.mp4", "timeout": 120}
+{"task_id": "rl0912a", "cmd": "cd /opt/weather-tg; grep -a \"2026-12-09\" run.log | grep -a -i \"\u0434\u043e\u0436\u0434\\|\u043e\u0441\u0430\u0434\u043a\\|rain\\|\u0441\u0431\u043e\u0439\" | tail -45 | cut -c1-230 | iconv -c -f UTF-8 -t UTF-8; echo ----; ls | grep -i \"cache\\|pws\\|hist\" | head; ls cache | head -20", "timeout": 60}
