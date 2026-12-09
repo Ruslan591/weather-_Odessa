@@ -548,8 +548,38 @@ def probe(path):
     return float(r.stdout.strip())
 
 
-def render_video(out, paras_display, paras_spoken, audio_files, data, log=print):
-    durs = [probe(f) for f in audio_files]
+def align_paragraphs(audio, paras, log=print):
+    """Одна озвучка на весь пост (меньше запросов к Gemini): границы абзацев ищем по паузам в звуке.
+    Ожидаемое время границы считаем по числу знаков и прикрепляем к ближайшей паузе от 0,3 с."""
+    total = probe(audio)
+    r = subprocess.run(["ffmpeg", "-i", audio, "-af", "silencedetect=noise=-32dB:d=0.25", "-f", "null", "-"], capture_output=True, text=True)
+    st = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", r.stderr)]
+    en = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    sil = [((a + b) / 2, b - a) for a, b in zip(st, en) if b - a >= 0.3]
+    lead = en[0] if st and st[0] < 0.05 and en else 0.0
+    tail = st[-1] if st and len(en) < len(st) else total          # хвостовая тишина без silence_end
+    speech = max(1.0, tail - lead)
+    chars = [len(x) for x in paras]
+    cum, acc = [], 0
+    for c in chars[:-1]:
+        acc += c
+        cum.append(acc / (sum(chars) or 1))
+    bounds, last = [], lead
+    tol = max(2.5, total * 0.12)
+    for f in cum:
+        exp = lead + speech * f
+        cand = [(abs(m - exp), m) for m, ln in sil if abs(m - exp) <= tol and m > last + 1.0]
+        b = min(cand)[1] if cand else max(exp, last + 1.0)
+        bounds.append(b)
+        last = b
+    edges = [0.0] + bounds + [total]
+    durs = [edges[i + 1] - edges[i] for i in range(len(paras))]
+    log("видео: границы абзацев по паузам: %s" % ", ".join("%.1f" % b for b in bounds))
+    return durs
+
+
+def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
+    durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
     scenes, ptimes = build_scenes(paras_spoken, durs, paras_display)
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s %.0f–%.0f" % (s["topic"], s["t0"], s["t1"]) for s in scenes)))
@@ -730,39 +760,25 @@ def live(kind, out, no_ai, send):
     if len(shown) != len(spoken):
         print("абзацы текста и озвучки не совпали (%d и %d): показываю озвучиваемый текст" % (len(shown), len(spoken)))
         shown = [re.sub(r"\s+", " ", p) for p in spoken]
-    tmpd = tempfile.mkdtemp(prefix="wtgvoice_")
-    files = []
-    engine = "gemini"
     voice = random.choice(tts.GEMINI_VOICES)
-    for i, para in enumerate(spoken):
-        f = os.path.join(tmpd, "p%d.mp3" % i)
+    audio, engine = None, "gemini"
+    try:
+        audio_bytes = tts.gemini_tts("\n\n".join(spoken), voice, print)
+    except Exception as e:
+        print("Gemini TTS: %s; пробую запасной голос" % str(e)[:100])
+        engine = "edge"
         try:
-            if engine == "gemini":
-                mp3 = tts.gemini_tts(para, voice, print)
-            else:
-                mp3 = tts.edge_tts(para, print)
-        except Exception as e:
-            print("озвучка абзаца %d: %s" % (i, str(e)[:120]))
-            if engine == "gemini":
-                engine, files = "edge", []
-                return _retry_edge(out, shown, spoken, data, send, env, tts)
-            raise
-        open(f, "wb").write(mp3)
-        files.append(f)
-    print("озвучка: %s %s, абзацев %d" % (engine, voice, len(files)))
-    render_video(out, shown, spoken, files, data)
-    return finish(out, send, env, "Пробный видеоэпизод: утренний выпуск")
-
-
-def _retry_edge(out, shown, spoken, data, send, env, tts):
+            audio_bytes = tts.edge_tts("\n\n".join(spoken), print)
+        except Exception as e2:
+            print("запасной голос тоже не сработал: %s" % str(e2)[:100])
+            return 3
     tmpd = tempfile.mkdtemp(prefix="wtgvoice_")
-    files = []
-    for i, para in enumerate(spoken):
-        f = os.path.join(tmpd, "p%d.mp3" % i)
-        open(f, "wb").write(tts.edge_tts(para, print))
-        files.append(f)
-    render_video(out, shown, spoken, files, data)
-    return finish(out, send, env, "Пробный видеоэпизод: утренний выпуск (запасной голос)")
+    audio = os.path.join(tmpd, "voice.mp3")
+    open(audio, "wb").write(audio_bytes)
+    print("озвучка: %s %s, %d КБ" % (engine, voice, len(audio_bytes) // 1024))
+    durs = align_paragraphs(audio, spoken, print)
+    render_video(out, shown, spoken, [audio], data, durs=durs)
+    return finish(out, send, env, "Пробный видеоэпизод: утренний выпуск")
 
 
 def finish(out, send, env, caption):
