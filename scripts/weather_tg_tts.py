@@ -16,6 +16,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from array import array
 
 import weather_tg_ai as ai
 import weather_tg_radio as radio
@@ -23,7 +24,7 @@ import weather_tg_radio as radio
 GEMINI_MODEL = "gemini-3.8-flash-lite-tts"
 GEMINI_VOICES = ["Charon", "Gacrux", "Sulafat", "Schedar"]   # информативный муж., зрелый жен., тёплый жен., ровный
 GEMINI_BLOCK = "gemini-tts"
-STYLE = "Прочитай по-русски как опытный диктор радио: уверенным, глубоким, тёплым голосом, с живой интонацией, в спокойном размеренном темпе:\n\n"
+STYLE = ""   # 09.12: стилевая инструкция «Прочитай как опытный диктор…» модель читала вслух; манеру задаёт сам голос
 EDGE_BIN = "/opt/weather-tg/tts/venv/bin/edge-tts"
 EDGE_VOICE = "ru-RU-SvetlanaNeural"
 CHUNK = 3000
@@ -48,6 +49,20 @@ def _chunks(text):
     if cur:
         out.append(cur)
     return out
+
+
+def _clean_tail(pcm, rate, cut_ms=150, fade_ms=100):
+    """Gemini TTS в конце фрагмента иногда оставляет щелчок/скрежет: срезаем последние cut_ms и плавно гасим fade_ms."""
+    a = array("h")
+    a.frombytes(pcm[: len(pcm) // 2 * 2])
+    n = len(a) - int(rate * cut_ms / 1000)
+    if n < rate:
+        return a.tobytes()
+    a = a[:n]
+    f = min(int(rate * fade_ms / 1000), n)
+    for i in range(f):
+        a[n - f + i] = int(a[n - f + i] * (1 - (i + 1) / f))
+    return a.tobytes()
 
 
 def _to_mp3(pcm, rate):
@@ -89,7 +104,7 @@ def gemini_tts(text, voice, log):
             raise RuntimeError("Gemini TTS без звука: %s" % json.dumps(data)[:160])
         m = re.search(r"rate=(\d+)", part.get("mimeType", ""))
         rate = int(m.group(1)) if m else 24000
-        pcm += base64.b64decode(part["data"]) + b"\x00\x00" * int(rate * 0.4)
+        pcm += _clean_tail(base64.b64decode(part["data"]), rate) + b"\x00\x00" * int(rate * 0.4)
     return _to_mp3(pcm, rate)
 
 
