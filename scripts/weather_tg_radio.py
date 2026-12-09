@@ -772,7 +772,7 @@ def _precip_family(txt):
 
 def bulletin(c):
     """c: {lnow, term (datetime местное), sy, sea, between, fc (список отрезков), alerts (список строк), rng}. Возвращает текст.
-    Заголовки разделов обычным шрифтом (решение пользователя 08.12)."""
+    Заголовки разделов жирным (решение пользователя 09.12: убрать повтор «за окном / в городе», а не выделение)."""
     rng = c.get("rng") or random.Random()
     sy = c["sy"]
     term = c["term"]
@@ -780,8 +780,13 @@ def bulletin(c):
     # --- сейчас
     kind, ptxt = now_precip(sy)
     sky = sky_phrase(sy)
-    pr = ptxt if ptxt else rng.choice(["осадков не наблюдается", "сухо", "без осадков"])
-    first = ("В городе %s, %s." % (sky, pr)) if sky else ("В городе %s." % pr)
+    if ptxt:
+        pr = ptxt
+    elif c.get("melt"):   # тает снег: «сухо» не пишем (09.12)
+        pr = rng.choice(["осадков нет, но тает снег", "осадков нет, идёт таяние снега", "тает снег, осадков нет"])
+    else:
+        pr = rng.choice(["осадков не наблюдается", "сухо", "без осадков"])
+    first = cap("%s, %s." % (sky, pr)) if sky else cap("%s." % pr)   # «в городе» теперь в заголовке или «за окном», не в первой фразе
     now_parts = [first]
     b = c.get("between")
     if b and kind == "wet" and _precip_family(b.get("kind")) and _precip_family(b.get("kind")) == _precip_family(ptxt):
@@ -814,7 +819,7 @@ def bulletin(c):
         pr_bits.append("видимость %s" % vis_word(sy["vis"]))
     if pr_bits:
         now_parts.append(", ".join(pr_bits) + ".")
-    out += ["Сейчас за окном:", " ".join(now_parts), ""]
+    out += ["<b>%s</b>" % rng.choice(["Сейчас за окном:", "Сейчас в городе:"]), " ".join(now_parts), ""]
     # --- море
     sea = c.get("sea")
     if sea:
@@ -827,11 +832,11 @@ def bulletin(c):
         if sea.get("sst") is not None:
             sp.append("Температура морской воды — %s." % tdeg(sea["sst"], 1))
         if sp:
-            out += [rng.choice(["На море:", "На побережье:"]), " ".join(sp), ""]
+            out += ["<b>%s</b>" % rng.choice(["На море:", "На побережье:"]), " ".join(sp), ""]
     # --- прогноз
     fc = c.get("fc") or []
     if fc:
-        out.append("Прогноз на ближайшие часы:")
+        out.append("<b>Прогноз на ближайшие часы:</b>")
         cur_wind = round(sy["wind"]) if sy.get("wind") is not None else None
         cur_wave = sea.get("wave") if sea else None
         for f in fc:
