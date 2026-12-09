@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 import weather_tg_ai as ai
 
 OM_URL = ("https://api.open-meteo.com/v1/forecast?latitude=46.43&longitude=30.74&hourly=cloud_cover,visibility,"
-          "relative_humidity_2m&timezone=Europe%2FKyiv&forecast_days=5")
+          "relative_humidity_2m,cloud_cover_low,cloud_cover_mid,cloud_cover_high&timezone=Europe%2FKyiv&forecast_days=5")
 MARINE_URL = ("https://marine-api.open-meteo.com/v1/marine?latitude=46.35&longitude=30.90"
               "&hourly=wave_height,sea_surface_temperature&timezone=Europe%2FKyiv&forecast_days=3")
 SNOW_CODES = {71, 73, 75, 77, 85, 86}
@@ -29,15 +29,24 @@ def kind_for(lnow):
     return "night"
 
 
+_EXTRA = {"t": 0.0, "v": {}}
+
+
 def fetch_extra(log):
-    """{ 'YYYY-MM-DDTHH': (облачность %, видимость м (>=0), влажность %) }; пусто при сбое."""
+    """{ 'YYYY-MM-DDTHH': (облачность %, видимость м (>=0), влажность %, низкая+средняя %, верхняя %) }; пусто при сбое. Кэш 10 минут."""
+    import time as _t
+    if _EXTRA["v"] and _t.time() - _EXTRA["t"] < 600:
+        return _EXTRA["v"]
     try:
         with urllib.request.urlopen(OM_URL, timeout=20) as r:
             d = json.load(r)["hourly"]
         out = {}
         for i, t in enumerate(d["time"]):
             vis = d["visibility"][i]
-            out[t[:13]] = (d["cloud_cover"][i], None if vis is None else max(0.0, vis), d["relative_humidity_2m"][i])
+            lo, mi, hi = d["cloud_cover_low"][i], d["cloud_cover_mid"][i], d["cloud_cover_high"][i]
+            lm = None if lo is None or mi is None else max(lo, mi)
+            out[t[:13]] = (d["cloud_cover"][i], None if vis is None else max(0.0, vis), d["relative_humidity_2m"][i], lm, hi)
+        _EXTRA["t"], _EXTRA["v"] = _t.time(), out
         return out
     except Exception as e:
         log("outlook: Open-Meteo недоступен (%s)" % type(e).__name__)
@@ -112,6 +121,31 @@ def segments(kind, lnow):
     return [("остаток ночи", lnow, night_end), ("днём и вечером", tomorrow + timedelta(hours=6), tomorrow + timedelta(days=1))]
 
 
+def sky_word(total, lm=None):
+    """Небо словами; lm = облачность нижнего и среднего яруса (%). Только верхний ярус не называем «пасмурно»."""
+    if total is not None and lm is not None:
+        if total >= 50 and lm < 30:
+            return "сплошная высокая облачность" if total >= 80 else "высокая облачность"
+        if total >= 80 and lm < 50:
+            return "облачно"
+    return cloud_word(total)
+
+
+def window_sky(a, b, extra):
+    """Небо за окно [a, b] по часовым данным Open-Meteo с учётом ярусов; None если данных нет."""
+    tot, lm = [], []
+    t = a.replace(minute=0, second=0, microsecond=0)
+    while t <= b:
+        e = extra.get(t.strftime("%Y-%m-%dT%H"))
+        if e and e[0] is not None and len(e) > 3 and e[3] is not None:
+            tot.append(e[0])
+            lm.append(e[3])
+        t += timedelta(hours=1)
+    if not tot:
+        return None
+    return sky_word(sum(tot) / len(tot), sum(lm) / len(lm))
+
+
 def cloud_word(c):
     if c is None:
         return None
@@ -140,12 +174,14 @@ def seg_facts(label, a, b, hours, extra):
     f = {"label": label, "tmin": min(ts) if ts else None, "tmax": max(ts) if ts else None,
          "w": max(ws) if ws else None, "g": max(gs) if gs else None,
          "rain_sum": sum(r for _, r in rain), "rain_from": rain[0][0] if rain else None, "rain_to": rain[-1][0] if rain else None,
-         "snow": bool(snow), "cloud": None, "vis_min": None, "fog": [], "haze": []}
+         "snow": bool(snow), "cloud": None, "cloud_lm": None, "vis_min": None, "fog": [], "haze": []}
     ex = [(h["dt"], extra.get(h["dt"].strftime("%Y-%m-%dT%H"))) for h in hs]
     ex = [(t, e) for t, e in ex if e]
     if ex:
         cl = [e[0] for _, e in ex if e[0] is not None]
         f["cloud"] = sum(cl) / len(cl) if cl else None
+        lml = [e[3] for _, e in ex if len(e) > 3 and e[3] is not None]
+        f["cloud_lm"] = sum(lml) / len(lml) if lml else None
         for t, e in ex:
             vis, rh = e[1], e[2]
             if vis is None:
@@ -191,7 +227,7 @@ def facts_text(segs, sea_line):
             p.append("температура %s°C" % temp_range(a, b))
         if f["w"] is not None:
             p.append("%s ветер %d м/с, порывы до %d м/с" % (wind_word(f["w"]), round(f["w"]), round(f["g"] or f["w"])))
-        cw = cloud_word(f["cloud"])
+        cw = sky_word(f["cloud"], f.get("cloud_lm"))
         if cw:
             p.append(cw)
         if f["rain_sum"] >= 0.5:
