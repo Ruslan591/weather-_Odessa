@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-09T14:54:05Z",
+  "timestamp": "2026-12-09T14:57:36Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-09T14:15:00.000Z",
   "target_id": 2,
@@ -26,7 +26,81 @@
   "local_suppressed_count": 4,
   "system_candidates": [],
   "system_suppressed_count": 2,
-  "frontal_tracks": [],
+  "frontal_tracks": [
+    {
+      "track_id": 3989,
+      "first_seen": "2026-12-09T08:30:00.000Z",
+      "last_seen": "2026-12-09T14:15:00.000Z",
+      "points_count": 12,
+      "age_minutes": 345.0,
+      "distance_from_odessa_km": 359.0,
+      "dx_km": -359.04,
+      "dy_km": 0.7,
+      "area_km2": 31368.0,
+      "axis_deg": 149.0,
+      "aspect_ratio": 4.12,
+      "velocity_kmh": 0.0,
+      "movement_bearing_deg": 0.0,
+      "movement_bearing_compass": "С",
+      "axis_rotation_deg": 5.0,
+      "tile": "west",
+      "ahead_station": {
+        "name": "CEAHLAU TOACA",
+        "ctry": "RO",
+        "lat": 46.983,
+        "lon": 25.95,
+        "elev_m": "+1898.0",
+        "dist_km_from_odessa": 372.4,
+        "wmo_synop_id": "15108",
+        "icao": null,
+        "usaf_raw": "151080",
+        "source": "synop",
+        "along_km": 59.7,
+        "perp_km": 10.7,
+        "dist_km": 60.6
+      },
+      "behind_station": {
+        "name": "TARGU SECUIESC",
+        "ctry": "RO",
+        "lat": 46.0,
+        "lon": 26.133,
+        "elev_m": "+0569.0",
+        "dist_km_from_odessa": 360.1,
+        "wmo_synop_id": "15217",
+        "icao": null,
+        "usaf_raw": "152170",
+        "source": "synop",
+        "along_km": -49.7,
+        "perp_km": -3.3,
+        "dist_km": 49.9
+      },
+      "direction_compass": "З",
+      "current_target_id": 0,
+      "has_precip": null,
+      "has_lightning": false,
+      "ahead_obs": {
+        "obs_time": "2026-12-09T14:00:00Z",
+        "raw": "15108,2026,12,09,14,00,AAXX 09141 15108 21/01 92816 11126 21140 37950 48384 58014 74944 333 55300 20168 59041 60005 91019 90710 91119==",
+        "temp": -12.6,
+        "station_pressure": 795.0,
+        "sea_pressure": 838.4,
+        "pressure_tendency_code": "8",
+        "pressure_tendency_value": -1.4,
+        "total_cloud_okta": 9,
+        "wind_dir_deg": 280,
+        "wind_speed_ms": 16,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": 49,
+        "present_weather_label": "явление ww=49",
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
   "also_suppressed_nearby": {
     "signature": "145_-20",
     "area_km2": 60.0
@@ -39,7 +113,7 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-09T14:20:00.000Z"
+        "timestamp": "2026-12-09T14:30:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
@@ -47,7 +121,7 @@
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2026-12-09T14:47:06Z"
+        "timestamp": "2026-12-09T14:57:09Z"
       }
     },
     "votes_confirmed": 0,
@@ -61,7 +135,7 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-09T14:47:27Z"
+      "timestamp": "2026-12-09T14:57:29Z"
     }
   },
   "verdict": "CLM отметил цель в 148км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (15160км²) в 130км ЮЗ."
