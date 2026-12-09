@@ -549,6 +549,10 @@ def sky_phrase(sy):
     low = sy.get("base_m") in LOW_BASE
     if n == 9:
         return "небо не видно из-за тумана или осадков"
+    nh = sy.get("n_low")
+    if n >= 3 and nh is not None and nh != 9 and (nh <= 1 or (n == 8 and nh < 5)):
+        import weather_tg_synop as _sy
+        return _sy.sky_text(n, nh)   # верхний ярус или смешанная облачность: не «пасмурно»
     if n == 8:
         return "пасмурно, небо плотно закрыто низкими облаками" if low else "пасмурно"
     if n >= 6:
@@ -696,7 +700,12 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
     S = []
     c = f.get("cloud")
     sky = None
-    if c is not None:
+    lm = f.get("cloud_lm")
+    if c is not None and lm is not None and c >= 50 and lm < 30:
+        sky = "Ожидается погода со сплошной высокой облачностью" if c >= 80 else "Ожидается погода с высокой облачностью"
+    elif c is not None and lm is not None and c >= 80 and lm < 50:
+        sky = "Ожидается облачная погода"
+    elif c is not None:
         sky = ("Ожидается ясная погода" if c < 20 else "Ожидается малооблачная погода" if c < 50
                else "Ожидается облачная погода с прояснениями" if c < 80 else "Ожидается пасмурная погода")
     if f.get("rain_sum", 0) >= 0.5:
