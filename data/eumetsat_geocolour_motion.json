@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-09T18:20:00.000Z",
+  "timestamp": "2026-12-09T18:30:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -13,70 +13,115 @@
     "state_radius_km": 12
   },
   "valid": true,
-  "speed_kmh": 0.2,
+  "speed_kmh": 0.1,
   "direction_compass": "В",
-  "bearing_deg": 82.6,
+  "bearing_deg": 79.8,
   "frame_pairs_used": 5,
-  "acceleration_kmh": 0.2,
-  "turning_deg": -5.0,
+  "acceleration_kmh": 0.4,
+  "turning_deg": 162.4,
   "acceleration_verdict": "скорость стабильна",
-  "turning_verdict": "направление стабильно",
+  "turning_verdict": "меняет направление (по часовой)",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 0.2,
-      "bearing_deg": 79.0,
+      "distance_km": 0.4,
+      "bearing_deg": 89.0,
       "compass": "В"
     },
     "60min": {
-      "distance_km": 0.5,
-      "bearing_deg": 79.0,
+      "distance_km": 1.1,
+      "bearing_deg": 90.0,
       "compass": "В"
     },
     "120min": {
-      "distance_km": 1.4,
-      "bearing_deg": 78.0,
+      "distance_km": 3.6,
+      "bearing_deg": 90.0,
       "compass": "В"
     }
   },
   "area_fraction_over_time": [
-    0.9,
     0.907,
     0.911,
     0.903,
     0.919,
-    0.923
+    0.923,
+    0.902
   ],
-  "area_trend_delta": 0.023,
+  "area_trend_delta": -0.005,
   "area_trend_verdict": "без существенных изменений",
   "station_state": "cloud",
-  "station_area_fraction": 0.714,
+  "station_area_fraction": 0.732,
   "cloud_mass_distance_km": 0.8,
   "cloud_mass_bearing_deg": 325.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 162141,
+  "cloud_mass_area_km2": 164760,
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура -135_-170), других локальных целей нет"
+    "confirmed": true,
+    "target_id": 0,
+    "target_area_km2": 217.5,
+    "roi_cloud_fraction": 0.966,
+    "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis_all": [
     {
-      "target_id": 0,
+      "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 0.792,
+      "roi_cloud_fraction": 0.997,
+      "confirmed": true
+    },
+    {
+      "target_id": 5,
+      "available": true,
+      "roi_cloud_fraction": 0.726,
       "confirmed": true
     }
   ],
   "local_analysis_all": [
     {
-      "target_id": 1,
+      "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.699,
+      "roi_cloud_fraction": 0.966,
       "confirmed": true
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.992,
+      "roi_cloud_fraction": 1.0,
+      "confirmed": true
+    },
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_cloud_fraction": 0.984,
+      "confirmed": true
+    },
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_cloud_fraction": 1.0,
+      "confirmed": true
+    },
+    {
+      "target_id": 6,
+      "available": true,
+      "roi_cloud_fraction": 1.0,
+      "confirmed": true
+    },
+    {
+      "target_id": 7,
+      "available": true,
+      "roi_cloud_fraction": 0.976,
+      "confirmed": true
+    },
+    {
+      "target_id": 8,
+      "available": true,
+      "roi_cloud_fraction": 0.115,
+      "confirmed": false
+    },
+    {
+      "target_id": 9,
+      "available": true,
+      "roi_cloud_fraction": 0.829,
       "confirmed": true
     }
   ],
