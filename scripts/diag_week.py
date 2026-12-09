@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # Проверка фильтра таяния на неделе: по часам, где хоть одна станция дала импульс осадков.
-import json, sys, time, urllib.request, urllib.parse
+import json, sys, time, urllib.request, urllib.parse, urllib.error
 from collections import defaultdict
 from datetime import datetime, timezone
 sys.path.insert(0, "/opt/weather-tg")
@@ -10,15 +10,26 @@ keys = [k for k in env.get("WU_KEYS", "").split(",") if k]
 KY = ch.KYIV
 tips = defaultdict(list)   # (дата, час) -> [(sid, T, RH, rate, dp, ts)]
 for sid, name in ch.STATIONS:
-    got = None
-    for k in keys:
-        url = "https://api.weather.com/v2/pws/observations/all/7day?" + urllib.parse.urlencode({"stationId": sid, "format": "json", "units": "m", "numericPrecision": "decimal", "apiKey": k})
-        try:
-            body = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read().decode()
-            got = json.loads(body).get("observations") if body.strip() else []
-            break
-        except Exception as e:
-            continue
+    got = []
+    from datetime import timedelta
+    today = datetime.now(KY).date()
+    for back in range(0, 8):
+        day = (today - timedelta(days=back)).strftime("%Y%m%d")
+        for k in keys:
+            url = "https://api.weather.com/v2/pws/history/all?" + urllib.parse.urlencode({"stationId": sid, "format": "json", "units": "m", "numericPrecision": "decimal", "date": day, "apiKey": k})
+            try:
+                body = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read().decode()
+                got += (json.loads(body).get("observations") if body.strip() else []) or []
+                break
+            except urllib.error.HTTPError as e:
+                if back == 0 and k == keys[0]:
+                    print("HTTP", e.code, sid, day)
+                if e.code in (401, 403, 429):
+                    continue
+                break
+            except Exception as e:
+                break
+        time.sleep(0.15)
     time.sleep(0.4)
     if not got:
         print("нет данных", sid); continue
