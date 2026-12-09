@@ -954,11 +954,21 @@ def main():
         ist["days"] = days[-HIST_DAYS:]
     save_issue_state(ist)
     ch.log("issue: %s отправлен (%d символов, %s)" % (kind, len(text), src))
-    try:   # озвучка отдельным постом после текста; сбой озвучки текстовый пост не затрагивает
-        import weather_tg_tts as tts
-        tts.speak(env, text, "утренний выпуск" if kind == "morning" else "вечерний выпуск", ISSUE_SILENT, ch.log)
-    except Exception as e:
-        ch.log("issue: озвучка недоступна (%s)" % type(e).__name__)
+    voiced = False
+    if kind == "morning":   # утром вместо аудио выходит видео (решение пользователя 09.12); выключатель CHANNEL_VIDEO=true; сбой видео: обычная озвучка
+        try:
+            import weather_tg_ai as _ai
+            if _ai.env_flag("CHANNEL_VIDEO"):
+                import weather_tg_video as vid
+                voiced = vid.send_issue_video(env, text, parts, hours, ln, ISSUE_SILENT, ch.log)
+        except Exception as e:
+            ch.log("issue: видео недоступно (%s)" % type(e).__name__)
+    if not voiced:
+        try:   # озвучка отдельным постом после текста; сбой озвучки текстовый пост не затрагивает
+            import weather_tg_tts as tts
+            tts.speak(env, text, "утренний выпуск" if kind == "morning" else "вечерний выпуск", ISSUE_SILENT, ch.log)
+        except Exception as e:
+            ch.log("issue: озвучка недоступна (%s)" % type(e).__name__)
     return 0
 
 
