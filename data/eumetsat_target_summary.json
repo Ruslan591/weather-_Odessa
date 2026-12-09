@@ -1,89 +1,37 @@
 {
-  "timestamp": "2026-12-09T00:17:14Z",
+  "timestamp": "2026-12-09T00:22:36Z",
   "status": "ok",
-  "cloud_forecast_timestamp": "2026-12-08T23:45:00.000Z",
+  "cloud_forecast_timestamp": "2026-12-09T00:00:00.000Z",
   "target_id": 1,
-  "target_area_km2": 93.4,
-  "target_distance_km": 149.8,
-  "target_bearing_deg": 357.0,
-  "target_compass": "С",
+  "target_area_km2": 77.4,
+  "target_distance_km": 181.6,
+  "target_bearing_deg": 252.0,
+  "target_compass": "З",
   "system": {
     "target_id": 0,
-    "area_km2": 197311.9,
+    "area_km2": 196746.1,
     "distance_km": 0.8,
     "bearing_deg": 326.0,
     "compass": "СЗ",
     "elongation_aspect_ratio": 1.47,
-    "elongation_axis_deg": 1.0,
+    "elongation_axis_deg": 2.0,
     "elongation_axis_compass": "С-Ю",
     "frontlike": false,
     "window_spanning": true,
     "has_precip": true,
     "has_lightning": false
   },
-  "local_candidates": [
-    {
-      "target_id": 1,
-      "area_km2": 93.4,
-      "distance_km": 149.8,
-      "bearing_deg": 357.0,
-      "compass": "С",
-      "elongation_aspect_ratio": 1.46,
-      "elongation_axis_deg": 5.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
-    {
-      "target_id": 2,
-      "area_km2": 144.1,
-      "distance_km": 199.8,
-      "bearing_deg": 236.0,
-      "compass": "ЮЗ",
-      "elongation_aspect_ratio": 3.69,
-      "elongation_axis_deg": 3.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
-    {
-      "target_id": 3,
-      "area_km2": 177.5,
-      "distance_km": 200.6,
-      "bearing_deg": 246.0,
-      "compass": "ЮЗ",
-      "elongation_aspect_ratio": 3.29,
-      "elongation_axis_deg": 176.0,
-      "elongation_axis_compass": "Ю-С",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    }
-  ],
-  "local_suppressed_count": 0,
+  "local_candidates": [],
+  "local_suppressed_count": 1,
   "system_candidates": [
     {
       "target_id": 0,
-      "area_km2": 197311.9,
+      "area_km2": 196746.1,
       "distance_km": 0.8,
       "bearing_deg": 326.0,
       "compass": "СЗ",
       "elongation_aspect_ratio": 1.47,
-      "elongation_axis_deg": 1.0,
+      "elongation_axis_deg": 2.0,
       "elongation_axis_compass": "С-Ю",
       "frontlike": false,
       "window_spanning": true,
@@ -108,17 +56,17 @@
         "timestamp": "2026-12-09T00:00:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-08T23:50:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-09T00:00:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-08T16:52:21Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -127,8 +75,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-09T00:17:04Z"
+      "timestamp": "2026-12-09T00:22:25Z"
     }
   },
-  "verdict": "Цель в 150км С, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (197312км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
+  "verdict": "CLM отметил цель в 182км З, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (196746км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
 }
