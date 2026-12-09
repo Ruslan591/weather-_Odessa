@@ -1,1 +1,1 @@
-{"task_id": "t0912b", "cmd": "tail -n 12 /tmp/video_run2.log | cut -c1-260 | iconv -c -f UTF-8 -t UTF-8", "timeout": 30}
+{"task_id": "flag0912", "cmd": "F=/opt/weather-pipeline/repo/.env; cp $F $F.bak_video0912; grep -q \"^CHANNEL_VIDEO=\" $F && echo already || printf \"\\nCHANNEL_VIDEO=true\\n\" >> $F; grep -c \"^CHANNEL_VIDEO=\" $F; cd /opt/weather-tg && python3 -c \"import weather_tg_ai as a; print(a.env_flag(\\\"CHANNEL_VIDEO\\\"), a.env_flag(\\\"CHANNEL_VOICE\\\"))\"", "timeout": 40}
