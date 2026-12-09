@@ -1,0 +1,798 @@
+# -*- coding: utf-8 -*-
+"""Видеоэпизод 9:16 под озвучку поста канала (первый вариант 09.12.2026).
+
+Верх экрана: анимированная панель, что сейчас читает диктор (температура, порывы, осадки, давление, облачность по ярусам),
+плюс «главные факты» плашками. Низ: текст поста, бегущий снизу вверх синхронно с чтением, текущая строка подсвечена.
+Озвучка делается по абзацам (одним голосом), поэтому длительности абзацев точные, внутри абзаца время делится по числу знаков.
+
+  python3 weather_tg_video.py morning [--out файл.mp4] [--no-ai] [--send]   # боевые данные (на VPS)
+  python3 weather_tg_video.py --demo файл.mp4                                # синтетика и тишина (проверка вёрстки)
+"""
+import bisect
+import glob
+import html as _html
+import math
+import os
+import random
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+
+from PIL import Image, ImageDraw, ImageFont
+
+W, H = 1080, 1920
+FPS = 25
+STAGE_Y, STAGE_H = 120, 900
+TEXT_TOP, TEXT_BOT = 1060, 1860
+READ_Y = 250                       # на какой высоте окна лежит читаемая строка
+LINE_H, FONT_PX = 80, 54
+TX0, TX1 = 70, W - 70
+CROSS, ANIM = 0.45, 1.6            # кроссфейд сцен и длительность «въезда» графика, с
+BG_TOP, BG_BOT = (10, 22, 48), (18, 40, 78)
+MUSIC_GLOB = ["/opt/weather-pipeline/repo/data/audio/Paper Cup Afternoon.mp3", "data/audio/Paper Cup Afternoon.mp3"]
+MUSIC_VOL = 0.11
+
+C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO}
+TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА"}
+
+
+# ---------------------------------------------------------------- шрифты и мелочи
+def _font_dir():
+    for c in ("/usr/share/fonts/truetype/crosextra", "/usr/share/fonts/crosextra-carlito"):
+        if os.path.exists(os.path.join(c, "Carlito-Regular.ttf")):
+            return c
+    f = glob.glob("/usr/share/fonts/**/Carlito-Regular.ttf", recursive=True)
+    if f:
+        return os.path.dirname(f[0])
+    raise RuntimeError("шрифт Carlito не найден")
+
+
+_FD = _font_dir()
+_FC = {}
+
+
+def F(size, bold=False):
+    k = (size, bold)
+    if k not in _FC:
+        _FC[k] = ImageFont.truetype(os.path.join(_FD, "Carlito-Bold.ttf" if bold else "Carlito-Regular.ttf"), size)
+    return _FC[k]
+
+
+def ease(x):
+    x = max(0.0, min(1.0, x))
+    return 4 * x ** 3 if x < 0.5 else 1 - pow(-2 * x + 2, 3) / 2
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def mix(c1, c2, t):
+    return tuple(int(lerp(c1[i], c2[i], t)) for i in range(3))
+
+
+def grad(y):
+    return mix(BG_TOP, BG_BOT, y / H)
+
+
+def fnum(v, nd=0):
+    s = ("%.*f" % (nd, v)).replace(".", ",")
+    return s.replace("-", "−")
+
+
+def ftemp(v):
+    r = round(v)
+    return "0" if r == 0 else ("%+d" % r).replace("-", "−")
+
+
+def hhmm(dt):
+    return dt.strftime("%H:%M")
+
+
+# ---------------------------------------------------------------- фон
+def make_base():
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    for y in range(H):
+        d.line([(0, y), (W, y)], fill=grad(y))
+    for cx, cy, r, col, a in ((int(W * 0.85), 300, 430, (50, 120, 220), 0.22), (int(W * 0.08), 1250, 520, (50, 120, 220), 0.14)):
+        blob = Image.new("L", (r * 2, r * 2), 0)
+        bd = ImageDraw.Draw(blob)
+        for i in range(r, 0, -4):
+            bd.ellipse([r - i, r - i, r + i, r + i], fill=int(255 * a * (1 - i / r) ** 1.6))
+        img.paste(Image.new("RGB", (r * 2, r * 2), col), (cx - r, cy - r), blob)
+    d = ImageDraw.Draw(img)
+    bar_w = W - 96
+    for i in range(bar_w):
+        f = math.sin(math.pi * i / bar_w)
+        bg = grad(67)
+        d.line([(48 + i, 64), (48 + i, 69)], fill=mix(bg, C_INTRO, f))
+    d.text((W // 2, 100), "ОДЕССА · ПОГОДА", font=F(28, True), fill=(120, 190, 255), anchor="mm")
+    return img
+
+
+def rounded(draw, box, r, fill=None, outline=None, width=2):
+    draw.rounded_rectangle(box, r, fill=fill, outline=outline, width=width)
+
+
+# ---------------------------------------------------------------- графики
+def _catmull(pts, k=8):
+    if len(pts) < 3:
+        return pts
+    out = []
+    P = [pts[0]] + pts + [pts[-1]]
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for j in range(k):
+            t = j / k
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3) for c in (0, 1)))
+    out.append(pts[-1])
+    return out
+
+
+def line_layer(vals, vmin, vmax, w, h, color, fill_alpha=120, ss=2):
+    """Слой линии с заливкой под ней. -> (RGBA w×h, плотные точки линии в координатах слоя)."""
+    n = len(vals)
+    span = (vmax - vmin) or 1.0
+    pts = [(i / (n - 1) * w, h - (v - vmin) / span * h) for i, v in enumerate(vals)]
+    dense = _catmull(pts)
+    big = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    if fill_alpha:
+        mask = Image.new("L", (w * ss, h * ss), 0)
+        poly = [(x * ss, y * ss) for x, y in dense] + [(w * ss, h * ss), (0, h * ss)]
+        ImageDraw.Draw(mask).polygon(poly, fill=255)
+        gr = Image.new("L", (1, h * ss))
+        gr.putdata([int(fill_alpha * (1 - y / (h * ss)) ** 0.9) for y in range(h * ss)])
+        gr = gr.resize((w * ss, h * ss))
+        m2 = Image.new("L", (w * ss, h * ss), 0)
+        m2.paste(gr, (0, 0), mask)
+        big.paste(Image.new("RGBA", (w * ss, h * ss), color + (255,)), (0, 0), m2)
+    ld = ImageDraw.Draw(big)
+    ld.line([(x * ss, y * ss) for x, y in dense], fill=color + (255,), width=7 * ss, joint="curve")
+    for x, y in (dense[0], dense[-1]):
+        ld.ellipse([x * ss - 3.5 * ss, y * ss - 3.5 * ss, x * ss + 3.5 * ss, y * ss + 3.5 * ss], fill=color + (255,))
+    return big.resize((w, h), Image.LANCZOS), dense
+
+
+def y_at(dense, x):
+    for i in range(1, len(dense)):
+        if dense[i][0] >= x:
+            x0, y0 = dense[i - 1]
+            x1, y1 = dense[i]
+            return lerp(y0, y1, (x - x0) / ((x1 - x0) or 1))
+    return dense[-1][1]
+
+
+CH_X0, CH_X1, CH_Y0, CH_Y1 = 110, 1010, 280, 650    # область графика на панели (координаты панели)
+
+
+def nice_range(lo, hi, ticks=4):
+    """Границы оси так, чтобы шаг был целым (1, 2, 5, 10...)."""
+    span = max(hi - lo, ticks)
+    step = 1
+    for st in (1, 2, 5, 10, 20, 50):
+        step = st
+        if span / ticks <= st:
+            break
+    lo = math.floor(lo / step) * step
+    return lo, lo + step * ticks
+
+
+def axes(draw, hours, vmin, vmax, unit_fmt, color, ticks=4):
+    """Сетка, подписи по Y слева и часы снизу."""
+    for k in range(ticks + 1):
+        v = lerp(vmin, vmax, k / ticks)
+        y = CH_Y1 - (CH_Y1 - CH_Y0) * k / ticks
+        draw.line([(CH_X0, y), (CH_X1, y)], fill=(255, 255, 255, 38), width=2)
+        draw.text((CH_X0 - 14, y), unit_fmt(v), font=F(27), fill=(170, 195, 230), anchor="rm")
+    n = len(hours)
+    for i, dt in enumerate(hours):
+        if dt.hour % 3 == 0 or i in (0, n - 1) and dt.hour % 3 == 0:
+            x = CH_X0 + (CH_X1 - CH_X0) * i / (n - 1)
+            draw.text((x, CH_Y1 + 34), "%02d" % dt.hour, font=F(28), fill=(170, 195, 230), anchor="mm")
+
+
+class Scene:
+    """Одна сцена панели: умеет рисовать себя при прогрессе p (0..1) и времени tl (с от начала сцены)."""
+
+    def __init__(self, topic, data):
+        self.topic, self.data = topic, data
+        self.cache = {}
+
+    # --- общее: заголовок темы + большое число
+    def head(self, d, label, big, unit, sub, color, p):
+        d.text((54, 54), label, font=F(34, True), fill=color, anchor="lm")
+        d.text((54 + d.textlength(label, font=F(34, True)) + 18, 54), "·  " + self.data["span"], font=F(30), fill=(150, 180, 220), anchor="lm")
+        d.text((54, 150), big, font=F(150, True), fill=(255, 255, 255), anchor="lm")
+        bw = d.textlength(big, font=F(150, True))
+        d.text((54 + bw + 16, 166), unit, font=F(54, True), fill=color, anchor="lm")
+        d.text((56, 232), sub, font=F(36), fill=(200, 215, 240), anchor="lm")
+
+    def draw(self, img, tl, p):
+        d = ImageDraw.Draw(img, "RGBA")
+        getattr(self, "s_" + self.topic)(img, d, tl, p)
+
+    # --- температура
+    def s_temp(self, img, d, tl, p):
+        D = self.data
+        ts = D["T"]
+        vmin, vmax = nice_range(min(ts) - 0.5, max(ts) + 0.5)
+        if "layer" not in self.cache:
+            lay, dense = line_layer(ts, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, C_TEMP)
+            self.cache["layer"], self.cache["dense"] = lay, dense
+        lay, dense = self.cache["layer"], self.cache["dense"]
+        big = lerp(ts[0], max(ts), p)
+        self.head(d, TOPIC_LABEL["temp"], ftemp(big), "°", "максимум днём · минимум %s°" % ftemp(min(ts)), C_TEMP, p)
+        axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
+        wpx = max(2, int(lay.width * p))
+        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0), lay.crop((0, 0, wpx, lay.height)))
+        x = wpx
+        y = y_at(dense, x)
+        gx, gy = CH_X0 + x, CH_Y0 + y
+        for r, a in ((30, 40), (20, 80)):
+            d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=C_TEMP + (a,))
+        d.ellipse([gx - 11, gy - 11, gx + 11, gy + 11], fill=(255, 255, 255, 255))
+        if p > 0.97:                                   # подписи максимума и минимума после прорисовки
+            for fn, tag in ((max, "макс"), (min, "мин")):
+                i = ts.index(fn(ts))
+                px = CH_X0 + (CH_X1 - CH_X0) * i / (len(ts) - 1)
+                py = CH_Y0 + y_at(dense, px - CH_X0)
+                px = min(max(px, CH_X0 + 40), CH_X1 - 40)
+                up = tag == "макс"
+                d.text((px, py + (-34 if up else 40)), ftemp(fn(ts)) + "°", font=F(36, True), fill=(255, 255, 255), anchor="mm")
+
+    # --- ветер (порывы)
+    def s_wind(self, img, d, tl, p):
+        D = self.data
+        g = D["G"]
+        vmax = max(10, math.ceil(max(g) / 5.0) * 5)
+        gm = max(g)
+        self.head(d, TOPIC_LABEL["wind"], fnum(lerp(0, gm, p)), "м/с", "порывы до %s м/с · пик в %s" % (fnum(gm), hhmm(D["hours"][g.index(gm)])), C_WIND, p)
+        axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_WIND)
+        n = len(g)
+        bw = (CH_X1 - CH_X0) / n
+        for i, v in enumerate(g):
+            q = ease(p * 1.7 - i * 0.045)
+            hh = (CH_Y1 - CH_Y0) * v / vmax * q
+            x0 = CH_X0 + i * bw + bw * 0.14
+            col = C_WIND if v < gm else (255, 255, 255)
+            if hh > 2:
+                rounded(d, [x0, CH_Y1 - hh, x0 + bw * 0.72, CH_Y1], 6, fill=col + (235,))
+        # беговая стрелка направления не нужна: только порывы
+
+    # --- осадки
+    def s_rain(self, img, d, tl, p):
+        D = self.data
+        r = D["R"]
+        tot = sum(r)
+        wet = tot >= 0.5
+        if wet:
+            self.head(d, TOPIC_LABEL["rain"], fnum(lerp(0, tot, p), 1 if tot < 10 else 0), "мм", "осадки за день · максимум в %s" % hhmm(D["hours"][r.index(max(r))]), C_RAIN, p)
+            vmax = max(2, int(math.ceil(max(r) / 2.0)) * 2)
+            axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_RAIN, ticks=2 if vmax <= 4 else 4)
+            n = len(r)
+            bw = (CH_X1 - CH_X0) / n
+            for i, v in enumerate(r):
+                q = ease(p * 1.7 - i * 0.045)
+                hh = (CH_Y1 - CH_Y0) * v / vmax * q
+                x0 = CH_X0 + i * bw + bw * 0.14
+                if hh > 2:
+                    rounded(d, [x0, CH_Y1 - hh, x0 + bw * 0.72, CH_Y1], 6, fill=C_RAIN + (235,))
+        else:
+            self.head(d, TOPIC_LABEL["rain"], "0", "мм", "осадков не ожидается", C_RAIN, p)
+            cx, cy = 540, 470
+            q = ease(p * 1.3)
+            rr = 120 * q
+            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], outline=C_RAIN + (255,), width=10)
+            if q > 0.6:
+                k = ease((q - 0.6) / 0.4)
+                pts = [(cx - 52, cy + 2), (cx - 14, cy + 42), (cx + 56, cy - 40)]
+                d.line([pts[0], (lerp(pts[0][0], pts[1][0], min(1, k * 2)), lerp(pts[0][1], pts[1][1], min(1, k * 2)))], fill=(255, 255, 255, 255), width=14)
+                if k > 0.5:
+                    kk = (k - 0.5) * 2
+                    d.line([pts[1], (lerp(pts[1][0], pts[2][0], kk), lerp(pts[1][1], pts[2][1], kk))], fill=(255, 255, 255, 255), width=14)
+
+    # --- давление
+    def s_press(self, img, d, tl, p):
+        D = self.data
+        ps = D["P"]
+        vmin, vmax = nice_range(min(ps) - 0.5, max(ps) + 0.5)
+        if "layer" not in self.cache:
+            self.cache["layer"], self.cache["dense"] = line_layer(ps, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, C_PRESS)
+        lay, dense = self.cache["layer"], self.cache["dense"]
+        self.head(d, TOPIC_LABEL["press"], fnum(lerp(ps[0], ps[-1], p)), "гПа", "от %s до %s гПа · %s" % (fnum(min(ps)), fnum(max(ps)), self.data.get("ptrend", "")), C_PRESS, p)
+        axes(d, D["hours"], vmin, vmax, lambda v: fnum(v), C_PRESS)
+        wpx = max(2, int(lay.width * p))
+        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0), lay.crop((0, 0, wpx, lay.height)))
+        gx, gy = CH_X0 + wpx, CH_Y0 + y_at(dense, wpx)
+        for r, a in ((30, 40), (20, 80)):
+            d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=C_PRESS + (a,))
+        d.ellipse([gx - 11, gy - 11, gx + 11, gy + 11], fill=(255, 255, 255, 255))
+        if p > 0.97:
+            i = ps.index(min(ps))
+            px = CH_X0 + (CH_X1 - CH_X0) * i / (len(ps) - 1)
+            d.text((px, CH_Y0 + y_at(dense, px - CH_X0) + 42), fnum(min(ps)), font=F(34, True), fill=(255, 255, 255), anchor="mm")
+
+    # --- облачность по ярусам
+    def s_sky(self, img, d, tl, p):
+        D = self.data
+        tot, lm, hi = D["cloud"], D.get("cloud_lm"), D.get("cloud_hi")
+        word = D.get("sky") or "облачность"
+        d.text((54, 54), TOPIC_LABEL["sky"], font=F(34, True), fill=C_SKY, anchor="lm")
+        d.text((54 + d.textlength(TOPIC_LABEL["sky"], font=F(34, True)) + 18, 54), "·  " + D["span"], font=F(30), fill=(150, 180, 220), anchor="lm")
+        big = word[:1].upper() + word[1:]
+        f = F(104 if len(big) < 14 else 84, True)
+        d.text((54, 150), big, font=f, fill=(255, 255, 255), anchor="lm")
+        d.text((56, 232), "доля неба, закрытого облаками, %", font=F(36), fill=(200, 215, 240), anchor="lm")
+        axes(d, D["hours"], 0, 100, lambda v: fnum(v), C_SKY)
+        w, h = CH_X1 - CH_X0, CH_Y1 - CH_Y0
+        if "L" not in self.cache:
+            L = []
+            if hi is not None:
+                L.append(line_layer(hi, 0, 100, w, h, (120, 170, 255), fill_alpha=90)[0])
+            if lm is not None:
+                L.append(line_layer(lm, 0, 100, w, h, (245, 248, 255), fill_alpha=150)[0])
+            if hi is None and lm is None:
+                L.append(line_layer(tot, 0, 100, w, h, (245, 248, 255), fill_alpha=150)[0])
+            self.cache["L"] = L
+        wpx = max(2, int(w * p))
+        for lay in self.cache["L"]:
+            c = lay.crop((0, 0, wpx, h))
+            img.paste(c, (CH_X0, CH_Y0), c)
+        if lm is not None and hi is not None:
+            for k, (txt, col) in enumerate((("низкая и средняя", (245, 248, 255)), ("верхняя", (120, 170, 255)))):
+                x = 130 + k * 330
+                d.ellipse([x, 678, x + 22, 700], fill=col + (255,))
+                d.text((x + 34, 690), txt, font=F(30), fill=(210, 225, 245), anchor="lm")
+
+    # --- вступление: заголовок и четыре плитки
+    def s_intro(self, img, d, tl, p):
+        D = self.data
+        d.text((54, 54), "УТРЕННИЙ ВЫПУСК", font=F(34, True), fill=C_INTRO, anchor="lm")
+        d.text((54, 112), D["date"], font=F(40), fill=(200, 215, 240), anchor="lm")
+        lines = D["headline_lines"]
+        y = 200
+        for ln in lines:
+            d.text((54, y), ln, font=F(70, True), fill=(255, 255, 255), anchor="lm")
+            y += 84
+        tiles = D["tiles"]
+        ty0 = max(y + 40, 440)
+        tw, th, gap = 480, 190, 24
+        for k, (lab, val, unit, col) in enumerate(tiles):
+            c, r = k % 2, k // 2
+            q = ease(p * 1.8 - k * 0.22)
+            if q <= 0:
+                continue
+            x0, y0 = 54 + c * (tw + gap), ty0 + r * (th + gap) + (1 - q) * 40
+            rounded(d, [x0, y0, x0 + tw, y0 + th], 30, fill=(255, 255, 255, int(26 * q)), outline=col + (int(150 * q),), width=3)
+            d.text((x0 + 30, y0 + 40), lab, font=F(32, True), fill=col + (int(255 * q),), anchor="lm")
+            shown = val if not isinstance(val, (int, float)) else fnum(lerp(0, val, q), 0 if abs(val) >= 10 else 1)
+            if isinstance(val, (int, float)) and lab.startswith("МАКС"):
+                shown = ftemp(lerp(0, val, q))
+            d.text((x0 + 30, y0 + 124), shown, font=F(92, True), fill=(255, 255, 255, int(255 * q)), anchor="lm")
+            d.text((x0 + 34 + d.textlength(shown, font=F(92, True)), y0 + 140), unit, font=F(40, True), fill=col + (int(255 * q),), anchor="lm")
+
+
+# ---------------------------------------------------------------- плашки «главные факты»
+def draw_chips(d, chips, t, seen, active):
+    """chips: [(topic, label, value)]; seen[topic] = время первого показа."""
+    cw, chh, gap = 480, 74, 20
+    for k, (topic, lab, val) in enumerate(chips):
+        t0 = seen.get(topic)
+        if t0 is None or t < t0:
+            continue
+        a = ease((t - t0) / 0.5)
+        c, r = k % 2, k // 2
+        x0, y0 = 54 + c * (cw + gap), 712 + r * (chh + gap) + (1 - a) * 24
+        col = TOPIC_COLOR[topic]
+        on = topic == active
+        rounded(d, [x0, y0, x0 + cw, y0 + chh], 24, fill=col + (int((60 if on else 22) * a),), outline=col + (int((255 if on else 110) * a),), width=4 if on else 2)
+        d.text((x0 + 26, y0 + chh / 2), lab, font=F(30, True), fill=col + (int(255 * a),), anchor="lm")
+        d.text((x0 + cw - 26, y0 + chh / 2), val, font=F(40, True), fill=(255, 255, 255, int(255 * a)), anchor="rm")
+
+
+# ---------------------------------------------------------------- текст
+_NUM = re.compile(r"\d")
+
+
+def wrap(draw, text, font, maxw):
+    out, cur = [], []
+    for w in text.split():
+        t = " ".join(cur + [w])
+        if draw.textlength(t, font=font) > maxw and cur:
+            out.append(" ".join(cur))
+            cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        out.append(" ".join(cur))
+    return out
+
+
+def line_img(draw_ref, line, bright, accent=(255, 214, 120)):
+    f, fb = F(FONT_PX), F(FONT_PX, True)
+    im = Image.new("RGBA", (TX1 - TX0 + 20, LINE_H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    x = 0
+    for w in line.split():
+        hot = bool(_NUM.search(w))
+        ft = fb if hot else f
+        col = (accent if hot else (255, 255, 255)) if bright else ((accent[0], accent[1], accent[2]) if hot else (190, 205, 228))
+        alpha = 255 if bright else 120
+        d.text((x, LINE_H // 2), w, font=ft, fill=col + (alpha,), anchor="lm")
+        x += d.textlength(w + " ", font=ft)
+    return im
+
+
+class TextTrack:
+    def __init__(self, paragraphs):
+        dummy = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+        self.lines, self.paras = [], []
+        y = 0
+        for para in paragraphs:
+            ls = []
+            for sub_ in para.split("\n"):
+                ls += wrap(dummy, sub_, F(FONT_PX), TX1 - TX0)
+            top = y
+            for ln in ls:
+                self.lines.append((y, ln))
+                y += LINE_H
+            self.paras.append((top, y, len(ls)))
+            y += 44
+        self.total = y
+        self.dim = {}
+        self.bri = {}
+
+    def anchor(self, ip, frac):
+        top, bot, _ = self.paras[ip]
+        return top + (bot - top) * max(0.0, min(1.0, frac))
+
+    def render(self, img, scroll, cur_y):
+        """scroll: y в ленте, лежащий на READ_Y окна; cur_y: y читаемой точки (для подсветки строки)."""
+        d_top = scroll - READ_Y
+        win = TEXT_BOT - TEXT_TOP
+        for i, (y, ln) in enumerate(self.lines):
+            py = y - d_top
+            if py < -LINE_H or py > win:
+                continue
+            on = y <= cur_y < y + LINE_H
+            store = self.bri if on else self.dim
+            if i not in store:
+                store[i] = line_img(None, ln, on)
+            im = store[i]
+            img.paste(im, (TX0, int(py)), im)
+
+
+def edge_fades(img):
+    for k in range(70):
+        a = int(255 * (1 - k / 70) ** 1.6)
+        ImageDraw.Draw(img).line([(0, TEXT_TOP + k), (W, TEXT_TOP + k)], fill=grad(TEXT_TOP + k))
+    # плавное исчезновение текста у краёв делаем маской поверх готового кадра (см. render_video)
+
+
+def make_fade_mask():
+    h = TEXT_BOT - TEXT_TOP
+    m = Image.new("L", (W, h), 255)
+    d = ImageDraw.Draw(m)
+    for k in range(90):
+        d.line([(0, k), (W, k)], fill=int(255 * (k / 90) ** 1.3))
+    for k in range(150):
+        d.line([(0, h - 1 - k), (W, h - 1 - k)], fill=int(255 * (k / 150) ** 1.3))
+    return m
+
+
+# ---------------------------------------------------------------- сценарий (темы по предложениям)
+KEYS = [("rain", r"дожд|осадк|снег|ливен|морос|гроз|зонт|мокр|сухо|без осадков"),
+        ("wind", r"ветер|ветр|порыв|м/с|шторм|штиль|сквозняк"),
+        ("press", r"давлен|гпа|фронт|барометр|ложбин|циклон|антициклон"),
+        ("temp", r"градус|°|тепл|холод|температур|мороз|заморозк|термометр|прохлад|жар|потепл|похолод"),
+        ("sky", r"облач|ясно|пасмурн|солнц|небо|тучи|прояснен|перист|высок\w+ облач")]
+
+
+def topic_of(sentence, prev):
+    s = sentence.lower()
+    best, bc = None, 0
+    for t, pat in KEYS:
+        c = len(re.findall(pat, s))
+        if c > bc:
+            best, bc = t, c
+    return best or prev
+
+
+def split_sentences(text):
+    parts = re.split(r"(?<=[.!?…])\s+", text.strip())
+    return [p for p in parts if p]
+
+
+def build_scenes(paras_spoken, durations, display_paras):
+    """-> (scenes[{t0,t1,topic}], para_times[(t0,t1)])"""
+    scenes, ptimes = [], []
+    t = 0.0
+    prev = "intro"
+    for i, (sp, dur) in enumerate(zip(paras_spoken, durations)):
+        ptimes.append((t, t + dur))
+        if i == 0:
+            scenes.append({"t0": t, "t1": t + dur, "topic": "intro"})
+            prev = "intro"
+        else:
+            sents = split_sentences(sp) or [sp]
+            tot = sum(len(s) for s in sents) or 1
+            tt = t
+            for s in sents:
+                dt = dur * len(s) / tot
+                tp = topic_of(s, prev if prev != "intro" else "temp")
+                if scenes and scenes[-1]["topic"] == tp:
+                    scenes[-1]["t1"] = tt + dt
+                else:
+                    scenes.append({"t0": tt, "t1": tt + dt, "topic": tp})
+                prev = tp
+                tt += dt
+        t += dur
+    # слишком короткие сцены (меньше 2 с) присоединяем к предыдущей
+    merged = []
+    for sc in scenes:
+        if merged and sc["t1"] - sc["t0"] < 2.0 and sc["topic"] != "intro":
+            merged[-1]["t1"] = sc["t1"]
+        else:
+            merged.append(sc)
+    return merged, ptimes
+
+
+# ---------------------------------------------------------------- сборка видео
+def probe(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path], capture_output=True, text=True)
+    return float(r.stdout.strip())
+
+
+def render_video(out, paras_display, paras_spoken, audio_files, data, log=print):
+    durs = [probe(f) for f in audio_files]
+    total = sum(durs)
+    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display)
+    log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s %.0f–%.0f" % (s["topic"], s["t0"], s["t1"]) for s in scenes)))
+    objs = [Scene(s["topic"], data) for s in scenes]
+    starts = [s["t0"] for s in scenes]
+    seen = {}
+    for s in scenes:
+        seen.setdefault(s["topic"], s["t0"])
+    chips = data["chips"]
+    base = make_base()
+    base_stage = base.crop((0, STAGE_Y, W, STAGE_Y + STAGE_H))
+    track = TextTrack(paras_display)
+    fade = make_fade_mask()
+    win_bg = base.crop((0, TEXT_TOP, W, TEXT_BOT))
+
+    # аудио: склейка абзацев, музыка тихо подложкой, плавное затухание в конце
+    tmpd = tempfile.mkdtemp(prefix="wtgvid_")
+    lst = os.path.join(tmpd, "l.txt")
+    open(lst, "w").write("".join("file '%s'\n" % f for f in audio_files))
+    voice = os.path.join(tmpd, "voice.wav")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "44100", "-ac", "2", voice], check=True)
+    music = next((m for m in MUSIC_GLOB if os.path.exists(m)), None)
+    tail = 1.6
+    vid_len = total + tail
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", voice]
+    if music:
+        cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex",
+                "[1:a]apad=pad_dur=%.2f[v];[2:a]volume=%.2f,afade=t=out:st=%.2f:d=1.4[m];[v][m]amix=inputs=2:duration=first:normalize=0[a]" % (tail, MUSIC_VOL, vid_len - 1.4),
+                "-map", "0:v", "-map", "[a]"]
+    else:
+        cmd += ["-af", "apad=pad_dur=%.2f" % tail, "-map", "0:v", "-map", "1:a"]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-t", "%.2f" % vid_len, "-movflags", "+faststart", out]
+    ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+
+    nfr = int(vid_len * FPS)
+    scroll = None
+    for fi in range(nfr):
+        t = fi / FPS
+        # --- панель
+        si = max(0, bisect.bisect_right(starts, t) - 1)
+        sc = scenes[si]
+        tl = t - sc["t0"]
+        p = ease(tl / min(ANIM, max(0.6, (sc["t1"] - sc["t0"]) * 0.8)))
+        stage = base_stage.copy()
+        objs[si].draw(stage, tl, p)
+        if si > 0 and tl < CROSS:
+            prev = base_stage.copy()
+            objs[si - 1].draw(prev, 99, 1.0)
+            stage = Image.blend(prev, stage, ease(tl / CROSS))
+        if sc["topic"] != "intro" or t > scenes[0]["t1"]:
+            draw_chips(ImageDraw.Draw(stage, "RGBA"), chips, t, seen, sc["topic"])
+        frame = base.copy()
+        frame.paste(stage, (0, STAGE_Y))
+        # --- текст
+        ip = 0
+        for k, (a, b) in enumerate(ptimes):
+            if t >= a:
+                ip = k
+        a, b = ptimes[ip]
+        frac = (t - a) / ((b - a) or 1)
+        cur_y = track.anchor(ip, min(frac, 0.999))
+        scroll = cur_y if scroll is None else scroll + (cur_y - scroll) * 0.16
+        win = win_bg.copy().convert("RGBA")
+        track.render(win, scroll, cur_y)
+        win_rgb = win.convert("RGB")
+        win_rgb = Image.composite(win_rgb, win_bg, fade)
+        frame.paste(win_rgb, (0, TEXT_TOP))
+        try:
+            ff.stdin.write(frame.tobytes())
+        except BrokenPipeError:
+            break
+        if fi % (FPS * 10) == 0:
+            log("видео: кадр %d из %d" % (fi, nfr))
+    ff.stdin.close()
+    ff.wait()
+    log("видео: готово %s, %.1f МБ, %.1f с" % (out, os.path.getsize(out) / 1e6, vid_len))
+    return out
+
+
+# ---------------------------------------------------------------- данные
+def facts_from(hours_day, extra, d, headline, date_str):
+    """hours_day: [{dt,T,P,W,G,R}] за 07–23; extra: {'YYYY-MM-DDTHH': (...)}; d: dayfc."""
+    hrs = [h["dt"] for h in hours_day]
+    T = [h["T"] for h in hours_day]
+    P = [h["P"] if h["P"] is not None else (hours_day[0]["P"] or 1013) for h in hours_day]
+    G = [max(h["G"] or 0, h["W"] or 0) for h in hours_day]
+    R = [h["R"] or 0.0 for h in hours_day]
+    cl = [extra.get(h.strftime("%Y-%m-%dT%H")) for h in hrs]
+    ok = all(e and e[0] is not None for e in cl)
+    cloud = [e[0] for e in cl] if ok else [50] * len(hrs)
+    lm = [e[3] for e in cl] if ok and all(len(e) > 3 and e[3] is not None for e in cl) else None
+    hi = [e[4] for e in cl] if ok and all(len(e) > 4 and e[4] is not None for e in cl) else None
+    sky = (d or {}).get("sky")
+    tot = sum(R)
+    dp = P[-1] - P[0]
+    ptrend = "почти без изменений" if abs(dp) < 1.5 else ("падает" if dp < 0 else "растёт")
+    gm = max(G)
+    wrap_d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    hl = wrap(wrap_d, re.sub(r"[^\w\s,.:%°−+–-]", "", headline).strip(), F(70, True), W - 108)[:3]
+    tiles = [("МАКС. ТЕМПЕРАТУРА", max(T), "°", C_TEMP), ("ПОРЫВЫ ДО", round(gm), "м/с", C_WIND),
+             ("ОСАДКИ", round(tot, 1) if tot >= 0.5 else "нет", "мм" if tot >= 0.5 else "", C_RAIN), ("ДАВЛЕНИЕ", round(sum(P) / len(P)), "гПа", C_PRESS)]
+    chips = [("temp", "Максимум", ftemp(max(T)) + "°"), ("wind", "Порывы", fnum(gm) + " м/с"),
+             ("rain", "Осадки", (fnum(tot, 1) + " мм") if tot >= 0.5 else "без осадков"), ("press", "Давление", fnum(sum(P) / len(P)) + " гПа")]
+    return {"hours": hrs, "T": T, "P": P, "G": G, "R": R, "cloud": cloud, "cloud_lm": lm, "cloud_hi": hi, "sky": sky,
+            "span": "%02d:00–%02d:00" % (hrs[0].hour, hrs[-1].hour), "date": date_str, "headline_lines": hl, "tiles": tiles, "chips": chips, "ptrend": ptrend}
+
+
+def demo_data():
+    KY = timezone(timedelta(hours=2))
+    base = datetime(2026, 12, 9, 7, tzinfo=KY)
+    rng = random.Random(3)
+    hours = []
+    for i in range(17):
+        hrs = base + timedelta(hours=i)
+        hours.append({"dt": hrs, "T": 2 + 5 * math.sin((i - 3) / 17 * math.pi * 1.05) + rng.random() * 0.3, "P": 1016 - i * 0.35 + rng.random() * 0.2,
+                      "W": 3 + rng.random() * 3, "G": 6 + 8 * math.sin(i / 16 * math.pi) + rng.random() * 2, "R": (1.2 if 9 <= i <= 12 else 0.0) * rng.random() + (0.8 if i == 15 else 0)})
+    extra = {h["dt"].strftime("%Y-%m-%dT%H"): (88, 20000, 70, 12 + (i % 5) * 3, 85) for i, h in enumerate(hours)}
+    d = {"sky": "высокая облачность"}
+    return facts_from(hours, extra, d, "Облачно и ветрено: днём до +7°", "9 декабря, среда"), [
+        "Облачно и ветрено: днём до плюс семи градусов. Девятое декабря, среда.",
+        "Сегодня в Одессе высокая облачность, днём температура поднимется до плюс семи градусов, а к вечеру опустится.",
+        "Ветер будет усиливаться, порывы днём достигнут четырнадцати метров в секунду. Берегите головные уборы.",
+        "Днём возможен небольшой дождь, в сумме около одного миллиметра. Зонт лучше взять с собой.",
+        "Атмосферное давление медленно падает, от тысяча шестнадцати до тысяча десяти гектопаскалей."]
+
+
+def demo(out):
+    data, spoken = demo_data()
+    display = [s for s in spoken]
+    display[0] = "Облачно и ветрено: днём до +7°\n9 декабря, среда"
+    tmpd = tempfile.mkdtemp(prefix="wtgdemo_")
+    files = []
+    for i, s in enumerate(spoken):
+        f = os.path.join(tmpd, "p%d.mp3" % i)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=%d:duration=%.2f" % (180 + 20 * i, max(3.0, len(s) / 13.5)), "-b:a", "64k", f], check=True)
+        files.append(f)
+    render_video(out, display, spoken, files, data)
+
+
+# ---------------------------------------------------------------- боевой запуск на VPS
+def live(kind, out, no_ai, send):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import weather_tg_ai as ai
+    import weather_tg_channel as ch
+    import weather_tg_issue as iss
+    import weather_tg_outlook as ol
+    import weather_tg_tts as tts
+    now = datetime.now(timezone.utc)
+    ln = now.astimezone(iss.KYIV)
+    env = ch.load_env()
+    st = iss.collect(env, now)
+    hours = ch.get_ensemble(ch.load_state(), now)
+    if not hours:
+        raise RuntimeError("Ансамбль не посчитан")
+    ist = iss.load_issue_state()
+    a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
+    b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
+    text, rec, parts = iss.build_morning(st, hours, now, ist)
+    src = "шаблон"
+    if text and not no_ai:
+        art = iss.ai_text("morning", parts, ist)
+        if art:
+            text, src = iss.assemble("morning", art, parts), "Gemini " + art["model"]
+            parts["headline"] = art["headline"]
+    print("текст:", src)
+    d = iss.dayfc(hours, a, b)
+    hday = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
+    extra = ol.fetch_extra(print)
+    date_str = re.sub(r"<[^>]+>", "", parts["date"])
+    data = facts_from(hday, extra, d, parts["headline"], date_str)
+    # озвучка по абзацам одним голосом
+    spoken_all = tts.voice_text(text)
+    spoken = [p.strip() for p in re.split(r"\n\s*\n", spoken_all) if p.strip()]
+    shown_raw = text.split("<blockquote")[0]
+    ls = [x for x in shown_raw.split("\n") if "href=" not in x and "t.me/" not in x and not x.strip().startswith(("🔗", "#"))]
+    shown_all = re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", _html.unescape(re.sub(r"<[^>]+>", "", ai.degc("\n".join(ls)))))
+    shown = ["\n".join(re.sub(r"\s+", " ", x).strip() for x in p.split("\n") if x.strip()) for p in re.split(r"\n\s*\n", shown_all) if p.strip()]
+    if len(shown) != len(spoken):
+        print("абзацы текста и озвучки не совпали (%d и %d): показываю озвучиваемый текст" % (len(shown), len(spoken)))
+        shown = [re.sub(r"\s+", " ", p) for p in spoken]
+    tmpd = tempfile.mkdtemp(prefix="wtgvoice_")
+    files = []
+    engine = "gemini"
+    voice = random.choice(tts.GEMINI_VOICES)
+    for i, para in enumerate(spoken):
+        f = os.path.join(tmpd, "p%d.mp3" % i)
+        try:
+            if engine == "gemini":
+                mp3 = tts.gemini_tts(para, voice, print)
+            else:
+                mp3 = tts.edge_tts(para, print)
+        except Exception as e:
+            print("озвучка абзаца %d: %s" % (i, str(e)[:120]))
+            if engine == "gemini":
+                engine, files = "edge", []
+                return _retry_edge(out, shown, spoken, data, send, env, tts)
+            raise
+        open(f, "wb").write(mp3)
+        files.append(f)
+    print("озвучка: %s %s, абзацев %d" % (engine, voice, len(files)))
+    render_video(out, shown, spoken, files, data)
+    return finish(out, send, env, "Пробный видеоэпизод: утренний выпуск")
+
+
+def _retry_edge(out, shown, spoken, data, send, env, tts):
+    tmpd = tempfile.mkdtemp(prefix="wtgvoice_")
+    files = []
+    for i, para in enumerate(spoken):
+        f = os.path.join(tmpd, "p%d.mp3" % i)
+        open(f, "wb").write(tts.edge_tts(para, print))
+        files.append(f)
+    render_video(out, shown, spoken, files, data)
+    return finish(out, send, env, "Пробный видеоэпизод: утренний выпуск (запасной голос)")
+
+
+def finish(out, send, env, caption):
+    if not send:
+        return 0
+    import json
+    import time
+    import urllib.request
+    chat = env.get("WEATHER_TG_ADMIN_CHAT_ID")
+    if not chat:
+        print("нет WEATHER_TG_ADMIN_CHAT_ID: видео не отправлено")
+        return 0
+    b = "----wtgv%d" % int(time.time() * 1000)
+    parts = []
+    for k, v in (("chat_id", chat), ("caption", caption), ("supports_streaming", "true"), ("width", str(W)), ("height", str(H))):
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode())
+    parts.append(("--%s\r\nContent-Disposition: form-data; name=\"video\"; filename=\"episode.mp4\"\r\nContent-Type: video/mp4\r\n\r\n" % b).encode() + open(out, "rb").read() + b"\r\n")
+    parts.append(("--%s--\r\n" % b).encode())
+    req = urllib.request.Request("https://api.telegram.org/bot%s/sendVideo" % env["WEATHER_TG_TOKEN"], data=b"".join(parts), headers={"Content-Type": "multipart/form-data; boundary=" + b})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        print("sendVideo:", json.loads(r.read().decode()).get("ok"))
+    return 0
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    out = a[a.index("--out") + 1] if "--out" in a else "/tmp/episode.mp4"
+    if "--demo" in a:
+        demo(a[a.index("--demo") + 1])
+    elif a and a[0] in ("morning",):
+        sys.exit(live("morning", out, "--no-ai" in a, "--send" in a))
+    else:
+        print(__doc__)
