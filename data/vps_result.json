@@ -1,7 +1,7 @@
 {
-  "task_id": "env0912",
+  "task_id": "t0912a",
   "returncode": 0,
-  "stdout": "16:PIPELINE_ENV = \"/opt/weather-pipeline/repo/.env\"\n293:def env_flag(name):\n294-    try:\n295-        with open(PIPELINE_ENV, encoding=\"utf-8\") as f:\n296-            for line in f:\n297-                if line.startswith(name + \"=\"):\n298-                    return line.strip().split(\"=\", 1)[1].strip().strip('\"').strip(\"'\").lower() in (\"1\", \"true\", \"yes\", \"on\")\n299-    except Exception:\n300-        pass\n301-    return os.environ.get(name, \"\").lower() in (\"1\", \"true\", \"yes\", \"on\")\n",
+  "stdout": "started\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-09T18:54:02Z"
+  "completed_at_utc": "2026-12-09T18:55:02Z"
 }
