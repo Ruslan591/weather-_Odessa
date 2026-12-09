@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-09T01:30:00.000Z",
+  "timestamp": "2026-12-09T01:40:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -13,65 +13,65 @@
     "state_radius_km": 12
   },
   "valid": true,
-  "speed_kmh": 0.6,
+  "speed_kmh": 0.8,
   "direction_compass": "Ю",
-  "bearing_deg": 192.1,
+  "bearing_deg": 174.3,
   "frame_pairs_used": 5,
-  "acceleration_kmh": 0.6,
-  "turning_deg": -55.2,
+  "acceleration_kmh": -0.5,
+  "turning_deg": -44.3,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "меняет направление (против часовой)",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 0.8,
-      "bearing_deg": 161.0,
-      "compass": "Ю"
+      "distance_km": 0.3,
+      "bearing_deg": 94.0,
+      "compass": "В"
     },
     "60min": {
-      "distance_km": 2.1,
-      "bearing_deg": 157.0,
-      "compass": "ЮВ"
+      "distance_km": 1.0,
+      "bearing_deg": 69.0,
+      "compass": "В"
     },
     "120min": {
-      "distance_km": 6.3,
-      "bearing_deg": 152.0,
-      "compass": "ЮВ"
+      "distance_km": 3.7,
+      "bearing_deg": 52.0,
+      "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
-    0.812,
     0.847,
     0.879,
     0.871,
     0.84,
-    0.804
+    0.804,
+    0.759
   ],
-  "area_trend_delta": -0.008,
+  "area_trend_delta": -0.089,
   "area_trend_verdict": "без существенных изменений",
-  "station_state": "cloud",
-  "station_area_fraction": 0.732,
+  "station_state": "variable",
+  "station_area_fraction": 0.503,
   "cloud_mass_distance_km": 0.8,
   "cloud_mass_bearing_deg": 325.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 124056,
+  "cloud_mass_area_km2": 123208,
   "target_confirmation": {
     "confirmed": true,
     "target_id": 0,
     "target_area_km2": 96.1,
-    "roi_cloud_fraction": 0.706,
+    "roi_cloud_fraction": 0.681,
     "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis_all": [
     {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.547,
-      "confirmed": true
+      "roi_cloud_fraction": 0.489,
+      "confirmed": false
     },
     {
       "target_id": 5,
       "available": true,
-      "roi_cloud_fraction": 0.488,
+      "roi_cloud_fraction": 0.439,
       "confirmed": false
     },
     {
@@ -83,13 +83,13 @@
     {
       "target_id": 9,
       "available": true,
-      "roi_cloud_fraction": 0.595,
+      "roi_cloud_fraction": 0.581,
       "confirmed": true
     },
     {
       "target_id": 12,
       "available": true,
-      "roi_cloud_fraction": 0.473,
+      "roi_cloud_fraction": 0.447,
       "confirmed": false
     }
   ],
@@ -97,56 +97,56 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.706,
+      "roi_cloud_fraction": 0.681,
       "confirmed": true
     },
     {
       "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 0.542,
-      "confirmed": true
+      "roi_cloud_fraction": 0.318,
+      "confirmed": false
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_cloud_fraction": 0.325,
-      "confirmed": false
+      "roi_cloud_fraction": 0.85,
+      "confirmed": true
     },
     {
       "target_id": 4,
       "available": true,
-      "roi_cloud_fraction": 0.604,
+      "roi_cloud_fraction": 0.712,
       "confirmed": true
     },
     {
       "target_id": 7,
       "available": true,
-      "roi_cloud_fraction": 0.303,
+      "roi_cloud_fraction": 0.434,
       "confirmed": false
     },
     {
       "target_id": 8,
       "available": true,
-      "roi_cloud_fraction": 0.418,
-      "confirmed": false
+      "roi_cloud_fraction": 0.677,
+      "confirmed": true
     },
     {
       "target_id": 10,
       "available": true,
-      "roi_cloud_fraction": 0.633,
+      "roi_cloud_fraction": 0.536,
       "confirmed": true
     },
     {
       "target_id": 11,
       "available": true,
-      "roi_cloud_fraction": 0.78,
-      "confirmed": true
+      "roi_cloud_fraction": 0.098,
+      "confirmed": false
     },
     {
       "target_id": 13,
       "available": true,
-      "roi_cloud_fraction": 0.633,
-      "confirmed": true
+      "roi_cloud_fraction": 0.25,
+      "confirmed": false
     }
   ],
   "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
