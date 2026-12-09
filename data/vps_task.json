@@ -1,1 +1,1 @@
-{"task_id": "env0912", "cmd": "cd /opt/weather-tg && grep -n \"PIPELINE_ENV *=\" weather_tg_ai.py | head -3; grep -n \"def env_flag\" -A8 weather_tg_ai.py | head -12", "timeout": 60}
+{"task_id": "t0912a", "cmd": "cd /opt/weather-tg && nohup python3 weather_tg_video.py morning --send > /tmp/video_run2.log 2>&1 &\nsleep 1; echo started", "timeout": 30}
