@@ -106,6 +106,9 @@ GUST_STEP = 4.0        # повторное предупреждение при 
 GUST_QUIET_POLLS = 3   # столько опросов подряд без порывов = эпизод окончен
 RAIN_MM_H = 0.1        # порог осадков, мм/ч
 RAIN_END_DRY = 3       # сухих сводок подряд для конца дождя
+MELT_T_MIN, MELT_T_MAX = -1.0, 5.0   # оттепель: диапазон температуры, при котором ковш датчика дождя может срабатывать от талой воды
+MELT_RH_MAX = 88.0     # при дожде влажность 90-100%; ниже за последние 30 мин и оттепель = таяние снега, а не дождь (09.12.2026: влажность 72-81%, точка росы ниже нуля)
+MELT_RATE_REAL = 5.0   # интенсивнее этого (мм/ч) считаем дождём независимо от влажности
 RATE_MAX_MMH = 100.0   # выше этого интенсивность физически неправдоподобна для одной станции: сбой датчика, значение отбрасывается (04.12.2026: «Центр» 152,4 мм/ч)
 RATE_STUCK_MIN = 2.0   # precipRate от этого значения должен подтверждаться приростом precipTotal, иначе датчик завис
 RATE_STUCK_N = 3       # окно подтверждения, сводок (~15 мин)
@@ -229,6 +232,17 @@ def parse_obs(o):
     }
 
 
+def melt_like(obs, i, inten):
+    """Срабатывание датчика осадков от таяния снега или льда в воронке: оттепель, воздух не насыщен (влажность за последние ~30 мин
+    ниже MELT_RH_MAX), интенсивность слабая. Такие импульсы не считаются ни дождём, ни осадками за сутки."""
+    o = obs[i]
+    t = o.get("temp")
+    if t is None or not (MELT_T_MIN <= t <= MELT_T_MAX) or inten >= MELT_RATE_REAL:
+        return False
+    hs = [x.get("hum") for x in obs[max(0, i - 3): i + 1] if x.get("hum") is not None]
+    return bool(hs) and max(hs) < MELT_RH_MAX
+
+
 def clean_precip(obs):
     """Защита от сбоев датчика осадков (идемпотентна). Сырой precipTotal хранится в o["ptot_raw"], o["ptot"] становится
     скорректированным суточным итогом, o["dp"] прирост за сводку, o["rate_ok"] очищенная интенсивность, o["glitch"] причина отбраковки.
@@ -236,10 +250,12 @@ def clean_precip(obs):
     2) precipRate >= RATE_STUCK_MIN без прироста precipTotal за последние RATE_STUCK_N сводок считается зависшим и не учитывается."""
     prev = None
     fixed = None
-    for o in obs:
+    for idx, o in enumerate(obs):
         raw = o.get("ptot_raw", o["ptot"])
         o["ptot_raw"] = raw
         o["glitch"] = None
+        o["melt"] = False
+        o["melt_mm"] = 0.0
         d = 0.0
         if raw is None:
             o["dp"] = 0.0
@@ -258,6 +274,9 @@ def clean_precip(obs):
         if d / dt_h > RATE_MAX_MMH:
             o["glitch"] = "jump %.1f mm" % d
             d = 0.0
+        if d > 0 and melt_like(obs, idx, d / dt_h):
+            o["melt"], o["melt_mm"] = True, d   # талая вода: прирост не засчитываем
+            d = 0.0
         fixed = d if reset else (fixed or 0.0) + d
         o["dp"] = d
         o["ptot"] = fixed
@@ -267,6 +286,9 @@ def clean_precip(obs):
         r = o["rate"] or 0.0
         if r > RATE_MAX_MMH:
             o["glitch"] = o["glitch"] or "rate %.1f" % r
+            r = 0.0
+        elif r > 0 and melt_like(obs, i, r):
+            o["melt"] = True
             r = 0.0
         elif r >= RATE_STUCK_MIN:
             win = obs[max(0, i - RATE_STUCK_N + 1): i + 1]
@@ -290,6 +312,18 @@ def wet_flags(obs):
         o["int"] = inten
         flags.append(o["rate_ok"] >= RAIN_MM_H or d >= RAIN_MM_H)
     return flags
+
+
+def melt_recent(state, now, ok):
+    """Идёт таяние снега: недавно (до 3 ч) были талые импульсы датчиков, и по городу не холоднее -0,5 °C."""
+    try:
+        t = parse_iso(state.get("melt_t")) if state.get("melt_t") else None
+    except Exception:
+        t = None
+    if t is None or (now - t) > timedelta(hours=3):
+        return False
+    temps = [s["temp"] for s in ok if s.get("temp") is not None]
+    return bool(temps) and statistics.median(temps) >= -0.5
 
 
 def delta(obs, key, minutes, tol_min=12):
@@ -1002,7 +1036,7 @@ def rain_between(ok, sy, now):
     return b
 
 
-def build_radio(ok, sy, hours, ro, fo, raining, now, peak):
+def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False):
     """Выпуск ГМЦ в формате «радиоэфир» (см. weather_tg_radio). Бросает исключение при сбое, вызывающий откатывается на карточку."""
     import weather_tg_radio as radio
     import weather_tg_outlook as outl
@@ -1019,7 +1053,7 @@ def build_radio(ok, sy, hours, ro, fo, raining, now, peak):
         except Exception as e:
             log("радио: прогноз недоступен (%s)" % type(e).__name__)
     return radio.bulletin({"lnow": now.astimezone(KYIV), "term": sy["time"].astimezone(KYIV), "sy": sy, "sea": sea,
-                           "between": rain_between(ok, sy, now), "fc": fc,
+                           "between": rain_between(ok, sy, now), "fc": fc, "melt": melting,
                            "alerts": forecast_block(hours, ro, fo, raining, now, peak)})
 
 
@@ -1123,6 +1157,16 @@ def main():
     if not ok:
         log("нет данных ни по одной станции")
         return 1
+
+    # 1б. таяние снега: импульсы датчиков при оттепели и сухом воздухе (не дождь)
+    melt_ts = [o["ts"] for s in ok for o in s["obs"] if o.get("melt")]
+    if melt_ts:
+        state["melt_t"] = max(melt_ts).strftime("%Y-%m-%dT%H:%M:%SZ")
+        fresh = [o for s in ok for o in s["obs"][-3:] if o.get("melt")]
+        if fresh:
+            log("таяние снега, не дождь: импульсов %d (%.2f мм не засчитано), влажность до %s%%" % (
+                len(fresh), sum(o["melt_mm"] for o in fresh), f0(max(o["hum"] for o in fresh if o.get("hum") is not None))))
+    melting = melt_recent(state, now, ok)
 
     # 2. состояние дождя по станциям
     rs = state.setdefault("rain", {})
@@ -1325,7 +1369,7 @@ def main():
         messages.append((build_digest(ok, raining, gusty, sy, hours, ro, fo, now, official=synop_new or force_digest, epi=epi, peak=peak), True))
         if sy and (synop_new or force_digest) and (ai.env_flag("CHANNEL_RADIO") or "--radio" in args):
             try:
-                messages[digest_idx] = (build_radio(ok, sy, hours, ro, fo, raining, now, peak), True)
+                messages[digest_idx] = (build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting), True)
                 radio_done = True
             except Exception as e:
                 log("радио-выпуск не собрался (%s: %s), будет карточка" % (type(e).__name__, e))
