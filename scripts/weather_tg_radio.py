@@ -489,15 +489,18 @@ def wave_cm(h):
 
 def wave_phrase(h):
     """(описание, высота)."""
+    # 09.12: градации подняты на ступень (90 см уже «заметные», не «небольшие»)
     if h < 0.1:
         return "Море почти гладкое", None
-    if h < 0.5:
+    if h < 0.3:
         return "Мелкие волны", wave_cm(h)
-    if h < 1.25:
+    if h < 0.6:
         return "Небольшие волны", wave_cm(h)
-    if h < 2.5:
+    if h < 1.25:
         return "Заметные волны", wave_cm(h)
-    return "Крупные волны, штормит", wave_cm(h)
+    if h < 2.5:
+        return "Крупные волны", wave_cm(h)
+    return "Сильное волнение, штормит", wave_cm(h)
 
 
 def pressure_word(p):
@@ -531,6 +534,14 @@ def part_of_day(h):
 
 def hhmm(t):
     return t.strftime("%H:%M")
+
+
+WET_GROUND = False   # лежит мокрый снег или он тает: слово «сухо» не пишем (09.12), только «без осадков»
+
+
+def dry_word(rng, words):
+    ws = [w for w in words if w != "сухо"] if WET_GROUND else list(words)
+    return rng.choice(ws)
 
 
 def cap(s):
@@ -717,7 +728,7 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
     elif f.get("snow"):
         ph = "возможен небольшой снег"
     else:
-        ph = rng.choice(["осадков не будет", "без осадков", "сухо"])
+        ph = dry_word(rng, ["осадков не будет", "без осадков", "сухо"])
     S.append(("%s, %s." % (sky, ph)) if sky else cap(ph) + ".")
     if f.get("fog"):
         vm = max(50, int(round(f["vis_min"] / 50.0)) * 50) if f["vis_min"] is not None else None
@@ -773,6 +784,8 @@ def _precip_family(txt):
 def bulletin(c):
     """c: {lnow, term (datetime местное), sy, sea, between, fc (список отрезков), alerts (список строк), rng}. Возвращает текст.
     Заголовки разделов жирным (решение пользователя 09.12: убрать повтор «за окном / в городе», а не выделение)."""
+    global WET_GROUND
+    WET_GROUND = bool(c.get("wet_ground") or c.get("melt"))
     rng = c.get("rng") or random.Random()
     sy = c["sy"]
     term = c["term"]
@@ -785,7 +798,7 @@ def bulletin(c):
     elif c.get("melt"):   # тает снег: «сухо» не пишем (09.12)
         pr = rng.choice(["осадков нет, но тает снег", "осадков нет, идёт таяние снега", "тает снег, осадков нет"])
     else:
-        pr = rng.choice(["осадков не наблюдается", "сухо", "без осадков"])
+        pr = dry_word(rng, ["осадков не наблюдается", "сухо", "без осадков"])
     first = cap("%s, %s." % (sky, pr)) if sky else cap("%s." % pr)   # «в городе» теперь в заголовке или «за окном», не в первой фразе
     now_parts = [first]
     b = c.get("between")
