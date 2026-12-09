@@ -106,9 +106,16 @@ GUST_STEP = 4.0        # повторное предупреждение при 
 GUST_QUIET_POLLS = 3   # столько опросов подряд без порывов = эпизод окончен
 RAIN_MM_H = 0.1        # порог осадков, мм/ч
 RAIN_END_DRY = 3       # сухих сводок подряд для конца дождя
-MELT_T_MIN, MELT_T_MAX = -1.0, 5.0   # оттепель: диапазон температуры, при котором ковш датчика дождя может срабатывать от талой воды
-MELT_RH_MAX = 88.0     # при дожде влажность 90-100%; ниже за последние 30 мин и оттепель = таяние снега, а не дождь (09.12.2026: влажность 72-81%, точка росы ниже нуля)
-MELT_RATE_REAL = 5.0   # интенсивнее этого (мм/ч) считаем дождём независимо от влажности
+# Таяние снега в воронке датчика дождя (09.12.2026). Импульс не считается осадками, только если ВСЕ условия сразу:
+# есть снег (модель: снежный покров или снегопад за 48 ч), оттепель на станции, ГОРОДСКАЯ медиана влажности ниже порога
+# (на настоящих осадках за осень она 87-99%, 11.23/11.27/10.30: 0-1% импульсов ниже 88; 09.12 при таянии 72-81%),
+# модель не ждёт осадков в этот час (±1 ч) и на станции за 30 мин не набралось осадков от MELT_ACC_REAL_MM.
+# Влажность отдельной станции не используется: у «Аркадии» датчик показывает 73-75% даже в ливень.
+MELT_T_MIN, MELT_T_MAX = -1.0, 5.0
+MELT_CITY_RH_MAX = 84.0
+MELT_ACC_REAL_MM = 0.7   # три импульса ковша (0,254 мм) за 30 мин уже дождь
+MELT_WINDOW_MIN = 30
+MELT_CTX = {"snow": False, "wet": set(), "city_rh": {}}
 RATE_MAX_MMH = 100.0   # выше этого интенсивность физически неправдоподобна для одной станции: сбой датчика, значение отбрасывается (04.12.2026: «Центр» 152,4 мм/ч)
 RATE_STUCK_MIN = 2.0   # precipRate от этого значения должен подтверждаться приростом precipTotal, иначе датчик завис
 RATE_STUCK_N = 3       # окно подтверждения, сводок (~15 мин)
@@ -233,14 +240,70 @@ def parse_obs(o):
 
 
 def melt_like(obs, i, inten):
-    """Срабатывание датчика осадков от таяния снега или льда в воронке: оттепель, воздух не насыщен (влажность за последние ~30 мин
-    ниже MELT_RH_MAX), интенсивность слабая. Такие импульсы не считаются ни дождём, ни осадками за сутки."""
+    """Срабатывание датчика осадков от таяния снега или льда (условия: см. MELT_* выше). inten не используется:
+    по данным, интенсивность дождя от 3 мм/ч встречается и у талого импульса (3,1 мм/ч 09.12), порог по ней ничего не отделяет."""
+    ctx = MELT_CTX
     o = obs[i]
-    t = o.get("temp")
-    if t is None or not (MELT_T_MIN <= t <= MELT_T_MAX) or inten >= MELT_RATE_REAL:
+    if not ctx.get("snow"):
         return False
-    hs = [x.get("hum") for x in obs[max(0, i - 3): i + 1] if x.get("hum") is not None]
-    return bool(hs) and max(hs) < MELT_RH_MAX
+    t = o.get("temp")
+    if t is None or not (MELT_T_MIN <= t <= MELT_T_MAX):
+        return False
+    rh = ctx["city_rh"].get(int(o["ts"].timestamp() // 600))
+    if rh is None or rh >= MELT_CITY_RH_MAX:
+        return False
+    h0 = o["ts"].replace(minute=0, second=0, microsecond=0)
+    if any((h0 + timedelta(hours=k)).strftime("%Y-%m-%dT%H") in ctx["wet"] for k in (-1, 0, 1)):
+        return False
+    cutoff = o["ts"] - timedelta(minutes=MELT_WINDOW_MIN)
+    return sum(x.get("dp_raw", 0.0) for x in obs[max(0, i - 8): i + 1] if x["ts"] > cutoff) < MELT_ACC_REAL_MM
+
+
+def melt_context(state, now, log):
+    """Снег и осадки по модели Open-Meteo (кэш 30 мин в state['melt_ctx']). Нет свежих данных = фильтр таяния выключен (дождь не теряем)."""
+    c = state.get("melt_ctx") or {}
+    try:
+        t = parse_iso(c["t"]) if c.get("t") else None
+    except Exception:
+        t = None
+    if t is None or (now - t) > timedelta(minutes=30):
+        try:
+            url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+                "latitude": 46.48, "longitude": 30.73, "hourly": "precipitation,snowfall,snow_depth", "past_days": 3, "forecast_days": 1, "timezone": "UTC"})
+            with urllib.request.urlopen(url, timeout=20) as r:
+                h = json.loads(r.read().decode())["hourly"]
+            nowk = now.strftime("%Y-%m-%dT%H")
+            k48 = (now - timedelta(hours=48)).strftime("%Y-%m-%dT%H")
+            depth_now, snowfall48, wet = False, 0.0, []
+            for i, tt in enumerate(h["time"]):
+                k = tt[:13]
+                if (h["precipitation"][i] or 0.0) >= 0.1:
+                    wet.append(k)
+                if k == nowk:
+                    depth_now = (h["snow_depth"][i] or 0.0) >= 0.003
+                if k48 <= k <= nowk:
+                    snowfall48 += h["snowfall"][i] or 0.0
+            c = {"t": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "snow": bool(depth_now or snowfall48 >= 0.3), "wet": wet}
+            state["melt_ctx"] = c
+            t = now
+        except Exception as e:
+            log("таяние: Open-Meteo %s" % type(e).__name__)
+    if t is None or (now - t) > timedelta(hours=3):
+        return {"snow": False, "wet": set()}
+    return {"snow": bool(c.get("snow")), "wet": set(c.get("wet") or [])}
+
+
+def set_melt_context(state, now, all_obs):
+    """Городская медиана влажности по 10-минутным корзинам (не меньше 3 станций) и контекст модели для melt_like."""
+    ctx = melt_context(state, now, log)
+    bins = {}
+    for obs in all_obs.values():
+        for o in obs:
+            if o.get("hum") is not None:
+                bins.setdefault(int(o["ts"].timestamp() // 600), []).append(o["hum"])
+    ctx["city_rh"] = {b: statistics.median(v) for b, v in bins.items() if len(v) >= 3}
+    MELT_CTX.clear()
+    MELT_CTX.update(ctx)
 
 
 def clean_precip(obs):
@@ -256,6 +319,7 @@ def clean_precip(obs):
         o["glitch"] = None
         o["melt"] = False
         o["melt_mm"] = 0.0
+        o["dp_raw"] = 0.0
         d = 0.0
         if raw is None:
             o["dp"] = 0.0
@@ -274,6 +338,7 @@ def clean_precip(obs):
         if d / dt_h > RATE_MAX_MMH:
             o["glitch"] = "jump %.1f mm" % d
             d = 0.0
+        o["dp_raw"] = d
         if d > 0 and melt_like(obs, idx, d / dt_h):
             o["melt"], o["melt_mm"] = True, d   # талая вода: прирост не засчитываем
             d = 0.0
@@ -1121,13 +1186,18 @@ def main():
         return 1
     start = int(time.time() // 600)
 
-    # 1. частные станции
+    # 1. частные станции (сначала все сводки, затем разбор: фильтру таяния нужна городская влажность)
     st = {}
+    all_obs = {}
     for sid, name in STATIONS:
         raw = fetch_station(sid, keys, start)
         time.sleep(0.3)
         obs = [p for p in (parse_obs(o) for o in (raw or [])) if p]
         obs.sort(key=lambda o: o["ts"])
+        all_obs[sid] = obs
+    set_melt_context(state, now, all_obs)
+    for sid, name in STATIONS:
+        obs = all_obs[sid]
         if not obs:
             st[sid] = {"name": name, "ok": False}
             continue
@@ -1164,8 +1234,8 @@ def main():
         state["melt_t"] = max(melt_ts).strftime("%Y-%m-%dT%H:%M:%SZ")
         fresh = [o for s in ok for o in s["obs"][-3:] if o.get("melt")]
         if fresh:
-            log("таяние снега, не дождь: импульсов %d (%.2f мм не засчитано), влажность до %s%%" % (
-                len(fresh), sum(o["melt_mm"] for o in fresh), f0(max(o["hum"] for o in fresh if o.get("hum") is not None))))
+            log("таяние снега, не дождь: импульсов %d (%.2f мм не засчитано), городская влажность %s%%" % (
+                len(fresh), sum(o["melt_mm"] for o in fresh), f0(MELT_CTX["city_rh"].get(int(fresh[-1]["ts"].timestamp() // 600), 0))))
     melting = melt_recent(state, now, ok)
 
     # 2. состояние дождя по станциям
