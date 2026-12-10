@@ -168,17 +168,30 @@ def compare_prelim(days, daily, today):
     dlo = sum(n["lo"] - o["lo"] for _, o, n in pairs) / len(pairs)
     added = [d for d, o, n in pairs if n["wet"] and not o["wet"]]
     gone = [d for d, o, n in pairs if o["wet"] and not n["wet"]]
+    acc = ["понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье"]
+
+    def when(ds):   # «в среду и четверг», «во вторник и среду»
+        names = [acc[d.weekday()] for d in ds]
+        return ("во " if ds[0].weekday() == 1 else "в ") + (" и ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 2 else " и ".join(names))
+    def deg(n):
+        return "%d %s" % (n, "градус" if n % 10 == 1 and n % 100 != 11 else "градуса" if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else "градусов")
     bits = []
-    for name, v in (("днём", dhi), ("ночью", dlo)):
-        if abs(v) >= 1.5:
-            bits.append("%s %s на %d °C" % (name, "теплее" if v > 0 else "холоднее", round(abs(v))))
-    fmt = lambda ds: ", ".join("%s %02d.%02d" % (WD[d.weekday()], d.day, d.month) for d in ds)
-    if added:
-        bits.append("осадки добавились: %s" % fmt(added))
     if gone:
-        bits.append("осадки ушли: %s" % fmt(gone))
-    head = "🔄 С прогноза на 8–14 дней от %02d.%02d " % (made.day, made.month)
-    return head + ("изменилось: " + "; ".join(bits) + "." if bits else "почти ничего не изменилось.")
+        bits.append("ожидавшиеся ранее осадки %s после пересчёта не подтверждаются" % when(gone))
+    if added:
+        bits.append("добавились осадки %s" % when(added))
+    t_hi, t_lo = abs(dhi) >= 2.0, abs(dlo) >= 2.0
+    if t_hi and t_lo and (dhi > 0) == (dlo > 0):
+        bits.append("в целом %s на %s" % ("теплее" if dhi > 0 else "холоднее", deg(round((abs(dhi) + abs(dlo)) / 2))))
+    else:
+        if t_hi:
+            bits.append("днём %s на %s" % ("теплее" if dhi > 0 else "холоднее", deg(round(abs(dhi)))))
+        if t_lo:
+            bits.append("ночью %s на %s" % ("теплее" if dlo > 0 else "холоднее", deg(round(abs(dlo)))))
+    if not bits:
+        return None   # прогноз не изменился: блока нет
+    text = "; ".join(bits)
+    return "🔄 <b>Прогноз обновлён.</b> По сравнению с прогнозом от %s: %s." % (dm(made), text[0].upper() + text[1:] if False else text)
 
 
 def week_bounds(ln):
@@ -402,8 +415,8 @@ def build_week(now, state, log, use_ai):
     daily = fetch_daily(log)
     days = [(a + timedelta(days=i)) for i in range(7)]
     lines = [day_facts(d, daily.get(d, {"tmax": [], "tmin": [], "pr": [], "sn": [], "g": []}), ln.date()) for d in days]
-    cmp_line = None   # блок «что изменилось с прошлого прогноза» убран 10.12 (сложно для восприятия); compare_prelim оставлена в файле
-    cmp_txt = ("\n\n" + esc(cmp_line)) if cmp_line else ""
+    cmp_line = compare_prelim(days, daily, ln.date())   # блок «Прогноз обновлён» только если прогноз заметно изменился (простыми словами)
+    cmp_txt = ("\n\n" + cmp_line) if cmp_line else ""
     if sum(1 for x in lines if x) < 5:
         log("review: данных по неделе мало, пост пропущен")
         return None
