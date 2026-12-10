@@ -1,1 +1,1 @@
-{"task_id": "probe_eve_3", "cmd": "grep -c . /tmp/probe2.log; grep -E 'SENT|Traceback|Error|kb|KB|[0-9] s,' /tmp/probe2.log | tail -8; ps aux | grep probe2 | grep -v grep | wc -l; tail -n 4 /tmp/probe2.log 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "probe_eve_4", "cmd": "grep -a -E 'intro|TEXT' -A12 /tmp/probe2.log | head -40 | base64 -w0 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
