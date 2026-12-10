@@ -1,7 +1,7 @@
 {
-  "task_id": "dep_fix_1210c",
+  "task_id": "cron_1",
   "returncode": 0,
-  "stdout": "import ok\n2\ncd5fe0557406\n",
+  "stdout": "6,16,26,36 3,4 * * * root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_issue.py morning >> run.log 2>&1\n6,16,26,36 18,19 * * * root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_issue.py evening >> run.log 2>&1\n30 9,10 * * 5 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py weekend >> run.log 2>&1\n30 15,16 * * 5,6,0 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py week >> run.log 2>&1\n30 6,7 * * 3 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py rest >> run.log 2>&1\n30 9,10 * * 4 root cd /opt/weather-tg && PYTHONIOENCODING=utf-8 /usr/bin/python3 weather_tg_review.py rest >> run.log 2>&1\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-10T09:20:02Z"
+  "completed_at_utc": "2026-12-10T09:31:01Z"
 }
