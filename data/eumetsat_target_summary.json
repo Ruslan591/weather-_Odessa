@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-10T11:55:19Z",
+  "timestamp": "2026-12-10T11:58:22Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-10T11:15:00.000Z",
   "target_id": 6,
@@ -19,7 +19,7 @@
     "frontlike": true,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.071,
+    "cloud_fraction": 0.024,
     "has_precip": false,
     "has_lightning": false
   },
@@ -34,8 +34,8 @@
       "elongation_axis_deg": 32.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -191,7 +191,7 @@
       "track_id": 4017,
       "first_seen": "2026-12-10T08:30:00.000Z",
       "last_seen": "2026-12-10T11:15:00.000Z",
-      "points_count": 6,
+      "points_count": 7,
       "age_minutes": 165.0,
       "distance_from_odessa_km": 61.6,
       "dx_km": 49.38,
@@ -236,6 +236,62 @@
       },
       "direction_compass": "ЮВ",
       "current_target_id": 1,
+      "has_precip": false,
+      "has_lightning": false,
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    },
+    {
+      "track_id": 4020,
+      "first_seen": "2026-12-10T09:30:00.000Z",
+      "last_seen": "2026-12-10T11:15:00.000Z",
+      "points_count": 6,
+      "age_minutes": 105.0,
+      "distance_from_odessa_km": 248.4,
+      "dx_km": -243.97,
+      "dy_km": 46.62,
+      "area_km2": 501.7,
+      "axis_deg": 119.0,
+      "aspect_ratio": 4.83,
+      "velocity_kmh": 102.5,
+      "movement_bearing_deg": 173.2,
+      "movement_bearing_compass": "Ю",
+      "axis_rotation_deg": 69.0,
+      "tile": "west",
+      "ahead_station": {
+        "name": "BARLAD",
+        "ctry": "RO",
+        "lat": 46.233,
+        "lon": 27.65,
+        "elev_m": "+0173.0",
+        "dist_km_from_odessa": 240.6,
+        "wmo_synop_id": "15197",
+        "icao": null,
+        "usaf_raw": "151970",
+        "source": "synop",
+        "along_km": 69.8,
+        "perp_km": -3.7,
+        "dist_km": 69.9
+      },
+      "behind_station": {
+        "name": "BARNOVA",
+        "ctry": "RO",
+        "lat": 47.017,
+        "lon": 27.583,
+        "elev_m": "+0400.0",
+        "dist_km_from_odessa": 251.2,
+        "wmo_synop_id": "15094",
+        "icao": null,
+        "usaf_raw": "150940",
+        "source": "synop",
+        "along_km": -17.5,
+        "perp_km": 1.5,
+        "dist_km": 17.6
+      },
+      "direction_compass": "З",
+      "current_target_id": 0,
       "has_precip": null,
       "has_lightning": null,
       "ahead_obs": null,
@@ -250,36 +306,36 @@
   },
   "target_phase": {
     "label": "безоблачно",
-    "cloud_fraction": 0.049
+    "cloud_fraction": 1.0
   },
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-10T11:30:00.000Z"
+        "timestamp": "2026-12-10T11:40:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
         "timestamp": "2026-12-10T11:30:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2026-12-10T11:37:24Z"
+        "confirmed": true,
+        "timestamp": "2026-12-10T11:57:08Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
+    "votes_confirmed": 2,
+    "votes_not_confirmed": 1,
     "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-10T11:37:48Z"
+      "timestamp": "2026-12-10T11:57:58Z"
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-10T11:47:07Z"
+      "timestamp": "2026-12-10T11:58:00Z"
     }
   },
-  "verdict": "Цель в 117км С, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (342км²) в 62км ЮВ (вытянута ЮВ-СЗ (121°), похоже на фронт)."
+  "verdict": "Цель в 117км С, безоблачно — каналы расходятся: geocolour_motion/cloud_phase_type подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (342км²) в 62км ЮВ (вытянута ЮВ-СЗ (121°), похоже на фронт)."
 }
