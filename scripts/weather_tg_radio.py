@@ -1074,7 +1074,7 @@ def tts_text(text):
     MONTHS_G = months.split("|")
     t = re.sub(r"(?<![\d.,])(\d{1,2})\.(\d{2})(?!\d|\.\d)",
                lambda m: ("%d %s" % (int(m.group(1)), MONTHS_G[int(m.group(2)) - 1])) if 1 <= int(m.group(2)) <= 12 and 1 <= int(m.group(1)) <= 31 else m.group(0), t)
-    t = re.sub(r"(?<![\d,])(\d{1,2})\s+(%s)\s*[–-]\s*(\d{1,2})\s+(%s)" % (months, months),
+    t = re.sub(r"(?<![\d,])(?:\b[сС]\s+)?(\d{1,2})\s+(%s)\s*[–-]\s*(\d{1,2})\s+(%s)" % (months, months),
                lambda m: "с %s%s по %s %s" % (ord_gen(int(m.group(1))), (" " + m.group(2)) if m.group(2) != m.group(4) else "", ord_nom(int(m.group(3))), m.group(4)), t)
     # диапазоны дат: «12–13 декабря» и «с 17 по 20 декабря» -> «с двенадцатого по тринадцатое декабря»
     t = re.sub(r"(?<![\d,])(?:\b[сС]\s+)?(\d{1,2})\s*(?:[–-]|по)\s*(\d{1,2})\s+(%s)" % months,
