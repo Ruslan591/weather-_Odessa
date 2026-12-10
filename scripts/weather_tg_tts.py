@@ -21,7 +21,7 @@ from array import array
 import weather_tg_ai as ai
 import weather_tg_radio as radio
 
-GEMINI_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts"]   # цепочка: при лимите (429) следующая модель, у каждой свой бесплатный лимит
+GEMINI_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"]   # цепочка: при лимите (429) следующая модель, у каждой свой бесплатный лимит
 GEMINI_MODEL = GEMINI_MODELS[0]
 LAST_MODEL = None   # какая модель озвучила последний текст (для лога)
 GEMINI_VOICES = ["Charon", "Gacrux", "Sulafat", "Schedar"]   # информативный муж., зрелый жен., тёплый жен., ровный
