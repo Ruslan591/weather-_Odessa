@@ -5,7 +5,7 @@
 плюс «главные факты» плашками. Низ: текст поста, бегущий снизу вверх синхронно с чтением, текущая строка подсвечена.
 Озвучка делается по абзацам (одним голосом), поэтому длительности абзацев точные, внутри абзаца время делится по числу знаков.
 
-  python3 weather_tg_video.py morning|evening [--out файл.mp4] [--no-ai] [--send]   # боевые данные (на VPS)
+  python3 weather_tg_video.py morning|evening [--out файл.mp4] [--no-ai] [--send] [--at YYYY-MM-DDTHH:MM]   # боевые данные (на VPS); --at: считать, будто сейчас это время (UTC), для проверки
   python3 weather_tg_video.py --demo файл.mp4                                # синтетика и тишина (проверка вёрстки)
 """
 import bisect
@@ -900,14 +900,16 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
 
 
 # ---------------------------------------------------------------- пробный запуск на VPS (в служебный канал)
-def live(kind, out, no_ai, send):
+def live(kind, out, no_ai, send, at=None):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import weather_tg_channel as ch
     import weather_tg_issue as iss
     now = datetime.now(timezone.utc)
-    ln = now.astimezone(iss.KYIV)
     env = ch.load_env()
     st = iss.collect(env, now)
+    if at:   # проверка вечернего видео в другое время суток: считать так, будто сейчас at (UTC, YYYY-MM-DDTHH:MM), данные станций те же живые
+        now = datetime.strptime(at, "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
+    ln = now.astimezone(iss.KYIV)
     hours = ch.get_ensemble(ch.load_state(), now)
     if not hours and kind == "morning":
         raise RuntimeError("Ансамбль не посчитан")
@@ -942,6 +944,6 @@ if __name__ == "__main__":
     if "--demo" in a:
         demo(a[a.index("--demo") + 1])
     elif a and a[0] in ("morning", "evening"):
-        sys.exit(live(a[0], out, "--no-ai" in a, "--send" in a))
+        sys.exit(live(a[0], out, "--no-ai" in a, "--send" in a, a[a.index("--at") + 1] if "--at" in a else None))
     else:
         print(__doc__)
