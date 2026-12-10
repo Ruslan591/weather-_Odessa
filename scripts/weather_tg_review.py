@@ -25,7 +25,7 @@ STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "review_st
 SILENT = True
 # Слоты отправки: {вид: {weekday (пн=0): местный час}}; минуты задаёт cron (:30). Схема v2 от 27.11:
 # ср 09:30 и чт 12:30 «до конца недели», пт 12:30 «на выходные», пт, сб, вс 18:30 «на неделю».
-SLOTS = {"weekend": {4: 12}, "rest": {2: 9, 3: 12}, "week": {4: 18, 5: 18, 6: 18}, "noon": {d: 12 for d in range(7)}}
+SLOTS = {"weekend": {4: 12}, "rest": {2: 9, 3: 12}, "week": {4: 18, 5: 18, 6: 18}, "noon": {d: 12 for d in range(7)}, "afternoon": {d: 16 for d in range(7)}}
 MODELS = ["ecmwf_ifs025", "gfs_global", "gem_global"]
 DAILY_URL = ("https://api.open-meteo.com/v1/forecast?latitude=46.43&longitude=30.74&timezone=Europe%2FKyiv&forecast_days=16&wind_speed_unit=ms"
              "&models=" + ",".join(MODELS) + "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_gusts_10m_max")
@@ -177,7 +177,7 @@ def compare_prelim(days, daily, today):
         bits.append("осадки добавились: %s" % fmt(added))
     if gone:
         bits.append("осадки ушли: %s" % fmt(gone))
-    head = "🔄 С прогноза от %02d.%02d (вторая неделя) " % (made.day, made.month)
+    head = "🔄 С заблаговременного прогноза от %02d.%02d " % (made.day, made.month)
     return head + ("изменилось: " + "; ".join(bits) + "." if bits else "почти ничего не изменилось.")
 
 
@@ -276,6 +276,79 @@ def build_weekend(hours, now, state, log, use_ai):
         body = "\n".join(esc(x) for x in facts.split("\n") if x)
         src = "шаблон"
     return "%s\n\n%s" % (title, body), src
+
+
+def day_obs(st, ln, now):
+    """Факт дня по станциям с 00:00 до сейчас: максимум, минимум, порыв, осадки (дождь только если его подтвердили минимум две станции)."""
+    import weather_tg_issue as iss
+    t0 = ln.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    t1 = now + timedelta(minutes=1)
+    ts = iss.city_series(st, "temp", t0, t1)
+    if len(ts) < 12:
+        return None
+    tmx, tmn = max(ts, key=lambda x: x[1]), min(ts, key=lambda x: x[1])
+    gust = iss.station_extreme(st, "gust", t0, t1, max)
+    pt = []
+    for sid, s_ in st.items():
+        v = [o["ptot"] for o in s_["obs"] if o["ts"] >= t0 and o["ptot"] is not None]
+        if v:
+            pt.append((max(v), s_["name"], sid))
+    rd = ch.rain_day(pt)
+    return {"tmax": tmx[1], "tmax_t": tmx[0], "tmin": tmn[1], "tmin_t": tmn[0], "now": ts[-1][1],
+            "gust": gust[0] if gust else 0.0, "gust_t": gust[2] if gust else None, "rain": rd[0][0] if rd else 0.0}
+
+
+def build_afternoon(hours, now, state, log, use_ai, obs_st=None):
+    """Выпуск 16:00: что было днём (факт станций) и прогноз на вечер, ночь и завтрашнее утро."""
+    import weather_tg_issue as iss
+    ln = now.astimezone(KYIV)
+    if obs_st is None:
+        obs_st = iss.collect(ch.load_env(), now)
+    ob = day_obs(obs_st, ln, now)
+    if not ob:
+        log("review: мало наблюдений станций, выпуск 16:00 пропущен")
+        return None
+    extra = outl.fetch_extra(log)
+    mid = lambda d: datetime(d.year, d.month, d.day, tzinfo=KYIV)
+    t1 = mid(ln.date()) + timedelta(days=1)
+    spec = [("вечер и ночь (до 06:00)", ln.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1), t1 + timedelta(hours=6)),
+            ("завтра утром (06:00-12:00)", t1 + timedelta(hours=6), t1 + timedelta(hours=12))]
+    segs = [outl.seg_facts(lab, a, b, hours, extra) for lab, a, b in spec]
+    if not all(segs):
+        log("review: данных на вечер мало, выпуск 16:00 пропущен")
+        return None
+    hh = lambda t: t.astimezone(KYIV).strftime("%H:%M")
+    fact = "Сегодня до %s: сейчас %s°, максимум %s° в %s, минимум %s° в %s; " % (
+        hh(now), iss.tv(ob["now"]), iss.tv(ob["tmax"]), hh(ob["tmax_t"]), iss.tv(ob["tmin"]), hh(ob["tmin_t"]))
+    fact += ("осадки за день до %s мм; " % iss.mm_txt(ob["rain"])) if ob["rain"] >= 0.2 else "осадков за день не было; "
+    fact += ("порывы до %s м/с (в %s)." % (ch.f0(ob["gust"]), hh(ob["gust_t"]))) if ob["gust"] >= 8 and ob["gust_t"] else "порывы не выше %s м/с." % ch.f0(ob["gust"])
+    sea_line = None
+    try:
+        sea_line = iss.sea_line(iss.sea_facts(now))
+    except Exception as e:
+        log("review: море недоступно (%s)" % type(e).__name__)
+    facts = fact + "\n" + outl.facts_text(segs, sea_line)
+    title = "🌆 <b>Вечер и ночь: что ожидать</b>"
+    res = None
+    if use_ai:
+        ai.budget(150)
+        sys_ = ai.BASE + ("Напиши выпуск прогноза погоды в 16:00 для Telegram-канала: что было днём и что ждать вечером, ночью и завтра утром. Поля JSON: "
+                          "day (что было днём по факту станций: температура, осадки, порывы; 1-2 предложения), evening (вечер и ночь до 06:00; 1-2 предложения), "
+                          "morning (завтра утром до 12:00; 1-2 предложения; море одной фразой, если есть строка о море). Про вечер и ночь пиши только то, что есть в строках прогноза. "
+                          "Формат ответа: только JSON {\"day\": \"...\", \"evening\": \"...\", \"morning\": \"...\"}.")
+        pr = "ДАННЫЕ:\n%s\n" % facts
+        rec = state.get("afternoon_texts", [])
+        if rec:
+            pr += "\nНедавние выпуски (не повторяй конструкции):\n- " + "\n- ".join(x[:160] for x in rec[-2:]) + "\n"
+        res = ask_multi(sys_, pr + "\nВерни только JSON.", {"day": 330, "evening": 330, "morning": 330}, facts, log)
+    if res:
+        body = "<b>Днём</b>\n%s\n\n<b>Вечер и ночь</b>\n%s\n\n<b>Завтра утром</b>\n%s" % (esc(res["day"]), esc(res["evening"]), esc(res["morning"]))
+        state["afternoon_texts"] = (state.get("afternoon_texts", []) + [res["day"]])[-3:]
+        src = "ИИ " + str(res.get("_model"))
+    else:
+        body = "\n".join(esc(x) for x in facts.split("\n") if x)
+        src = "шаблон"
+    return "%s\n\n%s" % (title, body), src, obs_st
 
 
 def build_noon(hours, now, state, log, use_ai):
@@ -438,7 +511,7 @@ def main():
     flags = set(a for a in sys.argv[1:] if a.startswith("--"))
     kind = args[0] if args else ""
     if kind not in SLOTS:
-        print("usage: weather_tg_review.py weekend|rest|week|noon [--dry] [--force] [--no-ai]")
+        print("usage: weather_tg_review.py weekend|rest|week|noon|afternoon [--dry] [--force] [--no-ai]")
         return 2
     dry, force = "--dry" in flags, "--force" in flags
     now = datetime.now(timezone.utc)
@@ -455,12 +528,20 @@ def main():
         return 0
     use_ai = "--no-ai" not in flags
     hours = None
-    if kind in ("weekend", "noon"):
+    obs_st = None
+    if kind in ("weekend", "noon", "afternoon"):
         hours = ch.get_ensemble(ch.load_state(), now)
         if not hours:
             ch.log("review: Ансамбль не посчитан, пост (%s) пропущен" % kind)
             return 1
-        r = (build_weekend if kind == "weekend" else build_noon)(hours, now, st, ch.log, use_ai)
+        if kind == "afternoon":
+            import weather_tg_issue as iss
+            obs_st = iss.collect(env, now)
+            r = build_afternoon(hours, now, st, ch.log, use_ai, obs_st)
+            if r:
+                r = (r[0], r[1])
+        else:
+            r = (build_weekend if kind == "weekend" else build_noon)(hours, now, st, ch.log, use_ai)
     elif kind == "rest":
         r = build_rest(now, st, ch.log, use_ai)
     else:
@@ -487,12 +568,12 @@ def main():
     st = {k: v for k, v in st.items() if not k.startswith("sent_") or k[-10:] >= (ln - timedelta(days=10)).strftime("%Y-%m-%d")}
     save_state(st)
     ch.log("review: %s отправлен (%d символов, %s)" % (kind, len(text), src))
-    title = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз"}[kind]
+    title = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз", "afternoon": "прогноз на вечер и ночь"}[kind]
     voiced = False
     try:   # вместо аудио выходит видео (с 10.12, как у выпусков); выключатель CHANNEL_VIDEO=true; сбой видео: обычная озвучка
         if ai.env_flag("CHANNEL_VIDEO"):
             import weather_tg_video as vid
-            voiced = vid.send_issue_video(env, text, vid.review_parts(text), hours, ln, SILENT, ch.log, title=title, kind=kind, now=now)
+            voiced = vid.send_issue_video(env, text, vid.review_parts(text), hours, ln, SILENT, ch.log, title=title, kind=kind, st=obs_st, now=now)
     except Exception as e:
         ch.log("review: видео недоступно (%s)" % type(e).__name__)
     if not voiced:
