@@ -648,7 +648,8 @@ def build_evening(st, hours, now, hist):
     if sp:
         pro.append(sp)
     parts = {"head": lines[0], "date": lines[1], "facts": "\n".join(lines[3:]), "pro": "\n".join(pro), "tag": "#итоги",
-             "headline": re.sub(r"<[^>]+>", "", lines[0])[2:], "days": [ln, ln + timedelta(days=1)]}
+             "headline": re.sub(r"<[^>]+>", "", lines[0])[2:], "days": [ln, ln + timedelta(days=1)],
+             "obs": {"tmax": tmx[1], "tmin": tmn[1], "gust": g, "rain": rain_max[1] if had_rain else 0.0}}   # числа для панелей видео
     lines += ["", "<blockquote expandable><b>Подробно</b>\n%s</blockquote>" % esc("\n".join(pro)), "", "#итоги"]
     rec_ = {"date": ln.strftime("%Y-%m-%d"), "obs_tmax": round(tmx[1], 1)}
     rec_.update(obs_acc)
@@ -955,14 +956,14 @@ def main():
     save_issue_state(ist)
     ch.log("issue: %s отправлен (%d символов, %s)" % (kind, len(text), src))
     voiced = False
-    if kind == "morning":   # утром вместо аудио выходит видео (решение пользователя 09.12); выключатель CHANNEL_VIDEO=true; сбой видео: обычная озвучка
-        try:
-            import weather_tg_ai as _ai
-            if _ai.env_flag("CHANNEL_VIDEO"):
-                import weather_tg_video as vid
-                voiced = vid.send_issue_video(env, text, parts, hours, ln, ISSUE_SILENT, ch.log)
-        except Exception as e:
-            ch.log("issue: видео недоступно (%s)" % type(e).__name__)
+    try:   # вместо аудио выходит видео (решение пользователя 09.12; вечером с 10.12); выключатель CHANNEL_VIDEO=true; сбой видео: обычная озвучка
+        import weather_tg_ai as _ai
+        if _ai.env_flag("CHANNEL_VIDEO"):
+            import weather_tg_video as vid
+            voiced = vid.send_issue_video(env, text, parts, hours, ln, ISSUE_SILENT, ch.log,
+                                          title="утренний выпуск" if kind == "morning" else "вечерний выпуск", kind=kind, st=st, now=now)
+    except Exception as e:
+        ch.log("issue: видео недоступно (%s)" % type(e).__name__)
     if not voiced:
         try:   # озвучка отдельным постом после текста; сбой озвучки текстовый пост не затрагивает
             import weather_tg_tts as tts
