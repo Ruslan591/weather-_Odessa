@@ -25,7 +25,7 @@ STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "review_st
 SILENT = True
 # Слоты отправки: {вид: {weekday (пн=0): местный час}}; минуты задаёт cron (:30). Схема v2 от 27.11:
 # ср 09:30 и чт 12:30 «до конца недели», пт 12:30 «на выходные», пт, сб, вс 18:30 «на неделю».
-SLOTS = {"weekend": {4: 12}, "rest": {2: 9, 3: 12}, "week": {4: 18, 5: 18, 6: 18}}
+SLOTS = {"weekend": {4: 12}, "rest": {2: 9, 3: 12}, "week": {4: 18, 5: 18, 6: 18}, "noon": {d: 12 for d in range(7)}}
 MODELS = ["ecmwf_ifs025", "gfs_global", "gem_global"]
 DAILY_URL = ("https://api.open-meteo.com/v1/forecast?latitude=46.43&longitude=30.74&timezone=Europe%2FKyiv&forecast_days=16&wind_speed_unit=ms"
              "&models=" + ",".join(MODELS) + "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_gusts_10m_max")
@@ -94,7 +94,20 @@ def day_facts(day, rec, today):
         pr = ("осадки, до %d мм" % round(pm)) if wet == n else ("возможны осадки, до %d мм" % round(pm))
     gust = max(rec["g"]) if rec["g"] else 0
     ahead = (day - today).days
-    conf = "прогноз надёжный" if spread <= 2.5 and ahead <= 7 else ("прогноз умеренно надёжный" if spread <= 5 else "модели заметно расходятся, прогноз ненадёжный")
+    why = []   # причины ненадёжности: где именно прогнозы расходятся (слово «модели» в тексте для читателя не нужно)
+    if spread > 2.5:
+        why.append("прогнозы расходятся по температуре днём (разброс %d°)" % round(spread))
+    if 0 < wet < n:
+        why.append("по осадкам нет единого мнения: часть прогнозов их даёт, часть нет")
+    gs = (max(rec["g"]) - min(rec["g"])) if len(rec["g"]) > 1 else 0
+    if gs >= 6:
+        why.append("порывы ветра оценивают по-разному (разница %d м/с)" % round(gs))
+    if ahead > 7:
+        why.append("день далеко, прогноз на такой срок менее определён")
+    if not why:
+        conf = "прогноз надёжный"
+    else:
+        conf = ("прогноз умеренно надёжный" if spread <= 5 and ahead <= 10 else "прогноз ненадёжный") + ": " + "; ".join(why)
     s = "%s %s.%s: днём %s °C, ночью %s °C, %s" % (WD[day.weekday()], "%02d" % day.day, "%02d" % day.month, sg(hi), sg(lo), pr)
     if gust >= 12:
         s += ", порывы до %d м/с" % round(gust)
@@ -182,7 +195,7 @@ def weekend_bounds(ln):
 
 # ---------- ИИ ----------
 REVIEW_RULES = ("Сильные порывы ветра (в строках указаны от 12 м/с) назови отдельной фразой как заметное явление, например «в пятницу порывистый ветер до 14 м/с», а не как оттенок к температуре. "
-                "Фразу «прогноз надёжный» не пиши: о надёжности говори только если в строках сказано, что модели расходятся. "
+                "Фразу «прогноз надёжный» не пиши: о надёжности говори только если в строке дня есть причина ненадёжности, и тогда называй эту причину простыми словами (расходятся по осадкам, по температуре, по порывам), а не просто «умеренно надёжный». "
                 "Совет по одежде, если он нужен, одной мягкой фразой в форме «лучше надеть …» (по строке ОДЕЖДА), без «стоит выбирать» и команд. "
                 "Слово «осадки» стоит во множественном числе: «осадки пройдут», «ожидаются осадки», а не «пройдёт осадки». Не пиши «ночами», «по ночам», «днями»: пиши «ночью», «днём». "
                 "Слова «прохлада» и «прохладно» не используй, если днём не выше +12: пиши «холодно». Температуру пиши в формате «+4°», «−5°», без «°C». ")
@@ -258,6 +271,51 @@ def build_weekend(hours, now, state, log, use_ai):
         body = "%s\n\n<b>Суббота, %s</b>\n%s\n\n<b>Воскресенье, %s</b>\n%s" % (
             esc(res["overview"]), dm(sat), esc(res["saturday"]), dm(sun), esc(res["sunday"]))
         state["weekend_texts"] = (state.get("weekend_texts", []) + [res["overview"]])[-3:]
+        src = "ИИ " + str(res.get("_model"))
+    else:
+        body = "\n".join(esc(x) for x in facts.split("\n") if x)
+        src = "шаблон"
+    return "%s\n\n%s" % (title, body), src
+
+
+def build_noon(hours, now, state, log, use_ai):
+    """Прогноз в 12:00: остаток сегодня, завтра, послезавтра (почасовой Ансамбль)."""
+    ln = now.astimezone(KYIV)
+    mid = lambda d: datetime(d.year, d.month, d.day, tzinfo=KYIV)
+    extra = outl.fetch_extra(log)
+    t0 = ln.date()
+    spec = [("сегодня до конца суток", ln.replace(minute=0, second=0, microsecond=0), mid(t0) + timedelta(days=1)),
+            ("завтра", mid(t0) + timedelta(days=1), mid(t0) + timedelta(days=2)),
+            ("послезавтра", mid(t0) + timedelta(days=2), mid(t0) + timedelta(days=3))]
+    segs = [outl.seg_facts(lab, a, b, hours, extra) for lab, a, b in spec]
+    if not all(segs):
+        log("review: данных на ближайшие дни мало, пост пропущен")
+        return None
+    sea_line = None
+    try:
+        import weather_tg_issue as iss
+        sea_line = iss.sea_line(iss.sea_facts(now))
+    except Exception as e:
+        log("review: море недоступно (%s)" % type(e).__name__)
+    facts = outl.facts_text(segs, sea_line)
+    title = "🕛 <b>Погода на ближайшие дни</b>"
+    d1, d2 = t0 + timedelta(days=1), t0 + timedelta(days=2)
+    res = None
+    if use_ai:
+        ai.budget(150)
+        sys_ = ai.BASE + ("Напиши прогноз погоды на сегодняшний остаток дня, завтра и послезавтра для Telegram-канала (выходит в 12:00). Поля JSON: overview (общий характер этих дней и главная перемена, 1-2 предложения; море одной фразой, если есть строка о море), "
+                          "today (сегодня до конца суток, 1-2 предложения), tomorrow (завтра, 1-2 предложения), after (послезавтра, 1-2 предложения). Только про будущее; "
+                          "про температуру, ветер, облачность, осадки, туман или дымку если они есть. "
+                          "Формат ответа: только JSON {\"overview\": \"...\", \"today\": \"...\", \"tomorrow\": \"...\", \"after\": \"...\"}.")
+        pr = "ПРОГНОЗ:\n%s\n" % facts
+        rec = state.get("noon_texts", [])
+        if rec:
+            pr += "\nНедавние прогнозы (не повторяй конструкции):\n- " + "\n- ".join(x[:160] for x in rec[-2:]) + "\n"
+        res = ask_multi(sys_, pr + "\nВерни только JSON.", {"overview": 300, "today": 330, "tomorrow": 330, "after": 330}, facts, log)
+    if res:
+        body = "%s\n\n<b>Сегодня, %s</b>\n%s\n\n<b>Завтра, %s</b>\n%s\n\n<b>Послезавтра, %s</b>\n%s" % (
+            esc(res["overview"]), dm(t0), esc(res["today"]), dm(d1), esc(res["tomorrow"]), dm(d2), esc(res["after"]))
+        state["noon_texts"] = (state.get("noon_texts", []) + [res["overview"]])[-3:]
         src = "ИИ " + str(res.get("_model"))
     else:
         body = "\n".join(esc(x) for x in facts.split("\n") if x)
@@ -380,7 +438,7 @@ def main():
     flags = set(a for a in sys.argv[1:] if a.startswith("--"))
     kind = args[0] if args else ""
     if kind not in SLOTS:
-        print("usage: weather_tg_review.py weekend|rest|week [--dry] [--force] [--no-ai]")
+        print("usage: weather_tg_review.py weekend|rest|week|noon [--dry] [--force] [--no-ai]")
         return 2
     dry, force = "--dry" in flags, "--force" in flags
     now = datetime.now(timezone.utc)
@@ -396,12 +454,13 @@ def main():
     if not force and not dry and st.get("sent_" + key):
         return 0
     use_ai = "--no-ai" not in flags
-    if kind == "weekend":
+    hours = None
+    if kind in ("weekend", "noon"):
         hours = ch.get_ensemble(ch.load_state(), now)
         if not hours:
-            ch.log("review: Ансамбль не посчитан, выходные пропущены")
+            ch.log("review: Ансамбль не посчитан, пост (%s) пропущен" % kind)
             return 1
-        r = build_weekend(hours, now, st, ch.log, use_ai)
+        r = (build_weekend if kind == "weekend" else build_noon)(hours, now, st, ch.log, use_ai)
     elif kind == "rest":
         r = build_rest(now, st, ch.log, use_ai)
     else:
@@ -421,19 +480,19 @@ def main():
     if not mid:
         ch.log("review: %s НЕ отправлен" % kind)
         return 1
-    if mid is not True:
+    if mid is not True and kind in lk.KINDS:
         lk.record(kind, mid, now)
     ch.notify_models(env, kind)
     st["sent_" + key] = True
     st = {k: v for k, v in st.items() if not k.startswith("sent_") or k[-10:] >= (ln - timedelta(days=10)).strftime("%Y-%m-%d")}
     save_state(st)
     ch.log("review: %s отправлен (%d символов, %s)" % (kind, len(text), src))
-    title = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели"}[kind]
+    title = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз"}[kind]
     voiced = False
     try:   # вместо аудио выходит видео (с 10.12, как у выпусков); выключатель CHANNEL_VIDEO=true; сбой видео: обычная озвучка
         if ai.env_flag("CHANNEL_VIDEO"):
             import weather_tg_video as vid
-            voiced = vid.send_issue_video(env, text, vid.review_parts(text), hours if kind == "weekend" else None, ln, SILENT, ch.log, title=title, kind=kind, now=now)
+            voiced = vid.send_issue_video(env, text, vid.review_parts(text), hours, ln, SILENT, ch.log, title=title, kind=kind, now=now)
     except Exception as e:
         ch.log("review: видео недоступно (%s)" % type(e).__name__)
     if not voiced:
