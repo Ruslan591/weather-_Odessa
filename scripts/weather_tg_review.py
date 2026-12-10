@@ -427,11 +427,20 @@ def main():
     st = {k: v for k, v in st.items() if not k.startswith("sent_") or k[-10:] >= (ln - timedelta(days=10)).strftime("%Y-%m-%d")}
     save_state(st)
     ch.log("review: %s отправлен (%d символов, %s)" % (kind, len(text), src))
-    try:   # озвучка отдельным постом после текста
-        import weather_tg_tts as tts
-        tts.speak(env, text, "обзор недели" if kind == "week" else "прогноз на выходные", SILENT, ch.log)
+    title = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели"}[kind]
+    voiced = False
+    try:   # вместо аудио выходит видео (с 10.12, как у выпусков); выключатель CHANNEL_VIDEO=true; сбой видео: обычная озвучка
+        if ai.env_flag("CHANNEL_VIDEO"):
+            import weather_tg_video as vid
+            voiced = vid.send_issue_video(env, text, vid.review_parts(text), hours if kind == "weekend" else None, ln, SILENT, ch.log, title=title, kind=kind, now=now)
     except Exception as e:
-        ch.log("review: озвучка недоступна (%s)" % type(e).__name__)
+        ch.log("review: видео недоступно (%s)" % type(e).__name__)
+    if not voiced:
+        try:   # озвучка отдельным постом после текста
+            import weather_tg_tts as tts
+            tts.speak(env, text, title, SILENT, ch.log)
+        except Exception as e:
+            ch.log("review: озвучка недоступна (%s)" % type(e).__name__)
     return 0
 
 
