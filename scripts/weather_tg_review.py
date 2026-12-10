@@ -177,7 +177,7 @@ def compare_prelim(days, daily, today):
         bits.append("осадки добавились: %s" % fmt(added))
     if gone:
         bits.append("осадки ушли: %s" % fmt(gone))
-    head = "🔄 С заблаговременного прогноза от %02d.%02d " % (made.day, made.month)
+    head = "🔄 С прогноза на 8–14 дней от %02d.%02d " % (made.day, made.month)
     return head + ("изменилось: " + "; ".join(bits) + "." if bits else "почти ничего не изменилось.")
 
 
@@ -402,7 +402,7 @@ def build_week(now, state, log, use_ai):
     daily = fetch_daily(log)
     days = [(a + timedelta(days=i)) for i in range(7)]
     lines = [day_facts(d, daily.get(d, {"tmax": [], "tmin": [], "pr": [], "sn": [], "g": []}), ln.date()) for d in days]
-    cmp_line = compare_prelim(days, daily, ln.date())
+    cmp_line = None   # блок «что изменилось с прошлого прогноза» убран 10.12 (сложно для восприятия); compare_prelim оставлена в файле
     cmp_txt = ("\n\n" + esc(cmp_line)) if cmp_line else ""
     if sum(1 for x in lines if x) < 5:
         log("review: данных по неделе мало, пост пропущен")
