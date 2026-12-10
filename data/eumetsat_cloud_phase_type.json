@@ -1,27 +1,27 @@
 {
-  "timestamp": "2026-12-10T09:07:29Z",
+  "timestamp": "2026-12-10T09:42:19Z",
   "mode": "day",
-  "unclassified_fraction_now": 0.451,
-  "phase_ordinal_now": 1.14,
-  "phase_ordinal_delta": 1.04,
-  "phase_verdict": "смещается к льду/мощной конвекции",
-  "type_group_now": 1.2,
-  "type_group_delta": 0.82,
-  "type_verdict": "становится плотнее/выше",
+  "unclassified_fraction_now": 0.555,
+  "phase_ordinal_now": 0.14,
+  "phase_ordinal_delta": -0.04,
+  "phase_verdict": "без существенных изменений",
+  "type_group_now": 0.4,
+  "type_group_delta": 0.09,
+  "type_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": false,
-    "target_id": 2,
-    "target_area_km2": 72.1,
-    "roi_cloud_fraction": 0.446,
-    "roi_dominant_phase_ordinal": 2.0,
-    "roi_dominant_phase_label": "средняя водяная",
-    "verdict": "Phase/Type НЕ подтверждает: в ROI CLM-цели облачность не преобладает — возможно расхождение слоёв"
+    "confirmed": true,
+    "target_id": 3,
+    "target_area_km2": 77.4,
+    "roi_cloud_fraction": 1.0,
+    "roi_dominant_phase_ordinal": 8.0,
+    "roi_dominant_phase_label": "гроза",
+    "verdict": "Phase/Type подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis": {
     "available": true,
     "target_id": 0,
-    "area_km2": 57220.0,
-    "roi_cloud_fraction": 0.585,
+    "area_km2": 59692.5,
+    "roi_cloud_fraction": 0.454,
     "roi_dominant_phase_ordinal": 0.0,
     "roi_dominant_phase_label": "безоблачно",
     "roi_dominant_type_label": "плотная/высокая"
@@ -30,55 +30,46 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.585,
+      "roi_cloud_fraction": 0.454,
       "roi_dominant_phase_label": "безоблачно",
       "roi_dominant_type_label": "плотная/высокая"
     },
-    {
-      "target_id": 3,
-      "available": true,
-      "roi_cloud_fraction": 0.0,
-      "roi_dominant_phase_label": "безоблачно",
-      "roi_dominant_type_label": "безоблачно"
-    },
-    {
-      "target_id": 4,
-      "available": true,
-      "roi_cloud_fraction": 0.286,
-      "roi_dominant_phase_label": "безоблачно",
-      "roi_dominant_type_label": "плотная/высокая"
-    },
-    {
-      "target_id": 7,
-      "available": true,
-      "roi_cloud_fraction": 0.461,
-      "roi_dominant_phase_label": "безоблачно",
-      "roi_dominant_type_label": "плотная/высокая"
-    }
-  ],
-  "local_analysis_all": [
     {
       "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 0.044,
-      "confirmed": false,
+      "roi_cloud_fraction": 0.091,
       "roi_dominant_phase_label": "безоблачно",
       "roi_dominant_type_label": "плотная/высокая"
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.446,
-      "confirmed": false,
-      "roi_dominant_phase_label": "средняя водяная",
+      "roi_cloud_fraction": 0.32,
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "плотная/высокая"
+    },
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_cloud_fraction": 0.292,
+      "roi_dominant_phase_label": "безоблачно",
       "roi_dominant_type_label": "плотная/высокая"
     },
     {
       "target_id": 5,
       "available": true,
-      "roi_cloud_fraction": 0.984,
-      "confirmed": true,
+      "roi_cloud_fraction": 1.0,
       "roi_dominant_phase_label": "лёд",
+      "roi_dominant_type_label": "низкая/средняя"
+    }
+  ],
+  "local_analysis_all": [
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_cloud_fraction": 1.0,
+      "confirmed": true,
+      "roi_dominant_phase_label": "гроза",
       "roi_dominant_type_label": "низкая/средняя"
     },
     {
@@ -90,20 +81,25 @@
       "roi_dominant_type_label": "низкая/средняя"
     },
     {
+      "target_id": 7,
+      "available": false,
+      "reason": "мало классифицированных пикселей в ROI (облачно, но цвет неуверенный, либо вне окна)"
+    },
+    {
       "target_id": 8,
       "available": true,
-      "roi_cloud_fraction": 1.0,
-      "confirmed": true,
-      "roi_dominant_phase_label": "лёд",
-      "roi_dominant_type_label": "низкая/средняя"
+      "roi_cloud_fraction": 0.025,
+      "confirmed": false,
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "плотная/высокая"
     },
     {
       "target_id": 9,
       "available": true,
-      "roi_cloud_fraction": 1.0,
+      "roi_cloud_fraction": 0.592,
       "confirmed": true,
       "roi_dominant_phase_label": "средняя водяная",
-      "roi_dominant_type_label": "низкая/средняя"
+      "roi_dominant_type_label": "плотная/высокая"
     },
     {
       "target_id": 10,
@@ -116,26 +112,34 @@
     {
       "target_id": 11,
       "available": true,
-      "roi_cloud_fraction": 0.697,
-      "confirmed": true,
+      "roi_cloud_fraction": 0.089,
+      "confirmed": false,
       "roi_dominant_phase_label": "безоблачно",
       "roi_dominant_type_label": "плотная/высокая"
     },
     {
       "target_id": 12,
       "available": true,
-      "roi_cloud_fraction": 0.032,
+      "roi_cloud_fraction": 0.027,
       "confirmed": false,
-      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_phase_label": "низкая водяная",
       "roi_dominant_type_label": "плотная/высокая"
     },
     {
       "target_id": 13,
       "available": true,
-      "roi_cloud_fraction": 0.144,
+      "roi_cloud_fraction": 0.0,
       "confirmed": false,
       "roi_dominant_phase_label": "безоблачно",
-      "roi_dominant_type_label": "плотная/высокая"
+      "roi_dominant_type_label": "безоблачно"
+    },
+    {
+      "target_id": 14,
+      "available": true,
+      "roi_cloud_fraction": 1.0,
+      "confirmed": true,
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "низкая/средняя"
     }
   ],
   "buffer_status": {
