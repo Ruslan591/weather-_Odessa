@@ -5,7 +5,7 @@
 плюс «главные факты» плашками. Низ: текст поста, бегущий снизу вверх синхронно с чтением, текущая строка подсвечена.
 Озвучка делается по абзацам (одним голосом), поэтому длительности абзацев точные, внутри абзаца время делится по числу знаков.
 
-  python3 weather_tg_video.py morning|evening|weekend|rest|week [--out файл.mp4] [--no-ai] [--send] [--at YYYY-MM-DDTHH:MM]   # боевые данные (на VPS); --at: считать, будто сейчас это время (UTC), для проверки
+  python3 weather_tg_video.py morning|evening|weekend|rest|week|noon [--out файл.mp4] [--no-ai] [--send] [--at YYYY-MM-DDTHH:MM]   # боевые данные (на VPS); --at: считать, будто сейчас это время (UTC), для проверки
   python3 weather_tg_video.py --demo файл.mp4                                # синтетика и тишина (проверка вёрстки)
 """
 import bisect
@@ -744,8 +744,8 @@ class DayPt(datetime):
     label = None
 
 
-REVIEW_TITLES = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели"}
-REVIEW_LABELS = {"weekend": "ВЫХОДНЫЕ", "rest": "ДО КОНЦА НЕДЕЛИ", "week": "ПОГОДА НА НЕДЕЛЮ"}
+REVIEW_TITLES = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз"}
+REVIEW_LABELS = {"weekend": "ВЫХОДНЫЕ", "rest": "ДО КОНЦА НЕДЕЛИ", "week": "ПОГОДА НА НЕДЕЛЮ", "noon": "ДНЕВНОЙ ПРОГНОЗ"}
 
 
 def review_data(kind, headline, now, hours, extra, log):
@@ -773,6 +773,28 @@ def review_data(kind, headline, now, hours, extra, log):
         data["tiles"] = both["tiles"]
         data.update({"label": REVIEW_LABELS[kind], "span": _day_label("СУББОТА", hs[0]["dt"], hs[-1]["dt"]), "alts": [alt], "day_pats": [r"воскресен"]})
         alt["span"] = _day_label("ВОСКРЕСЕНЬЕ", hu[0]["dt"], hu[-1]["dt"])
+        return data
+    if kind == "noon":   # сегодня (остаток), завтра, послезавтра: почасовой Ансамбль, день сцены по словам «завтра» / «послезавтра»
+        if not hours:
+            raise RuntimeError("Ансамбль не посчитан")
+        t0 = ln.date()
+        sets = []
+        for k, lab in enumerate(("СЕГОДНЯ", "ЗАВТРА", "ПОСЛЕЗАВТРА")):
+            d = t0 + timedelta(days=k)
+            a = datetime(d.year, d.month, d.day, 7, tzinfo=rv.KYIV)
+            b = a.replace(hour=23)
+            if k == 0:
+                a = max(a, ln.replace(minute=0, second=0, microsecond=0))
+            hd = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
+            if len(hd) < 5:
+                raise RuntimeError("мало часов прогноза на %s (%d)" % (d, len(hd)))
+            sets.append((lab, hd, iss.dayfc(hours, a, b)))
+        ds = [facts_from(hd, extra, dfc, headline, "") for _, hd, dfc in sets]
+        data = ds[0]
+        data["tiles"] = facts_from(sum((hd for _, hd, _ in sets), []), extra, None, headline, "")["tiles"]
+        for (lab, hd, _), x in zip(sets, ds):
+            x["span"] = _day_label(lab, hd[0]["dt"], hd[-1]["dt"])
+        data.update({"label": REVIEW_LABELS[kind], "alts": ds[1:], "day_pats": [r"\bзавтра", r"послезавтра"]})
         return data
     daily = rv.fetch_daily(log)
     if kind == "week":
@@ -1002,7 +1024,7 @@ def live(kind, out, no_ai, send, at=None):
     if kind in REVIEW_TITLES:
         import weather_tg_review as rv
         rst = rv.load_state()
-        r = {"weekend": rv.build_weekend, "rest": rv.build_rest, "week": rv.build_week}[kind](*((hours, now, rst, ch.log, not no_ai) if kind == "weekend" else (now, rst, ch.log, not no_ai)))
+        r = {"weekend": rv.build_weekend, "rest": rv.build_rest, "week": rv.build_week, "noon": rv.build_noon}[kind](*((hours, now, rst, ch.log, not no_ai) if kind in ("weekend", "noon") else (now, rst, ch.log, not no_ai)))
         if not r:
             print("мало данных для обзора")
             return 4
@@ -1037,7 +1059,7 @@ if __name__ == "__main__":
     out = a[a.index("--out") + 1] if "--out" in a else "/tmp/episode.mp4"
     if "--demo" in a:
         demo(a[a.index("--demo") + 1])
-    elif a and a[0] in ("morning", "evening", "weekend", "rest", "week"):
+    elif a and a[0] in ("morning", "evening", "weekend", "rest", "week", "noon"):
         sys.exit(live(a[0], out, "--no-ai" in a, "--send" in a, a[a.index("--at") + 1] if "--at" in a else None))
     else:
         print(__doc__)
