@@ -984,7 +984,7 @@ def _temp_abs(sign, whole, frac, gen, pw):
     v = whole + (frac / 10.0 if frac else 0.0)
     half = frac == 5
     if v < 0.5:
-        txt = "нуля" if pw == "около" else "около нуля"
+        txt = "нуля" if pw in ("около", "от", "до") else "около нуля"
         return txt + "\x01градусов|a\x02"
     pre = "минус " if neg else ("плюс " if sign == "+" else "")
     if half and whole >= 1:
@@ -1070,6 +1070,12 @@ def tts_text(text):
     WD_WORDS = ("понедельник", "вторник", "сред", "четверг", "пятниц", "суббот", "воскресен")
     t = re.sub(r"\b(Пн|Вт|Ср|Чт|Пт|Сб|Вс)\s*[–-]\s*(Пн|Вт|Ср|Чт|Пт|Сб|Вс)\b",
                lambda m: "с %s по %s" % (DAYS_GEN[ABB[m.group(1).lower()]], DAYS_ACC[ABB[m.group(2).lower()]]), t)
+    t = re.sub(r"\b(Пн|Вт|Ср|Чт|Пт|Сб|Вс)\b(?![.\w])", lambda m: ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"][ABB[m.group(1).lower()]], t)
+    MONTHS_G = months.split("|")
+    t = re.sub(r"(?<![\d.,])(\d{1,2})\.(\d{2})(?!\d|\.\d)",
+               lambda m: ("%d %s" % (int(m.group(1)), MONTHS_G[int(m.group(2)) - 1])) if 1 <= int(m.group(2)) <= 12 and 1 <= int(m.group(1)) <= 31 else m.group(0), t)
+    t = re.sub(r"(?<![\d,])(\d{1,2})\s+(%s)\s*[–-]\s*(\d{1,2})\s+(%s)" % (months, months),
+               lambda m: "с %s%s по %s %s" % (ord_gen(int(m.group(1))), (" " + m.group(2)) if m.group(2) != m.group(4) else "", ord_nom(int(m.group(3))), m.group(4)), t)
     # диапазоны дат: «12–13 декабря» и «с 17 по 20 декабря» -> «с двенадцатого по тринадцатое декабря»
     t = re.sub(r"(?<![\d,])(?:\b[сС]\s+)?(\d{1,2})\s*(?:[–-]|по)\s*(\d{1,2})\s+(%s)" % months,
                lambda m: "с %s по %s %s" % (ord_gen(int(m.group(1))), ord_nom(int(m.group(2))), m.group(3)), t)
@@ -1106,6 +1112,9 @@ def tts_text(text):
         whole = int(whole_s)
         frac = int(frac_s[0]) if frac_s and frac_s.strip("0") else None
         pw = prev_word(m.string, m.start())
+        if unit == "км" and whole == 0 and frac:
+            mt = frac * 100
+            return "%s %s" % (words(mt, gen, False), _noun(mt, None, gen, "метр", "метра", "метров", "метра"))
         if unit == "м" and whole == 0 and frac:
             cm = frac * 10
             return "%s %s" % (words(cm, gen, False), _noun(cm, None, gen, "сантиметр", "сантиметра", "сантиметров", "сантиметра"))
@@ -1136,6 +1145,7 @@ def tts_text(text):
 
     t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?(?:\s?(?P<u>°C|м/с|км/ч|гПа|%|мм|км(?![\w/])|м(?![\w/])|сантиметр\w*|метр\w*|километр\w*))?", num_sub, t)
     t = _units_pass(t)
+    t = re.sub(r"\b([сС]|от) ([а-яё]+(?: [а-яё]+)?) час(?:ов|а) (до|по) ([а-яё]+(?: [а-яё]+)?) (час(?:ов|а))\b", r"\1 \2 \3 \4 \5", t)
     t = re.sub(r"(^|\n)([а-яё])", lambda m: m.group(1) + m.group(2).upper(), t)
     t = re.sub(r"\s+,", ",", t)
     t = re.sub(r"[ \t]{2,}", " ", t)
