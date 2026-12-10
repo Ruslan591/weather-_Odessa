@@ -1,31 +1,30 @@
 {
-  "timestamp": "2026-12-10T02:30:00.000Z",
+  "timestamp": "2026-12-10T02:45:00.000Z",
   "current_state": "clear",
   "station_area_fraction": 0.0,
   "target_type": "cloud_mass",
-  "distance_km_now": 9.3,
-  "bearing_deg": 145.0,
-  "compass": "ЮВ",
+  "distance_km_now": 6.5,
+  "bearing_deg": 42.0,
+  "compass": "СВ",
   "speed_kmh": 0.0,
   "direction_compass": "С",
-  "cpa_km": 2.6,
+  "cpa_km": 6.5,
   "eta_min": null,
-  "blob_area_km2": 158950.0,
+  "blob_area_km2": 157551.0,
   "target_id": 0,
   "class": "system",
   "verdict": "почти стоит на месте",
   "frame_pairs_used": 8,
-  "probability_percent": 43,
+  "probability_percent": 90,
   "probability_note": "база берётся из категории движения ('почти стоит на месте'), затем немного корректируется площадью поля и уверенностью в оценке скорости — у 'удаляется'/'пройдёт мимо' база низкая, у 'приближается'/'уже у города' высокая; не физическая модель осадков",
-  "cross_check_warning": "на последней проверке остальные каналы (ИК/GeoColour/Phase-Type) эту цель НЕ подтвердили (9/3 до автоисключения) — возможно, ложное срабатывание CLM",
   "trend": {
-    "density_fraction_now": 0.67,
-    "density_delta": 0.09,
+    "density_fraction_now": 0.64,
+    "density_delta": 0.05,
     "density_verdict": "без существенных изменений",
-    "height_ordinal_delta": 0.21,
+    "height_ordinal_delta": -0.42,
     "height_verdict": "без существенных изменений",
     "shape_aspect_ratio_now": 1.42,
-    "shape_aspect_delta": -0.05,
+    "shape_aspect_delta": 0.02,
     "shape_verdict": "без существенных изменений"
   },
   "buffer_status": {
@@ -38,9 +37,9 @@
   },
   "candidates": [
     {
-      "centroid_dx_km": 5.27,
-      "centroid_dy_km": -7.65,
-      "area_km2": 158949.5,
+      "centroid_dx_km": 4.32,
+      "centroid_dy_km": 4.87,
+      "area_km2": 157551.2,
       "class": "system",
       "bbox_km": {
         "dx_min": -191.3,
@@ -56,22 +55,76 @@
       "target_id": 0
     },
     {
-      "centroid_dx_km": -47.47,
-      "centroid_dy_km": -27.13,
-      "area_km2": 354.9,
-      "class": "system",
+      "centroid_dx_km": -0.48,
+      "centroid_dy_km": -11.83,
+      "area_km2": 56.0,
+      "class": "local",
       "bbox_km": {
-        "dx_min": -81.03,
-        "dx_max": -47.47,
-        "dy_min": -34.09,
+        "dx_min": -1.44,
+        "dx_max": 3.36,
+        "dy_min": -20.18,
         "dy_max": -11.83
       },
-      "elongation_aspect_ratio": 2.18,
-      "elongation_axis_deg": 130.0,
-      "elongation_axis_compass": "ЮВ-СЗ",
+      "elongation_aspect_ratio": 1.7,
+      "elongation_axis_deg": 0.0,
+      "elongation_axis_compass": "С-Ю",
       "frontlike": false,
       "window_spanning": false,
       "target_id": 1
+    },
+    {
+      "centroid_dx_km": -25.41,
+      "centroid_dy_km": -21.57,
+      "area_km2": 161.4,
+      "class": "local",
+      "bbox_km": {
+        "dx_min": -39.79,
+        "dx_max": -21.58,
+        "dy_min": -38.27,
+        "dy_max": -21.57
+      },
+      "elongation_aspect_ratio": 1.05,
+      "elongation_axis_deg": 103.0,
+      "elongation_axis_compass": "В-З",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 2
+    },
+    {
+      "centroid_dx_km": -31.16,
+      "centroid_dy_km": -16.0,
+      "area_km2": 65.4,
+      "class": "local",
+      "bbox_km": {
+        "dx_min": -39.79,
+        "dx_max": -31.16,
+        "dy_min": -24.35,
+        "dy_max": -16.0
+      },
+      "elongation_aspect_ratio": 1.51,
+      "elongation_axis_deg": 57.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 3
+    },
+    {
+      "centroid_dx_km": -37.88,
+      "centroid_dy_km": -43.83,
+      "area_km2": 205.5,
+      "class": "local",
+      "bbox_km": {
+        "dx_min": -61.85,
+        "dx_max": -37.88,
+        "dy_min": -48.01,
+        "dy_max": -29.92
+      },
+      "elongation_aspect_ratio": 2.55,
+      "elongation_axis_deg": 123.0,
+      "elongation_axis_compass": "ЮВ-СЗ",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 4
     },
     {
       "centroid_dx_km": 74.31,
@@ -89,7 +142,7 @@
       "elongation_axis_compass": "В-З",
       "frontlike": false,
       "window_spanning": false,
-      "target_id": 2
+      "target_id": 5
     },
     {
       "centroid_dx_km": 78.15,
@@ -107,151 +160,151 @@
       "elongation_axis_compass": "ЮВ-СЗ",
       "frontlike": false,
       "window_spanning": false,
-      "target_id": 3
-    },
-    {
-      "centroid_dx_km": 78.15,
-      "centroid_dy_km": 13.22,
-      "area_km2": 169.5,
-      "class": "local",
-      "bbox_km": {
-        "dx_min": 78.15,
-        "dx_max": 102.12,
-        "dy_min": 7.65,
-        "dy_max": 20.18
-      },
-      "elongation_aspect_ratio": 2.19,
-      "elongation_axis_deg": 101.0,
-      "elongation_axis_compass": "В-З",
-      "frontlike": false,
-      "window_spanning": false,
-      "target_id": 4
-    },
-    {
-      "centroid_dx_km": -132.81,
-      "centroid_dy_km": -71.66,
-      "area_km2": 53.4,
-      "class": "local",
-      "bbox_km": {
-        "dx_min": -138.56,
-        "dx_max": -132.81,
-        "dy_min": -80.01,
-        "dy_max": -71.66
-      },
-      "elongation_aspect_ratio": 1.63,
-      "elongation_axis_deg": 19.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "window_spanning": false,
-      "target_id": 5
-    },
-    {
-      "centroid_dx_km": -95.41,
-      "centroid_dy_km": -124.54,
-      "area_km2": 1892.0,
-      "class": "system",
-      "bbox_km": {
-        "dx_min": -151.03,
-        "dx_max": -88.7,
-        "dy_min": -181.59,
-        "dy_max": -113.41
-      },
-      "elongation_aspect_ratio": 1.79,
-      "elongation_axis_deg": 159.0,
-      "elongation_axis_compass": "Ю-С",
-      "frontlike": false,
-      "window_spanning": false,
       "target_id": 6
     },
     {
-      "centroid_dx_km": -149.11,
-      "centroid_dy_km": -49.4,
-      "area_km2": 73.4,
+      "centroid_dx_km": -142.4,
+      "centroid_dy_km": -43.83,
+      "area_km2": 85.4,
       "class": "local",
       "bbox_km": {
-        "dx_min": -154.86,
-        "dx_max": -149.11,
-        "dy_min": -66.1,
-        "dy_max": -49.4
+        "dx_min": -151.03,
+        "dx_max": -142.4,
+        "dy_min": -56.36,
+        "dy_max": -43.83
       },
-      "elongation_aspect_ratio": 3.44,
-      "elongation_axis_deg": 16.0,
-      "elongation_axis_compass": "С-Ю",
+      "elongation_aspect_ratio": 2.38,
+      "elongation_axis_deg": 24.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": false,
       "target_id": 7
     },
     {
-      "centroid_dx_km": 179.79,
-      "centroid_dy_km": -35.48,
-      "area_km2": 141.4,
-      "class": "local",
+      "centroid_dx_km": -95.41,
+      "centroid_dy_km": -124.54,
+      "area_km2": 1904.0,
+      "class": "system",
       "bbox_km": {
-        "dx_min": 179.79,
-        "dx_max": 191.3,
-        "dy_min": -42.44,
-        "dy_max": -25.74
+        "dx_min": -145.27,
+        "dx_max": -88.7,
+        "dy_min": -181.59,
+        "dy_max": -113.41
       },
-      "elongation_aspect_ratio": 1.33,
-      "elongation_axis_deg": 9.0,
-      "elongation_axis_compass": "С-Ю",
+      "elongation_aspect_ratio": 1.65,
+      "elongation_axis_deg": 179.0,
+      "elongation_axis_compass": "Ю-С",
       "frontlike": false,
       "window_spanning": false,
       "target_id": 8
     },
     {
-      "centroid_dx_km": -132.81,
-      "centroid_dy_km": -169.07,
-      "area_km2": 153.4,
+      "centroid_dx_km": -9.11,
+      "centroid_dy_km": -182.98,
+      "area_km2": 80.1,
       "class": "local",
       "bbox_km": {
-        "dx_min": -145.27,
-        "dx_max": -129.93,
-        "dy_min": -181.59,
-        "dy_max": -163.5
+        "dx_min": -24.45,
+        "dx_max": -9.11,
+        "dy_min": -189.94,
+        "dy_max": -182.98
       },
-      "elongation_aspect_ratio": 2.11,
-      "elongation_axis_deg": 154.0,
-      "elongation_axis_compass": "ЮВ-СЗ",
+      "elongation_aspect_ratio": 2.89,
+      "elongation_axis_deg": 67.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": false,
       "target_id": 9
     },
     {
-      "centroid_dx_km": 4.32,
-      "centroid_dy_km": -224.73,
-      "area_km2": 56.0,
+      "centroid_dx_km": -139.52,
+      "centroid_dy_km": -123.15,
+      "area_km2": 136.1,
       "class": "local",
       "bbox_km": {
-        "dx_min": 4.32,
-        "dx_max": 12.95,
-        "dy_min": -231.68,
-        "dy_max": -224.73
+        "dx_min": -151.03,
+        "dx_max": -139.52,
+        "dy_min": -139.85,
+        "dy_max": -123.15
       },
-      "elongation_aspect_ratio": 1.63,
-      "elongation_axis_deg": 121.0,
-      "elongation_axis_compass": "ЮВ-СЗ",
+      "elongation_aspect_ratio": 2.34,
+      "elongation_axis_deg": 24.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": false,
       "target_id": 10
     },
     {
-      "centroid_dx_km": -146.23,
-      "centroid_dy_km": -177.42,
-      "area_km2": 109.4,
+      "centroid_dx_km": -180.75,
+      "centroid_dy_km": -61.92,
+      "area_km2": 72.1,
       "class": "local",
       "bbox_km": {
-        "dx_min": -157.74,
-        "dx_max": -146.23,
-        "dy_min": -185.77,
-        "dy_max": -173.24
+        "dx_min": -186.5,
+        "dx_max": -180.75,
+        "dy_min": -74.45,
+        "dy_max": -61.92
       },
-      "elongation_aspect_ratio": 1.51,
-      "elongation_axis_deg": 27.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
+      "elongation_aspect_ratio": 2.11,
+      "elongation_axis_deg": 13.0,
+      "elongation_axis_compass": "С-Ю",
       "frontlike": false,
       "window_spanning": false,
       "target_id": 11
+    },
+    {
+      "centroid_dx_km": 11.03,
+      "centroid_dy_km": -224.73,
+      "area_km2": 56.0,
+      "class": "local",
+      "bbox_km": {
+        "dx_min": 11.03,
+        "dx_max": 16.78,
+        "dy_min": -231.68,
+        "dy_max": -224.73
+      },
+      "elongation_aspect_ratio": 1.24,
+      "elongation_axis_deg": 0.0,
+      "elongation_axis_compass": "С-Ю",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 12
+    },
+    {
+      "centroid_dx_km": -151.98,
+      "centroid_dy_km": -173.24,
+      "area_km2": 117.4,
+      "class": "local",
+      "bbox_km": {
+        "dx_min": -160.61,
+        "dx_max": -149.11,
+        "dy_min": -189.94,
+        "dy_max": -173.24
+      },
+      "elongation_aspect_ratio": 1.62,
+      "elongation_axis_deg": 175.0,
+      "elongation_axis_compass": "Ю-С",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 13
+    },
+    {
+      "centroid_dx_km": -72.4,
+      "centroid_dy_km": -246.99,
+      "area_km2": 53.4,
+      "class": "local",
+      "bbox_km": {
+        "dx_min": -81.03,
+        "dx_max": -72.4,
+        "dy_min": -251.17,
+        "dy_max": -246.99
+      },
+      "elongation_aspect_ratio": 1.77,
+      "elongation_axis_deg": 90.0,
+      "elongation_axis_compass": "В-З",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 14
     }
   ],
   "method_note": "Персистентный буфер до 9 кадров Cloud Mask + CTH (шаг 15 мин, до 2 часов истории), хранится между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр вместо всех заново. Скорость усреднена по всем парам кадров буфера с реальным dt (phase correlation всего поля). Край облака/просвета ищется только среди связных областей >= 40px (~53км²) с учётом прозрачных no-data пикселей. Тренды плотности/высоты/формы — сравнение первого и последнего кадра БУФЕРА в радиусе 50км (окно растёт по мере наполнения буфера, см. buffer_status). Высота — ординальный индекс по цвету (не метры, официальной таблицы нет). Вероятность (только когда сейчас ясно/переменная облачность и есть значимое приближающееся поле) — эвристическая оценка по близости/размеру/уверенности в скорости, не физическая модель осадков. Линейная экстраполяция, годится на ~1 час."
