@@ -515,7 +515,7 @@ def split_sentences(text):
     return [p for p in parts if p]
 
 
-def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None):
+def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=()):
     """-> (scenes[{t0,t1,topic,day}], para_times[(t0,t1)]).
     day_pats: [regex для дня 1, regex для дня 2, ...]; предложение с совпадением переключает данные панели на этот день
     (до конца абзаца), на новом абзаце день сбрасывается и определяется по его первому предложению."""
@@ -535,6 +535,8 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
             day = 0
             for s in sents:
                 dt = dur * len(s) / tot
+                if i in sentence_only:   # общий абзац (про несколько дней): день действует только для предложения, где он назван
+                    day = 0
                 for k, pt in enumerate(pats):
                     if pt.search(s):
                         day = k + 1
@@ -597,7 +599,7 @@ def align_paragraphs(audio, paras, log=print):
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
-    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), data.get("skip"))
+    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), data.get("skip"), data.get("sentence_only", ()))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
     alts = data.get("alts") or []
 
@@ -771,7 +773,7 @@ def review_data(kind, headline, now, hours, extra, log):
         alt = facts_from(hu, extra, du, headline, "")
         both = facts_from(hs + hu, extra, None, headline, "")
         data["tiles"] = both["tiles"]
-        data.update({"label": REVIEW_LABELS[kind], "span": _day_label("СУББОТА", hs[0]["dt"], hs[-1]["dt"]), "alts": [alt], "day_pats": [r"воскресен"]})
+        data.update({"label": REVIEW_LABELS[kind], "span": _day_label("СУББОТА", hs[0]["dt"], hs[-1]["dt"]), "alts": [alt], "day_pats": [r"воскресен"], "sentence_only": {1}})
         alt["span"] = _day_label("ВОСКРЕСЕНЬЕ", hu[0]["dt"], hu[-1]["dt"])
         return data
     if kind == "noon":   # сегодня (остаток), завтра, послезавтра: почасовой Ансамбль, день сцены по словам «завтра» / «послезавтра»
@@ -794,7 +796,7 @@ def review_data(kind, headline, now, hours, extra, log):
         data["tiles"] = facts_from(sum((hd for _, hd, _ in sets), []), extra, None, headline, "")["tiles"]
         for (lab, hd, _), x in zip(sets, ds):
             x["span"] = _day_label(lab, hd[0]["dt"], hd[-1]["dt"])
-        data.update({"label": REVIEW_LABELS[kind], "alts": ds[1:], "day_pats": [r"\bзавтра", r"послезавтра"]})
+        data.update({"label": REVIEW_LABELS[kind], "alts": ds[1:], "day_pats": [r"\bзавтра", r"послезавтра"], "sentence_only": {1}})
         return data
     daily = rv.fetch_daily(log)
     if kind == "week":
