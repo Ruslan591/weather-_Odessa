@@ -5,7 +5,7 @@
 плюс «главные факты» плашками. Низ: текст поста, бегущий снизу вверх синхронно с чтением, текущая строка подсвечена.
 Озвучка делается по абзацам (одним голосом), поэтому длительности абзацев точные, внутри абзаца время делится по числу знаков.
 
-  python3 weather_tg_video.py morning [--out файл.mp4] [--no-ai] [--send]   # боевые данные (на VPS)
+  python3 weather_tg_video.py morning|evening [--out файл.mp4] [--no-ai] [--send]   # боевые данные (на VPS)
   python3 weather_tg_video.py --demo файл.mp4                                # синтетика и тишина (проверка вёрстки)
 """
 import bisect
@@ -226,7 +226,7 @@ class Scene:
             self.cache["layer"], self.cache["dense"] = lay, dense
         lay, dense = self.cache["layer"], self.cache["dense"]
         big = lerp(ts[0], max(ts), p)
-        self.head(d, TOPIC_LABEL["temp"], ftemp(big), "°", "максимум днём · минимум %s°" % ftemp(min(ts)), C_TEMP, p)
+        self.head(d, TOPIC_LABEL["temp"], ftemp(big), "°", "максимум днём · минимум %s°" % ftemp(D.get("tmin_all", min(ts))), C_TEMP, p)
         axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
         wpx = max(2, int(lay.width * p))
         img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0), lay.crop((0, 0, wpx, lay.height)))
@@ -271,7 +271,7 @@ class Scene:
         tot = sum(r)
         wet = tot >= 0.5
         if wet:
-            self.head(d, TOPIC_LABEL["rain"], fnum(lerp(0, tot, p), 1 if tot < 10 else 0), "мм", "осадки за день · максимум в %s" % hhmm(D["hours"][r.index(max(r))]), C_RAIN, p)
+            self.head(d, TOPIC_LABEL["rain"], fnum(lerp(0, tot, p), 1 if tot < 10 else 0), "мм", ("осадки за день · максимум в %s" if not D.get("past") else "осадки за день · пик в %s") % hhmm(D["hours"][r.index(max(r))]), C_RAIN, p)
             vmax = max(2, int(math.ceil(max(r) / 2.0)) * 2)
             axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_RAIN, ticks=2 if vmax <= 4 else 4)
             n = len(r)
@@ -283,7 +283,7 @@ class Scene:
                 if hh > 2:
                     rounded(d, [x0, CH_Y1 - hh, x0 + bw * 0.72, CH_Y1], 6, fill=C_RAIN + (235,))
         else:
-            self.head(d, TOPIC_LABEL["rain"], "0", "мм", "осадков не ожидается", C_RAIN, p)
+            self.head(d, TOPIC_LABEL["rain"], "0", "мм", ("осадков не было" if D.get("past") else "осадков не ожидается"), C_RAIN, p)
             cx, cy = 540, 470
             q = ease(p * 1.3)
             rr = 120 * q
@@ -352,7 +352,7 @@ class Scene:
     # --- вступление: заголовок и четыре плитки
     def s_intro(self, img, d, tl, p):
         D = self.data
-        d.text((54, 54), "УТРЕННИЙ ВЫПУСК", font=F(34, True), fill=C_INTRO, anchor="lm")
+        d.text((54, 54), D.get("label", "УТРЕННИЙ ВЫПУСК"), font=F(34, True), fill=C_INTRO, anchor="lm")
         d.text((54, 112), D["date"], font=F(40), fill=(200, 215, 240), anchor="lm")
         lines = D["headline_lines"]
         y = 200
@@ -508,27 +508,34 @@ def split_sentences(text):
     return [p for p in parts if p]
 
 
-def build_scenes(paras_spoken, durations, display_paras):
-    """-> (scenes[{t0,t1,topic}], para_times[(t0,t1)])"""
+def build_scenes(paras_spoken, durations, display_paras, day_pats=None):
+    """-> (scenes[{t0,t1,topic,day}], para_times[(t0,t1)]).
+    day_pats: [regex для дня 1, regex для дня 2, ...]; предложение с совпадением переключает данные панели на этот день
+    (до конца абзаца), на новом абзаце день сбрасывается и определяется по его первому предложению."""
     scenes, ptimes = [], []
     t = 0.0
     prev = "intro"
+    pats = [re.compile(x, re.I) for x in (day_pats or [])]
     for i, (sp, dur) in enumerate(zip(paras_spoken, durations)):
         ptimes.append((t, t + dur))
         if i == 0:
-            scenes.append({"t0": t, "t1": t + dur, "topic": "intro"})
+            scenes.append({"t0": t, "t1": t + dur, "topic": "intro", "day": 0})
             prev = "intro"
         else:
             sents = split_sentences(sp) or [sp]
             tot = sum(len(s) for s in sents) or 1
             tt = t
+            day = 0
             for s in sents:
                 dt = dur * len(s) / tot
+                for k, pt in enumerate(pats):
+                    if pt.search(s):
+                        day = k + 1
                 tp = topic_of(s, prev if prev != "intro" else "temp")
-                if scenes and scenes[-1]["topic"] == tp:
+                if scenes and scenes[-1]["topic"] == tp and scenes[-1].get("day", 0) == day:
                     scenes[-1]["t1"] = tt + dt
                 else:
-                    scenes.append({"t0": tt, "t1": tt + dt, "topic": tp})
+                    scenes.append({"t0": tt, "t1": tt + dt, "topic": tp, "day": day})
                 prev = tp
                 tt += dt
         t += dur
@@ -581,14 +588,17 @@ def align_paragraphs(audio, paras, log=print):
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
-    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display)
-    log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s %.0f–%.0f" % (s["topic"], s["t0"], s["t1"]) for s in scenes)))
-    objs = [Scene(s["topic"], data) for s in scenes]
+    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"))
+    log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
+    alts = data.get("alts") or []
+
+    def day_data(k):
+        return data if k == 0 or k > len(alts) else alts[k - 1]
+    objs = [Scene(s["topic"], day_data(s.get("day", 0))) for s in scenes]
     starts = [s["t0"] for s in scenes]
-    seen = {}
+    seen = {}   # день -> {тема: время первого показа}
     for s in scenes:
-        seen.setdefault(s["topic"], s["t0"])
-    chips = data["chips"]
+        seen.setdefault(s.get("day", 0), {}).setdefault(s["topic"], s["t0"])
     base = make_base()
     base_stage = base.crop((0, STAGE_Y, W, STAGE_Y + STAGE_H))
     track = TextTrack(paras_display)
@@ -630,7 +640,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
             objs[si - 1].draw(prev, 99, 1.0)
             stage = Image.blend(prev, stage, ease(tl / CROSS))
         if sc["topic"] != "intro" or t > scenes[0]["t1"]:
-            draw_chips(ImageDraw.Draw(stage, "RGBA"), chips, t, seen, sc["topic"])
+            draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], sc["topic"])
         frame = base.copy()
         frame.paste(stage, (0, STAGE_Y))
         # --- текст
@@ -720,20 +730,105 @@ def demo(out):
 
 
 # ---------------------------------------------------------------- подготовка выпуска и отправка
-def prepare_issue(text, parts, hours, ln, log=print):
-    """Данные для панели и абзацы (на экран и для озвучки) по готовому тексту утреннего выпуска."""
+def obs_hours(st, ln, now, parts):
+    """Фактические часы вечернего выпуска: 07:00..последний полный час (Киев) -> [{dt,T,P,W,G,R}].
+    Температура и давление: медиана станций в 10-минутных корзинах (как в тексте), порывы: максимум по станциям за час,
+    осадки: по часам, «второй по величине» прирост суммы среди станций (дождь подтверждён минимум двумя датчиками)."""
+    import weather_tg_channel as ch
+    import weather_tg_issue as iss
+    d0 = ln.replace(hour=0, minute=0, second=0, microsecond=0)
+    u0, u1 = d0.astimezone(timezone.utc), now + timedelta(minutes=1)
+    ts_ = iss.city_series(st, "temp", u0, u1)
+    ps_ = iss.city_series(st, "p", u0, u1)
+    bad = set(getattr(ch, "RAIN_UNRELIABLE", ()))
+    ob = parts.get("obs") or {}
+
+    def near(series, t):
+        if not series:
+            return None
+        x = min(series, key=lambda r: abs((r[0] - t).total_seconds()))
+        return x[1] if abs((x[0] - t).total_seconds()) <= 1800 else None
+
+    def rain(ta, tb):
+        dif = []
+        for sid, s_ in st.items():
+            if sid in bad:
+                continue
+            v = [o["ptot"] for o in s_["obs"] if o.get("ptot") is not None and ta <= o["ts"] <= tb]
+            if len(v) >= 2:
+                dif.append(max(0.0, max(v) - min(v)))
+        dif.sort(reverse=True)
+        return dif[1] if len(dif) >= 2 else 0.0
+    last = min(ln.hour, 21)
+    out = []
+    for h in range(7, last + 1):
+        dt = ln.replace(hour=h, minute=0, second=0, microsecond=0)
+        ta = dt.astimezone(timezone.utc)
+        tb = ta + timedelta(hours=1)
+        T, P = near(ts_, ta), near(ps_, ta)
+        if T is None:
+            continue
+        ge = iss.station_extreme(st, "gust", ta, tb, max)
+        out.append({"dt": dt, "T": T, "P": P, "W": 0.0, "G": ge[0] if ge else 0.0, "R": rain(ta, tb) if ob.get("rain", 0) > 0 else 0.0})
+    if ob.get("tmax") is not None and out:   # точные суточные экстремумы из текста: максимум ставим в час, где он был (по ряду)
+        i = max(range(len(out)), key=lambda k: out[k]["T"])
+        out[i]["T"] = max(out[i]["T"], ob["tmax"])
+    return out
+
+
+def _day_label(prefix, a, b=None):
+    return "%s %02d:00–%02d:00" % (prefix, a.hour, (b or a).hour)
+
+
+def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, now=None):
+    """Данные для панели и абзацы (на экран и для озвучки) по готовому тексту выпуска.
+    morning: панели по прогнозу на сегодня. evening: сегодняшние панели по фактическим данным станций, «завтра» по прогнозу."""
     import weather_tg_ai as ai
     import weather_tg_issue as iss
     import weather_tg_outlook as ol
     import weather_tg_tts as tts
-    a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
-    b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
-    d = iss.dayfc(hours, a, b)
-    hday = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
-    if len(hday) < 6:
-        raise RuntimeError("мало часов прогноза для графиков (%d)" % len(hday))
     extra = ol.fetch_extra(log)
-    data = facts_from(hday, extra, d, parts["headline"], re.sub(r"<[^>]+>", "", parts["date"]))
+    head = parts["headline"]
+    dstr = re.sub(r"<[^>]+>", "", parts["date"])
+    if kind == "evening":
+        if st is None or now is None:
+            raise RuntimeError("для вечернего видео нужны наблюдения станций")
+        hobs = obs_hours(st, ln, now, parts)
+        if len(hobs) < 6:
+            raise RuntimeError("мало фактических часов для графиков (%d)" % len(hobs))
+        data = facts_from(hobs, extra, {"sky": None}, head, dstr)
+        ob = parts.get("obs") or {}
+        data.update({"label": "ВЕЧЕРНИЕ ИТОГИ", "past": True, "span": _day_label("ФАКТ", hobs[0]["dt"], hobs[-1]["dt"])})
+        if ob.get("tmin") is not None:
+            data["tmin_all"] = ob["tmin"]
+        if ob.get("gust") is not None:
+            data["tiles"][1] = ("ПОРЫВЫ ДО", round(ob["gust"]), "м/с", C_WIND)
+            data["chips"][1] = ("wind", "Порывы", fnum(ob["gust"]) + " м/с")
+        if ob.get("rain") is not None:
+            r_ = ob["rain"]
+            data["tiles"][2] = ("ОСАДКИ", round(r_, 1) if r_ >= 0.5 else "нет", "мм" if r_ >= 0.5 else "", C_RAIN)
+            data["chips"][2] = ("rain", "Осадки", (fnum(r_, 1) + " мм") if r_ >= 0.5 else "без осадков")
+        if ob.get("tmax") is not None:
+            data["chips"][0] = ("temp", "Максимум", ftemp(ob["tmax"]) + "°")
+            data["tiles"][0] = ("МАКС. ТЕМПЕРАТУРА", ob["tmax"], "°", C_TEMP)
+        data["tiles"][3] = ("ДАВЛЕНИЕ", data["tiles"][3][1], "гПа", C_PRESS)
+        if hours:   # завтра: прогноз Ансамбля, сцены со словом «завтра»
+            tom = (ln + timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
+            a, b = tom.replace(hour=7), tom.replace(hour=23)
+            hday = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
+            if len(hday) >= 6:
+                alt = facts_from(hday, extra, iss.dayfc(hours, a, b), head, dstr)
+                alt["span"] = _day_label("ЗАВТРА", hday[0]["dt"], hday[-1]["dt"])
+                data["alts"] = [alt]
+                data["day_pats"] = [r"завтра|на следующ"]
+    else:
+        a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
+        b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
+        d = iss.dayfc(hours, a, b)
+        hday = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
+        if len(hday) < 6:
+            raise RuntimeError("мало часов прогноза для графиков (%d)" % len(hday))
+        data = facts_from(hday, extra, d, head, dstr)
     spoken_all = tts.voice_text(text)
     spoken = [p.strip() for p in re.split(r"\n\s*\n", spoken_all) if p.strip()]
     shown_raw = text.split("<blockquote")[0]
@@ -770,7 +865,7 @@ def tg_send_video(env, chat, path, caption, silent, duration=None):
         return type(e).__name__
 
 
-def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title="утренний выпуск"):
+def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title="утренний выпуск", kind="morning", st=None, now=None):
     """Озвучить выпуск, собрать видео и отправить его вместо аудио. Никогда не бросает исключений.
     -> True, если видео отправлено (тогда отдельное аудио не нужно); False: вызывающий отправит обычную озвучку."""
     import shutil
@@ -779,7 +874,7 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
     tmpd = None
     try:
         t0 = time.time()
-        shown, spoken, data = prepare_issue(text, parts, hours, ln, log)
+        shown, spoken, data = prepare_issue(text, parts, hours, ln, log, kind=kind, st=st, now=now)
         if sum(len(x) for x in spoken) < tts.MIN_CHARS:
             log("видео: текст слишком короткий, пропущено")
             return False
@@ -814,23 +909,29 @@ def live(kind, out, no_ai, send):
     env = ch.load_env()
     st = iss.collect(env, now)
     hours = ch.get_ensemble(ch.load_state(), now)
-    if not hours:
+    if not hours and kind == "morning":
         raise RuntimeError("Ансамбль не посчитан")
     ist = iss.load_issue_state()
-    text, rec, parts = iss.build_morning(st, hours, now, ist)
-    if text and not no_ai:
-        art = iss.ai_text("morning", parts, ist)
+    if kind == "morning":
+        text, rec, parts = iss.build_morning(st, hours, now, ist)
+    else:
+        text, rec, parts = iss.build_evening(st, hours, now, ist)
+    if not text:
+        print("мало данных для выпуска")
+        return 4
+    if not no_ai:
+        art = iss.ai_text(kind, parts, ist)
         if art:
-            text = iss.assemble("morning", art, parts)
+            text = iss.assemble(kind, art, parts)
             parts["headline"] = art["headline"]
     chat = env.get("WEATHER_TG_ADMIN_CHAT_ID") if send else None
     if send and not chat:
         print("нет WEATHER_TG_ADMIN_CHAT_ID")
         return 2
     if send:
-        ok = send_issue_video(env, text, parts, hours, ln, True, print, chat=chat, title="пробный видеоэпизод")
+        ok = send_issue_video(env, text, parts, hours, ln, True, print, chat=chat, title="пробный видеоэпизод (%s)" % ("вечер" if kind == "evening" else "утро"), kind=kind, st=st, now=now)
         return 0 if ok else 3
-    shown, spoken, data = prepare_issue(text, parts, hours, ln, print)
+    shown, spoken, data = prepare_issue(text, parts, hours, ln, print, kind=kind, st=st, now=now)
     print("\n\n".join(spoken))
     return 0
 
@@ -840,7 +941,7 @@ if __name__ == "__main__":
     out = a[a.index("--out") + 1] if "--out" in a else "/tmp/episode.mp4"
     if "--demo" in a:
         demo(a[a.index("--demo") + 1])
-    elif a and a[0] in ("morning",):
-        sys.exit(live("morning", out, "--no-ai" in a, "--send" in a))
+    elif a and a[0] in ("morning", "evening"):
+        sys.exit(live(a[0], out, "--no-ai" in a, "--send" in a))
     else:
         print(__doc__)
