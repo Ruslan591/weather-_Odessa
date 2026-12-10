@@ -21,7 +21,9 @@ from array import array
 import weather_tg_ai as ai
 import weather_tg_radio as radio
 
-GEMINI_MODEL = "gemini-3.8-flash-lite-tts"
+GEMINI_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts"]   # цепочка: при лимите (429) следующая модель, у каждой свой бесплатный лимит
+GEMINI_MODEL = GEMINI_MODELS[0]
+LAST_MODEL = None   # какая модель озвучила последний текст (для лога)
 GEMINI_VOICES = ["Charon", "Gacrux", "Sulafat", "Schedar"]   # информативный муж., зрелый жен., тёплый жен., ровный
 GEMINI_BLOCK = "gemini-tts"
 STYLE = ""   # 09.12: стилевая инструкция «Прочитай как опытный диктор…» модель читала вслух; манеру задаёт сам голос
@@ -74,6 +76,24 @@ def _to_mp3(pcm, rate):
 
 
 def gemini_tts(text, voice, log):
+    """Весь текст озвучивается одной моделью (чтобы тембр не менялся посреди ролика); при лимите, отсутствии модели или сбое пробуем следующую."""
+    global LAST_MODEL
+    errs = []
+    for model in GEMINI_MODELS:
+        try:
+            mp3 = _gemini_tts_model(text, voice, log, model)
+            LAST_MODEL = model
+            if errs:
+                log("озвучка: %s; озвучила %s" % ("; ".join(errs), model))
+            return mp3
+        except RuntimeError as e:
+            errs.append("%s: %s" % (model, str(e)[:60]))
+            if "лимит" not in str(e) and "404" not in str(e) and "400" not in str(e):
+                raise
+    raise RuntimeError("Gemini TTS лимит (429): " + "; ".join(errs))
+
+
+def _gemini_tts_model(text, voice, log, model):
     key = ai.gemini_key()
     if not key:
         raise RuntimeError("нет ключа Gemini")
@@ -81,7 +101,7 @@ def gemini_tts(text, voice, log):
     for chunk in _chunks(text):
         body = {"contents": [{"parts": [{"text": STYLE + chunk}]}],
                 "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
-        url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % GEMINI_MODEL
+        url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model
         data = None
         for attempt in range(2):
             try:
@@ -92,7 +112,6 @@ def gemini_tts(text, voice, log):
             except urllib.error.HTTPError as e:
                 eb = e.read().decode("utf-8", "replace")[:160].replace("\n", " ")
                 if e.code == 429 or "quota" in eb.lower():
-                    ai.set_block(GEMINI_BLOCK, time.time() + 1800)
                     raise RuntimeError("Gemini TTS лимит (429)")
                 if e.code >= 500 and attempt == 0:
                     time.sleep(3)
@@ -142,7 +161,9 @@ def synthesize(text, log, engine=None, rng=None):
                 return gemini_tts(text, v, log), "gemini", v
             except Exception as e:
                 errs.append(str(e)[:140])
-                if "лимит" not in str(e) and "429" not in str(e):
+                if "лимит" in str(e) or "429" in str(e):
+                    ai.set_block(GEMINI_BLOCK, time.time() + 1800)   # лимит исчерпан у всех моделей цепочки
+                else:
                     ai.set_block(GEMINI_BLOCK, time.time() + 300)
     if engine in (None, "edge"):
         try:
