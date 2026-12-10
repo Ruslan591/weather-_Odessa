@@ -332,7 +332,8 @@ class Scene:
         big = word[:1].upper() + word[1:]
         f = F(104 if len(big) < 14 else 84, True)
         d.text((54, 150), big, font=f, fill=(255, 255, 255), anchor="lm")
-        d.text((56, 232), "доля неба, закрытого облаками, %", font=F(36), fill=(200, 215, 240), anchor="lm")
+        both = lm is not None and hi is not None
+        d.text((56, 232), "облака, %" if both else "доля неба, закрытого облаками, %", font=F(36), fill=(200, 215, 240), anchor="lm")
         axes(d, D["hours"], 0, 100, lambda v: fnum(v), C_SKY)
         w, h = CH_X1 - CH_X0, CH_Y1 - CH_Y0
         if "L" not in self.cache:
@@ -348,11 +349,12 @@ class Scene:
         for lay in self.cache["L"]:
             c = lay.crop((0, 0, wpx, h))
             img.paste(c, (CH_X0, CH_Y0), c)
-        if lm is not None and hi is not None:
-            for k, (txt, col) in enumerate((("низкая и средняя", (245, 248, 255)), ("верхняя", (120, 170, 255)))):
-                x = 130 + k * 330
-                d.ellipse([x, 678, x + 22, 700], fill=col + (255,))
-                d.text((x + 34, 690), txt, font=F(30), fill=(210, 225, 245), anchor="lm")
+        if both:   # легенда ярусов в строке подзаголовка (внизу она накладывалась на подписи часов)
+            x = 250
+            for txt, col in (("низкая и средняя", (245, 248, 255)), ("верхняя", (120, 170, 255))):
+                d.ellipse([x, 221, x + 22, 243], fill=col + (255,))
+                d.text((x + 32, 232), txt, font=F(30), fill=(210, 225, 245), anchor="lm")
+                x += 32 + int(d.textlength(txt, font=F(30))) + 36
 
     # --- вступление: заголовок и четыре плитки
     def s_intro(self, img, d, tl, p):
