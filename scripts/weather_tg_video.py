@@ -515,7 +515,7 @@ def split_sentences(text):
     return [p for p in parts if p]
 
 
-def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=()):
+def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=(), day_paras=None):
     """-> (scenes[{t0,t1,topic,day}], para_times[(t0,t1)]).
     day_pats: [regex для дня 1, regex для дня 2, ...]; предложение с совпадением переключает данные панели на этот день
     (до конца абзаца), на новом абзаце день сбрасывается и определяется по его первому предложению."""
@@ -532,11 +532,12 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
             sents = split_sentences(sp) or [sp]
             tot = sum(len(s) for s in sents) or 1
             tt = t
-            day = 0
+            base = (day_paras or {}).get(i, 0)   # день абзаца целиком (например, прогноз после факта)
+            day = base
             for s in sents:
                 dt = dur * len(s) / tot
                 if i in sentence_only:   # общий абзац (про несколько дней): день действует только для предложения, где он назван
-                    day = 0
+                    day = base
                 for k, pt in enumerate(pats):
                     if pt.search(s):
                         day = k + 1
@@ -599,7 +600,7 @@ def align_paragraphs(audio, paras, log=print):
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
-    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), data.get("skip"), data.get("sentence_only", ()))
+    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), data.get("skip"), data.get("sentence_only", ()), data.get("day_paras"))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
     alts = data.get("alts") or []
 
@@ -746,11 +747,11 @@ class DayPt(datetime):
     label = None
 
 
-REVIEW_TITLES = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз"}
-REVIEW_LABELS = {"weekend": "ВЫХОДНЫЕ", "rest": "ДО КОНЦА НЕДЕЛИ", "week": "ПОГОДА НА НЕДЕЛЮ", "noon": "ДНЕВНОЙ ПРОГНОЗ"}
+REVIEW_TITLES = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз", "afternoon": "прогноз на вечер и ночь"}
+REVIEW_LABELS = {"weekend": "ВЫХОДНЫЕ", "rest": "ДО КОНЦА НЕДЕЛИ", "week": "ПОГОДА НА НЕДЕЛЮ", "noon": "ДНЕВНОЙ ПРОГНОЗ", "afternoon": "ВЕЧЕР И НОЧЬ"}
 
 
-def review_data(kind, headline, now, hours, extra, log):
+def review_data(kind, headline, now, hours, extra, log, st=None):
     """Данные панелей для обзоров. weekend: почасовой прогноз Ансамбля, суббота и воскресенье (день 1 = воскресенье по слову в тексте);
     rest, week: по дням (средние по моделям: максимум, порывы, осадки); давления и облачности по дням нет, такие сцены заменяются на соседние."""
     import weather_tg_issue as iss
@@ -775,6 +776,28 @@ def review_data(kind, headline, now, hours, extra, log):
         data["tiles"] = both["tiles"]
         data.update({"label": REVIEW_LABELS[kind], "span": _day_label("СУББОТА", hs[0]["dt"], hs[-1]["dt"]), "alts": [alt], "day_pats": [r"воскресен"], "sentence_only": {1}})
         alt["span"] = _day_label("ВОСКРЕСЕНЬЕ", hu[0]["dt"], hu[-1]["dt"])
+        return data
+    if kind == "afternoon":   # факт дня по станциям (до сейчас) и прогноз до завтрашних 12:00; абзацы после факта показывают прогноз
+        if st is None or not hours:
+            raise RuntimeError("для выпуска 16:00 нужны наблюдения станций и Ансамбль")
+        ob = rv.day_obs(st, ln, now)
+        if not ob:
+            raise RuntimeError("мало наблюдений станций")
+        hobs = obs_hours(st, ln, now, {"obs": ob})
+        if len(hobs) < 5:
+            raise RuntimeError("мало фактических часов для графиков (%d)" % len(hobs))
+        data = facts_from(hobs, extra, {"sky": None}, headline, "")
+        _obs_overrides(data, ob)
+        data.update({"label": REVIEW_LABELS[kind], "past": True, "span": _day_label("ФАКТ", hobs[0]["dt"], hobs[-1]["dt"])})
+        a = ln.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        b = datetime(ln.year, ln.month, ln.day, 12, tzinfo=rv.KYIV) + timedelta(days=1)
+        hd = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
+        if len(hd) < 6:
+            raise RuntimeError("мало часов прогноза на вечер (%d)" % len(hd))
+        alt = facts_from(hd, extra, iss.dayfc(hours, a, b), headline, "")
+        alt["span"] = "ДАЛЕЕ ДО 12:00 ЗАВТРА"
+        alt["tsub"] = "максимум за период · минимум %s°"
+        data.update({"alts": [alt], "day_paras": {2: 1, 3: 1}})
         return data
     if kind == "noon":   # сегодня (остаток), завтра, послезавтра: почасовой Ансамбль, день сцены по словам «завтра» / «послезавтра»
         if not hours:
@@ -875,6 +898,23 @@ def obs_hours(st, ln, now, parts):
     return out
 
 
+def _obs_overrides(data, ob):
+    """Суточные числа факта (из текста / day_obs) в плитки и плашки вступления."""
+    if ob.get("tmin") is not None:
+        data["tmin_all"] = ob["tmin"]
+    if ob.get("gust") is not None:
+        data["tiles"][1] = ("ПОРЫВЫ ДО", round(ob["gust"]), "м/с", C_WIND)
+        data["chips"][1] = ("wind", "Порывы", fnum(ob["gust"]) + " м/с")
+    if ob.get("rain") is not None:
+        r_ = ob["rain"]
+        data["tiles"][2] = ("ОСАДКИ", round(r_, 1) if r_ >= 0.5 else "нет", "мм" if r_ >= 0.5 else "", C_RAIN)
+        data["chips"][2] = ("rain", "Осадки", (fnum(r_, 1) + " мм") if r_ >= 0.5 else "без осадков")
+    if ob.get("tmax") is not None:
+        data["chips"][0] = ("temp", "Максимум", ftemp(ob["tmax"]) + "°")
+        data["tiles"][0] = ("МАКС. ТЕМПЕРАТУРА", ob["tmax"], "°", C_TEMP)
+    data["tiles"][3] = ("ДАВЛЕНИЕ", data["tiles"][3][1], "гПа", C_PRESS)
+
+
 def _day_label(prefix, a, b=None):
     return "%s %02d:00–%02d:00" % (prefix, a.hour, (b or a).hour)
 
@@ -898,19 +938,7 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         data = facts_from(hobs, extra, {"sky": None}, head, dstr)
         ob = parts.get("obs") or {}
         data.update({"label": "ВЕЧЕРНИЕ ИТОГИ", "past": True, "span": _day_label("ФАКТ", hobs[0]["dt"], hobs[-1]["dt"])})
-        if ob.get("tmin") is not None:
-            data["tmin_all"] = ob["tmin"]
-        if ob.get("gust") is not None:
-            data["tiles"][1] = ("ПОРЫВЫ ДО", round(ob["gust"]), "м/с", C_WIND)
-            data["chips"][1] = ("wind", "Порывы", fnum(ob["gust"]) + " м/с")
-        if ob.get("rain") is not None:
-            r_ = ob["rain"]
-            data["tiles"][2] = ("ОСАДКИ", round(r_, 1) if r_ >= 0.5 else "нет", "мм" if r_ >= 0.5 else "", C_RAIN)
-            data["chips"][2] = ("rain", "Осадки", (fnum(r_, 1) + " мм") if r_ >= 0.5 else "без осадков")
-        if ob.get("tmax") is not None:
-            data["chips"][0] = ("temp", "Максимум", ftemp(ob["tmax"]) + "°")
-            data["tiles"][0] = ("МАКС. ТЕМПЕРАТУРА", ob["tmax"], "°", C_TEMP)
-        data["tiles"][3] = ("ДАВЛЕНИЕ", data["tiles"][3][1], "гПа", C_PRESS)
+        _obs_overrides(data, ob)
         if hours:   # завтра: прогноз Ансамбля, сцены со словом «завтра»
             tom = (ln + timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
             a, b = tom.replace(hour=7), tom.replace(hour=23)
@@ -923,7 +951,7 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
     elif kind in REVIEW_TITLES:
         if now is None:
             now = ln.astimezone(timezone.utc)
-        data = review_data(kind, head, now, hours, extra, log)
+        data = review_data(kind, head, now, hours, extra, log, st)
     else:
         a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
         b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
@@ -1026,7 +1054,11 @@ def live(kind, out, no_ai, send, at=None):
     if kind in REVIEW_TITLES:
         import weather_tg_review as rv
         rst = rv.load_state()
-        r = {"weekend": rv.build_weekend, "rest": rv.build_rest, "week": rv.build_week, "noon": rv.build_noon}[kind](*((hours, now, rst, ch.log, not no_ai) if kind in ("weekend", "noon") else (now, rst, ch.log, not no_ai)))
+        if kind == "afternoon":
+            r = rv.build_afternoon(hours, now, rst, ch.log, not no_ai, st)
+            r = (r[0], r[1]) if r else None
+        else:
+            r = {"weekend": rv.build_weekend, "rest": rv.build_rest, "week": rv.build_week, "noon": rv.build_noon}[kind](*((hours, now, rst, ch.log, not no_ai) if kind in ("weekend", "noon") else (now, rst, ch.log, not no_ai)))
         if not r:
             print("мало данных для обзора")
             return 4
@@ -1061,7 +1093,7 @@ if __name__ == "__main__":
     out = a[a.index("--out") + 1] if "--out" in a else "/tmp/episode.mp4"
     if "--demo" in a:
         demo(a[a.index("--demo") + 1])
-    elif a and a[0] in ("morning", "evening", "weekend", "rest", "week", "noon"):
+    elif a and a[0] in ("morning", "evening", "weekend", "rest", "week", "noon", "afternoon"):
         sys.exit(live(a[0], out, "--no-ai" in a, "--send" in a, a[a.index("--at") + 1] if "--at" in a else None))
     else:
         print(__doc__)
