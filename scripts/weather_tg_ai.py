@@ -592,8 +592,21 @@ def _style_probs_base(text):
     return probs
 
 
+_PLURAL_NOUNS = r"(осадки|дожди|ливни|снегопады|заморозки|порывы|облака|тучи|грозы)"
+_GRAMMAR = [
+    (re.compile(r"\b(пройд[её]т|пойд[её]т|будет|ожидается|выпадет|начн[её]тся|закончится|прекратится|возможен|появится|сохранится|усилится)\s+" + _PLURAL_NOUNS + r"\b", re.I),
+     "слово во множественном числе, согласуй глагол («пройдут осадки», «ожидаются осадки», а не «пройдёт осадки»)"),
+    (re.compile(r"\b(ночами|по ночам|днями|по дням|вечерами|по вечерам)\b", re.I),
+     "не пиши «ночами», «по ночам», «днями»: пиши «ночью», «днём», «вечером»"),
+]
+
+
+def grammar_probs(text):
+    return [msg for rx, msg in _GRAMMAR if rx.search(text or "")]
+
+
 def style_probs(text):
-    probs = _style_probs_base(text)
+    probs = _style_probs_base(text) + grammar_probs(text)
     if not _summer() and re.search(r"прохладн", text.lower()):
         probs.append("слово «прохладный» вне лета не используй: пиши «холодный», «холодно»")
     return probs
