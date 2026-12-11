@@ -652,6 +652,12 @@ FRONT_GRAD_PERCENTILE = float(os.environ.get("ICON_FRONT_GRAD_PERCENTILE", "88")
 FRONT_GRAD_FLOOR = float(os.environ.get("ICON_FRONT_GRAD_FLOOR", "4.0"))   # K/100км, абсолютный пол
 FRONT_GRAD_LOW_FRAC = float(os.environ.get("ICON_FRONT_GRAD_LOW_FRAC", "0.5"))  # <1 включает гистерезис (доля основного порога); 1.0 = выкл.
 FRONT_MIN_KM = float(os.environ.get("ICON_FRONT_MIN_KM", "300"))
+# Мин. длина ЛИНИИ по доминирующему типу (сверка с анализами DWD 05.10–04.12, 228 сроков, docs/topics/icon_eu_fronts.md, 11.12):
+# тёплые <450 км и стационарные <1000 км почти не совпадали с DWD (точность в 200 км 16–31% и 9–21%), стационарных у DWD в 10 раз меньше.
+# С фильтром: точность 0.373→0.440, полнота 0.568→0.519, F1 0.451→0.476. 0 = выкл.
+FRONT_MIN_KM_COLD = float(os.environ.get("ICON_FRONT_MIN_KM_COLD", "0"))
+FRONT_MIN_KM_WARM = float(os.environ.get("ICON_FRONT_MIN_KM_WARM", "450"))
+FRONT_MIN_KM_STAT = float(os.environ.get("ICON_FRONT_MIN_KM_STAT", "1000"))
 FRONT_MIN_STRAIGHTNESS = float(os.environ.get("ICON_FRONT_MIN_STRAIGHTNESS", "0.12"))  # было 0.08 — слишком тонкие шумовые зигзаги проходили
 # прямолинейность считается по всей линии целиком и не ловит "крючок" — резкий излом на одном
 # конце линии, когда всё остальное вполне ровное. Ловим его отдельно: пересэмплируем линию с
@@ -967,6 +973,19 @@ def compute_fronts(fields, lats, lons, centers=None):
                     s["nx"] = np.concatenate([s["nx"], pad_nx])
                     s["ny"] = np.concatenate([s["ny"], pad_ny])
                 s["km"] += dist_km
+
+    # фильтр по длине линии и доминирующему типу (после достройки до L: km как в архиве фронтов, по которому подбирались пороги)
+    min_km = {"cold": FRONT_MIN_KM_COLD, "warm": FRONT_MIN_KM_WARM, "stat": FRONT_MIN_KM_STAT}
+    kept = []
+    for s in segs:
+        ks = [str(x) for x in s["kind"]]
+        dom = max(set(ks), key=ks.count) if ks else "cold"
+        if s["km"] >= min_km.get(dom, 0.0):
+            kept.append(s)
+    stats["dropped_by_kind_len"] = len(segs) - len(kept)
+    segs = kept
+    stats["n_segments"] = len(segs)
+    stats["km_total"] = float(sum(s["km"] for s in segs))
 
     return segs, stats
 
@@ -1354,6 +1373,24 @@ def main():
                     f"(дальше можно гонять scripts/icon_front_replay.py офлайн, без скачивания)")
             except Exception as e:
                 log(f"не удалось сохранить тестовый снимок: {e}")
+
+        # сырые поля на синоптические сроки — на диск VPS (не в git): основа для подбора порогов детектора офлайн
+        # через scripts/icon_front_replay.py и сверки с анализами DWD (float32, ~60 суток хранения)
+        try:
+            if valid_dt.minute == 0 and valid_dt.hour in ARCHIVE_HOURS:
+                tc_dir = "/opt/weather-pipeline/testcases_synoptic"
+                tc_path = os.path.join(tc_dir, valid_dt.strftime("%Y%m%dT%HZ") + ".npz")
+                if not os.path.exists(tc_path):
+                    slim = {k: v.astype(np.float32) for k, v in fields.items() if isinstance(v, np.ndarray)}
+                    save_testcase(tc_path, slim, lats, lons, run_dt, lead)
+                    log(f"синоптический testcase сохранён: {tc_path} ({os.path.getsize(tc_path)/1e6:.1f} МБ)")
+                cutoff = time.time() - 60 * 86400
+                for fn in os.listdir(tc_dir):
+                    fp = os.path.join(tc_dir, fn)
+                    if fn.endswith(".npz") and os.path.getmtime(fp) < cutoff:
+                        os.remove(fp)
+        except Exception as e:
+            log(f"синоптический testcase не сохранён: {e}")
 
         try:
             fields["_centers"] = find_pressure_centers(fields["pmsl"], fields.get("hsurf"), lats, lons, debug_log=log)
