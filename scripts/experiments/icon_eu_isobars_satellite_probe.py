@@ -48,7 +48,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-import field_motion_common as fc  # noqa: E402  (репозиторный модуль, путь добавлен выше)
+import field_motion_common as fc  # noqa: E402
+import icon_eu_dwd_v1 as dwd  # noqa: E402  (репозиторный модуль, путь добавлен выше)
 
 # ---------------------------------------------------------------------------
 # Константы эксперимента
@@ -73,36 +74,31 @@ LAYER_GEOCOLOUR = "mtg_fd:rgb_geocolour"
 LAYER_IR105 = "mtg_fd:ir105_hrfi"
 STYLE_IR105 = "mtg_fd:mtg_fd_ir105_hrfi_grayscale"
 
-DWD_BASE = "https://opendata.dwd.de/weather/nwp/icon-eu/grib"
+DWD_BASE = dwd.BASE  # новый DWD opendata (v1, нативная сетка); старый /icon-eu/grib/ -> 404
 
 # Кандидаты run+lead, дающие ровно валидное время TARGET_VALID_UTC, в порядке
 # предпочтения (сначала минимальный lead = максимальная свежесть/точность).
 # ICON-EU: run 00/12 UTC -> часовой шаг до +78ч; run 06/18 UTC -> до +30ч.
-RUN_CANDIDATES_HOURS = [12, 6, 0, 18]  # 18 = предыдущие сутки
+RUN_CANDIDATES_HOURS = list(dwd.RUN_HOURS)
 
 
 def candidate_runs():
-    """Возвращает список (run_datetime_utc, lead_hours, url) для попытки
-    получить ровно TARGET_VALID_UTC, от самого свежего run'а к самому
-    старому. НЕ округляет валидное время — либо ровно TARGET_VALID_UTC,
-    либо кандидат не порождается вообще."""
+    """(run, lead, url) для ровно TARGET_VALID_UTC, от самого свежего рана к старому (раны ICON-EU теперь каждые 3 ч, DWD opendata v1)."""
     out = []
-    for run_hour in RUN_CANDIDATES_HOURS:
-        run_day = TARGET_VALID_UTC.date()
-        run_dt = datetime(run_day.year, run_day.month, run_day.day, run_hour, tzinfo=timezone.utc)
-        if run_hour == 18:
-            run_dt = run_dt - timedelta(days=1)
-        lead = (TARGET_VALID_UTC - run_dt).total_seconds() / 3600.0
-        if lead < 0 or lead != int(lead):
-            continue
-        lead = int(lead)
-        max_lead = 78 if run_hour in (0, 12) else 30
-        if lead > max_lead:
-            continue
-        run_tag = run_dt.strftime("%Y%m%d%H")
-        fname = f"icon-eu_europe_regular-lat-lon_single-level_{run_tag}_{lead:03d}_PMSL.grib2.bz2"
-        url = f"{DWD_BASE}/{run_dt.hour:02d}/pmsl/{fname}"
-        out.append({"run_utc": run_dt.isoformat(), "lead_hours": lead, "url": url, "fname": fname})
+    for day_offset in (0, -1):
+        for run_hour in RUN_CANDIDATES_HOURS:
+            run_day = (TARGET_VALID_UTC + timedelta(days=day_offset)).date()
+            run_dt = datetime(run_day.year, run_day.month, run_day.day, run_hour, tzinfo=timezone.utc)
+            lead = (TARGET_VALID_UTC - run_dt).total_seconds() / 3600.0
+            if lead < 0 or lead != int(lead):
+                continue
+            lead = int(lead)
+            max_lead = 78 if run_hour in (0, 12) else 30
+            if lead > max_lead:
+                continue
+            out.append({"run_utc": run_dt.isoformat(), "lead_hours": lead, "url": dwd.pmsl_url(run_dt, lead),
+                        "fname": f"PT{lead:03d}H00M.grib2"})
+    out.sort(key=lambda c: c["lead_hours"])
     return out
 
 
@@ -118,7 +114,7 @@ def try_download_icon_eu_mslp(log):
             attempts.append({**cand, "http_status": r.status_code, "bytes": len(r.content) if r.ok else 0})
             log.append(f"GET {cand['url']} -> {r.status_code}")
             if r.status_code == 200 and len(r.content) > 1000:
-                raw = bz2.decompress(r.content)
+                raw = r.content
                 return raw, cand, attempts
         except Exception as e:
             attempts.append({**cand, "error": str(e)})
@@ -127,56 +123,27 @@ def try_download_icon_eu_mslp(log):
 
 
 def find_fallback_run(probe_info, log):
-    """Если requested valid time недоступен (rolling retention DWD вычистила
-    его), НЕ округляем requested время молча — вместо этого явно ищем
-    САМЫЙ РАННИЙ реально доступный run (lead=000, т.е. valid time = сам run)
-    среди директорий 00/06/12/18, и возвращаем его как отдельный,
-    промаркированный 'illustrative/fallback' результат, НЕ подменяющий
-    основной NOT_FOUND для requested time."""
-    import re
-    candidates = []
-    for hh, info in probe_info.items():
-        files = info.get("sample_files", [])
-        m = re.match(r"icon-eu_europe_regular-lat-lon_single-level_(\d{10})_(\d{3})_PMSL\.grib2\.bz2", files[0]) if files else None
-        if m:
-            run_tag, lead = m.group(1), int(m.group(2))
-            run_dt = datetime.strptime(run_tag, "%Y%m%d%H").replace(tzinfo=timezone.utc)
-            valid_dt = run_dt + timedelta(hours=lead)
-            candidates.append({"run_tag": run_tag, "run_hour_dir": hh, "lead": lead, "valid_dt": valid_dt})
-    if not candidates:
+    """Если requested valid time недоступен (rolling retention DWD), НЕ округляем его молча: берём САМЫЙ РАННИЙ ещё лежащий ран (lead=0,
+    valid = сам ран) и возвращаем как отдельный 'illustrative/fallback' результат, не подменяющий основной NOT_FOUND."""
+    runs = probe_info.get("runs") or []
+    if not runs:
         return None
-    # самый РАННИЙ (минимальный) valid_dt среди всех директорий = самая
-    # старая ещё не вычищенная точка данных = ближайшая к requested (которое
-    # уже в прошлом относительно всех текущих run'ов).
-    best = min(candidates, key=lambda c: c["valid_dt"])
-    fname = f"icon-eu_europe_regular-lat-lon_single-level_{best['run_tag']}_{best['lead']:03d}_PMSL.grib2.bz2"
-    url = f"{DWD_BASE}/{best['run_hour_dir']}/pmsl/{fname}"
-    log.append(f"FALLBACK candidate: {url} (valid={best['valid_dt'].isoformat()})")
-    return {"run_utc": (best['valid_dt'] - timedelta(hours=best['lead'])).isoformat(),
-            "lead_hours": best["lead"], "url": url, "fname": fname,
-            "valid_utc": best["valid_dt"].isoformat()}
+    run_dt = datetime.fromisoformat(runs[0])
+    url = dwd.pmsl_url(run_dt, 0)
+    log.append(f"FALLBACK candidate: {url} (valid={run_dt.isoformat()})")
+    return {"run_utc": run_dt.isoformat(), "lead_hours": 0, "url": url, "fname": "PT000H00M.grib2",
+            "valid_utc": run_dt.isoformat()}
 
 
 def probe_available_runs(log):
-    """Диагностика: какие run'ы СЕЙЧАС реально выложены на opendata.dwd.de
-    для icon-eu/pmsl (директории по часам запуска). Не является заменой
-    requested-времени — только для честного объяснения, если requested run
-    уже недоступен."""
+    """Диагностика: какие раны ICON-EU СЕЙЧАС лежат на opendata.dwd.de (листинг PMSL/r/). Не замена requested-времени."""
     info = {}
-    for hh in ("00", "06", "12", "18"):
-        url = f"{DWD_BASE}/{hh}/pmsl/"
-        try:
-            r = requests.get(url, timeout=30)
-            info[hh] = {"http_status": r.status_code, "listing_len": len(r.text) if r.ok else 0}
-            if r.ok:
-                # Быстрая грубая выборка имён файлов из HTML-листинга Apache
-                import re
-                names = re.findall(r'href="([^"]+_PMSL\.grib2\.bz2)"', r.text)
-                info[hh]["sample_files"] = names[:3] + (["..."] if len(names) > 3 else [])
-                info[hh]["file_count"] = len(names)
-        except Exception as e:
-            info[hh] = {"error": str(e)}
-        log.append(f"LIST {url} -> {info[hh]}")
+    try:
+        runs = dwd.list_runs()
+        info = {"http_status": 200, "runs": [r.isoformat() for r in runs], "run_count": len(runs)}
+    except Exception as e:
+        info = {"error": str(e)}
+    log.append(f"LIST {dwd.BASE}/PMSL/r/ -> {info}")
     return info
 
 
@@ -184,70 +151,10 @@ def probe_available_runs(log):
 # GRIB2 -> регулярная сетка
 # ---------------------------------------------------------------------------
 
-def parse_grib_mslp(raw_bytes):
-    """Читает первое GRIB2-сообщение (PMSL) и возвращает
-    (grid_2d_hpa, lats_1d_asc, lons_1d_asc, meta_dict).
-    Использует eccodes напрямую (codes_grib_get_data) — не полагается на
-    предположение о порядке сканирования строк, берёт lat/lon/value как
-    сопоставленные тройки и сам строит регулярную сетку."""
-    import eccodes
-
-    tmp_path = os.path.join(OUT_DIR, "_scratch_pmsl.grib2")
-    with open(tmp_path, "wb") as f:
-        f.write(raw_bytes)
-
-    with open(tmp_path, "rb") as f:
-        gid = eccodes.codes_grib_new_from_file(f)
-        if gid is None:
-            raise RuntimeError("eccodes: не нашёл ни одного GRIB-сообщения в файле")
-        meta = {
-            "shortName": eccodes.codes_get(gid, "shortName"),
-            "units": eccodes.codes_get(gid, "units"),
-            "Ni": eccodes.codes_get(gid, "Ni"),
-            "Nj": eccodes.codes_get(gid, "Nj"),
-            "gridType": eccodes.codes_get(gid, "gridType"),
-            "iDirectionIncrementInDegrees": eccodes.codes_get(gid, "iDirectionIncrementInDegrees"),
-            "jDirectionIncrementInDegrees": eccodes.codes_get(gid, "jDirectionIncrementInDegrees"),
-            "validityDate": eccodes.codes_get(gid, "validityDate"),
-            "validityTime": eccodes.codes_get(gid, "validityTime"),
-            "dataDate": eccodes.codes_get(gid, "dataDate"),
-            "dataTime": eccodes.codes_get(gid, "dataTime"),
-            "forecastTime": eccodes.codes_get(gid, "forecastTime"),
-        }
-        lats, lons, values = eccodes.codes_grib_get_data(gid)
-        eccodes.codes_release(gid)
-    os.remove(tmp_path)
-
-    lats = np.asarray(lats)
-    lons = np.asarray(lons)
-    values = np.asarray(values)
-
-    uniq_lats = np.unique(lats)
-    uniq_lons = np.unique(lons)
-    meta["uniq_lat_count"] = int(len(uniq_lats))
-    meta["uniq_lon_count"] = int(len(uniq_lons))
-
-    lat_idx = {v: i for i, v in enumerate(uniq_lats)}
-    lon_idx = {v: i for i, v in enumerate(uniq_lons)}
-    grid = np.full((len(uniq_lats), len(uniq_lons)), np.nan, dtype=np.float64)
-    li = np.array([lat_idx[v] for v in lats])
-    lo = np.array([lon_idx[v] for v in lons])
-    grid[li, lo] = values
-
-    units = meta["units"]
-    if units.lower() in ("pa", "pascal", "pascals"):
-        grid_hpa = grid / 100.0
-        meta["converted_units"] = "Pa -> hPa (/100)"
-    elif units.lower() in ("hpa",):
-        grid_hpa = grid
-        meta["converted_units"] = "already hPa"
-    else:
-        # Не молчим про неожиданные единицы — фиксируем как есть, PMSL в
-        # GRIB2 DWD практически всегда Pa, но не предполагаем это вслепую.
-        grid_hpa = grid
-        meta["converted_units"] = f"UNKNOWN units={units!r}, NOT converted"
-
-    return grid_hpa, uniq_lats, uniq_lons, meta
+def parse_grib_mslp(raw_bytes, chosen=None):
+    """PMSL (нативная сетка ICON-EU) -> (grid_hpa, lats_asc, lons_asc, meta) на регулярной сетке 0.0625° вокруг BBOX."""
+    run_dt = datetime.fromisoformat(chosen["run_utc"])
+    return dwd.parse_pmsl_regular(raw_bytes, run_dt, BBOX)
 
 
 def crop_bbox(grid, lats, lons, west, south, east, north):
@@ -366,7 +273,7 @@ def main():
                     r = requests.get(fb["url"], timeout=60)
                     log.append(f"FALLBACK GET {fb['url']} -> {r.status_code}")
                     if r.status_code == 200 and len(r.content) > 1000:
-                        raw = bz2.decompress(r.content)
+                        raw = r.content
                         chosen = fb
                         is_fallback = True
                         manifest["icon_eu_fallback_used"] = True
@@ -393,7 +300,7 @@ def main():
         if raw is not None:
             manifest["icon_eu_status"] = "FALLBACK_OK" if is_fallback else "OK"
             manifest["icon_eu_chosen"] = chosen
-            grid_hpa, lats, lons, grib_meta = parse_grib_mslp(raw)
+            grid_hpa, lats, lons, grib_meta = parse_grib_mslp(raw, chosen)
             manifest["icon_eu_grib_meta"] = grib_meta
             manifest["icon_eu_valid_time_actual"] = (
                 f"{grib_meta['validityDate']}T{grib_meta['validityTime']:04d}"
