@@ -1,18 +1,20 @@
 {
-  "timestamp": "2026-12-11T18:37:15Z",
-  "current_state": "precip",
-  "target_type": "clearing",
-  "distance_km_now": 8.0,
-  "bearing_deg": 343.0,
-  "compass": "С",
-  "speed_kmh": 35.2,
+  "timestamp": "2026-12-11T18:52:33Z",
+  "current_state": "no_precip",
+  "target_type": "precip_mass",
+  "distance_km_now": 8.8,
+  "bearing_deg": 151.0,
+  "compass": "ЮВ",
+  "speed_kmh": 18.2,
   "direction_compass": "СВ",
-  "cpa_km": 8.0,
-  "eta_min": 0.0,
-  "blob_area_km2": 113910.0,
-  "verdict": "уже у города",
-  "approaching": false,
+  "cpa_km": 8.4,
+  "eta_min": 8.0,
+  "blob_area_km2": 104613.0,
+  "verdict": "приближается",
+  "approaching": true,
   "frame_pairs_used": 3,
+  "probability_percent": 89,
+  "probability_note": "эвристика (близость точки сближения + размер поля + уверенность в скорости), не физическая модель осадков",
   "method_note": "Скорость усреднена по 4 кадрам msg_fes:h60b (шаг 15 мин, phase correlation). Presence = непрозрачный пиксель. Край ищется только среди связных областей >= 40px (~53км²). Линейная экстраполяция, годится на ~1 час.",
   "target_confirmation": {
     "confirmed": null,
@@ -21,15 +23,15 @@
   "system_analysis": {
     "available": true,
     "target_id": 0,
-    "area_km2": 211120.5,
-    "roi_precip_fraction": 0.465,
+    "area_km2": 210972.4,
+    "roi_precip_fraction": 0.493,
     "has_precip": true
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_precip_fraction": 0.465,
+      "roi_precip_fraction": 0.493,
       "has_precip": true
     }
   ],
