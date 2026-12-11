@@ -63,7 +63,9 @@ GIT_LOCK_WAIT_SEC = 300
 KEEP_LAST = 24  # было 5; 24 кадра ≈ сутки анимации (кадры сжаты: geocolour JPEG, остальное палитровый PNG)
 FORCE_REGEN = os.environ.get("ICON_FRONT_FORCE") == "1"  # пересобрать текущий valid_time, не трогая историю
 PAD_DEG = 1.5  # запас за пределами видимого bbox для сглаживания без edge-артефактов
-DWD_BASE = "https://opendata.dwd.de/weather/nwp/icon-eu/grib"
+DWD_BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p"  # с декабря 2026 (старый /icon-eu/grib/ отдаёт 404), нативная сетка ICON
+GRID_RES_DEG = 0.0625  # шаг регулярной сетки, как был у regular-lat-lon ICON-EU
+GRID_CACHE = "/opt/weather-pipeline/icon_eu_clatlon_cache.npz"
 G = 9.80665
 
 CENTER_LAT, CENTER_LON = fc.CENTER_LAT, fc.CENTER_LON
@@ -116,61 +118,81 @@ def shrink_png(path, colors=64):
 
 
 def build_url(run_dt, lead_hours, param_dir, level_type, level, param_upper):
-    run_tag = run_dt.strftime("%Y%m%d%H")
+    run_tag = run_dt.strftime("%Y-%m-%dT%H") + "%3A00"
     if level_type == "single-level":
-        fname = f"icon-eu_europe_regular-lat-lon_single-level_{run_tag}_{lead_hours:03d}_{param_upper}.grib2.bz2"
-    elif level_type == "pressure-level":
-        fname = f"icon-eu_europe_regular-lat-lon_pressure-level_{run_tag}_{lead_hours:03d}_{level}_{param_upper}.grib2.bz2"
-    elif level_type == "time-invariant":
-        fname = f"icon-eu_europe_regular-lat-lon_time-invariant_{run_tag}_{param_upper}.grib2.bz2"
-    else:
-        raise ValueError(level_type)
-    return f"{DWD_BASE}/{run_dt.hour:02d}/{param_dir}/{fname}"
+        return f"{DWD_BASE}/{param_upper}/r/{run_tag}/s/PT{lead_hours:03d}H00M.grib2"
+    if level_type == "pressure-level":
+        return f"{DWD_BASE}/{param_upper}/lvt1/100/lv1/{int(level) * 100}/r/{run_tag}/s/PT{lead_hours:03d}H00M.grib2"
+    if level_type == "time-invariant":
+        return f"{DWD_BASE}/{param_upper}/r/{run_tag}/s/PT000H00M.grib2"
+    raise ValueError(level_type)
+
+
+_NATIVE = {}  # tri, idx, tgt_lats, tgt_lons, npts
+
+
+def _read_grib_values(content):
+    import eccodes
+    gid = eccodes.codes_new_from_message(content)
+    try:
+        units = eccodes.codes_get(gid, "units")
+        npts = eccodes.codes_get(gid, "numberOfDataPoints")
+        values = np.asarray(eccodes.codes_get_values(gid), dtype=np.float64)
+    finally:
+        eccodes.codes_release(gid)
+    return values, units, npts
+
+
+def init_native_grid(run_dt):
+    """Нативная сетка ICON-EU -> регулярная. CLAT/CLON статичны: кэшируем на диск, строим триангуляцию один раз за прогон."""
+    from scipy.spatial import Delaunay
+    clat = clon = None
+    if os.path.exists(GRID_CACHE):
+        try:
+            z = np.load(GRID_CACHE)
+            clat, clon = z["clat"], z["clon"]
+        except Exception as e:
+            log(f"кэш CLAT/CLON не прочитан: {e}")
+    if clat is None:
+        out = []
+        for nm in ("CLAT", "CLON"):
+            url = build_url(run_dt, 0, nm.lower(), "time-invariant", None, nm)
+            r = requests.get(url, timeout=60)
+            if r.status_code != 200 or len(r.content) < 1000:
+                raise RuntimeError(f"не скачал {nm}: {url} http={r.status_code}")
+            vals, units, _ = _read_grib_values(r.content)
+            if np.nanmax(np.abs(vals)) < 7.0:  # радианы
+                vals = np.degrees(vals)
+            out.append(vals)
+        clat, clon = out
+        try:
+            os.makedirs(os.path.dirname(GRID_CACHE), exist_ok=True)
+            np.savez(GRID_CACHE, clat=clat, clon=clon)
+        except Exception as e:
+            log(f"кэш CLAT/CLON не записан: {e}")
+    m = 0.5
+    sel = (clat >= DL_SOUTH - m) & (clat <= DL_NORTH + m) & (clon >= DL_WEST - m) & (clon <= DL_EAST + m)
+    idx = np.where(sel)[0]
+    tri = Delaunay(np.column_stack([clon[idx], clat[idx]]))
+    r0 = GRID_RES_DEG
+    tgt_lats = np.arange(math.ceil(DL_SOUTH / r0) * r0, DL_NORTH + 1e-9, r0)
+    tgt_lons = np.arange(math.ceil(DL_WEST / r0) * r0, DL_EAST + 1e-9, r0)
+    _NATIVE.update(tri=tri, idx=idx, lats=tgt_lats, lons=tgt_lons, npts=len(clat))
+    log(f"нативная сетка: {len(clat)} точек, в области {len(idx)}, целевая сетка {len(tgt_lats)}x{len(tgt_lons)} шаг {r0}")
 
 
 def download_and_parse(url, scratch_name):
-    r = requests.get(url, timeout=60)
+    from scipy.interpolate import LinearNDInterpolator
+    r = requests.get(url, timeout=120)
     if r.status_code != 200 or len(r.content) < 1000:
         return None, {"url": url, "http_status": r.status_code}
-    raw = bz2.decompress(r.content)
-    scratch_path = f"/tmp/_scratch_ifvf_{scratch_name}.grib2"
-    with open(scratch_path, "wb") as f:
-        f.write(raw)
-    del raw
-    import eccodes
-    with open(scratch_path, "rb") as f:
-        gid = eccodes.codes_grib_new_from_file(f)
-        if gid is None:
-            os.remove(scratch_path)
-            return None, {"url": url, "error": "no GRIB message"}
-        units = eccodes.codes_get(gid, "units")
-        raw_data = eccodes.codes_grib_get_data(gid)
-        eccodes.codes_release(gid)
-    os.remove(scratch_path)
-
-    if isinstance(raw_data, tuple) and len(raw_data) == 3:
-        lats, lons, values = (np.asarray(x) for x in raw_data)
-    else:
-        lats = np.array([d.lat for d in raw_data])
-        lons = np.array([d.lon for d in raw_data])
-        values = np.array([d.value for d in raw_data])
-
-    uniq_lats = np.unique(lats)
-    uniq_lons = np.unique(lons)
-    lat_idx = {v: i for i, v in enumerate(uniq_lats)}
-    lon_idx = {v: i for i, v in enumerate(uniq_lons)}
-    grid = np.full((len(uniq_lats), len(uniq_lons)), np.nan, dtype=np.float64)
-    li = np.array([lat_idx[v] for v in lats])
-    lo = np.array([lon_idx[v] for v in lons])
-    grid[li, lo] = values
-
-    lat_mask = (uniq_lats >= DL_SOUTH) & (uniq_lats <= DL_NORTH)
-    lon_mask = (uniq_lons >= DL_WEST) & (uniq_lons <= DL_EAST)
-    grid = grid[np.ix_(lat_mask, lon_mask)]
-    uniq_lats = uniq_lats[lat_mask]
-    uniq_lons = uniq_lons[lon_mask]
-
-    return (grid, uniq_lats, uniq_lons), {"url": url, "units": units, "bytes": len(r.content)}
+    values, units, npts = _read_grib_values(r.content)
+    if npts != _NATIVE["npts"]:
+        return None, {"url": url, "error": f"число точек {npts} != сетка {_NATIVE['npts']}"}
+    interp = LinearNDInterpolator(_NATIVE["tri"], values[_NATIVE["idx"]])
+    LON, LAT = np.meshgrid(_NATIVE["lons"], _NATIVE["lats"])
+    grid = interp(LON, LAT)
+    return (grid, _NATIVE["lats"], _NATIVE["lons"]), {"url": url, "units": units, "bytes": len(r.content)}
 
 
 def crop_to_bbox(field, lats, lons, west, south, east, north):
@@ -184,7 +206,7 @@ def find_latest_run_lead():
     candidates = []
     for day_offset in (0, -1):
         day = (now + timedelta(days=day_offset)).date()
-        for hour in (18, 12, 6, 0):
+        for hour in (21, 18, 15, 12, 9, 6, 3, 0):  # раны ICON-EU теперь каждые 3 ч
             run_dt = datetime(day.year, day.month, day.day, hour, tzinfo=timezone.utc)
             if run_dt > now:
                 continue
@@ -1300,6 +1322,7 @@ def main():
             "fr_lake": ("fr_lake", "time-invariant", None, "FR_LAKE", 0),
             "hsurf": ("hsurf", "time-invariant", None, "HSURF", 0),
         }
+        init_native_grid(run_dt)
         fields = {}
         lats = lons = None
         total_bytes = 0
