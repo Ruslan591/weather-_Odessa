@@ -19,6 +19,7 @@ const IFVF_LAYERS = [
     { key: "pfront",    img: "ifvfPfront",    chk: "ifvfChkPfront" },
     { key: "isobars",   img: "ifvfIsobars",   chk: "ifvfChkIsobars" },
     { key: "fronts",    img: "ifvfFronts",    chk: "ifvfChkFronts" },
+    { key: "dwd",       img: "ifvfDwd",       chk: "ifvfChkDwd" },
 ];
 
 let ifvfTier = "very_far";
@@ -203,6 +204,14 @@ function ifvfMetaHtml(snap) {
     const dl = (snap.downloaded_mb !== undefined) ? ` &nbsp; <b>Скачано:</b> ${snap.downloaded_mb} МБ` : "";
     if (ifvfChecked("ifvfChkIr") && !(snap.files && snap.files.ir)) {
         eumetsatNote += `<br><span style="color:#f0ad4e;">⚠ ИК для этого кадра нет (слой добавлен 28.10, старые кадры без него)</span>`;
+    }
+    if (ifvfChecked("ifvfChkDwd")) {
+        const di = snap.dwd_front_info;
+        if (snap.files && snap.files.dwd && di && di.base_ana) {
+            eumetsatNote += `<br><b>DWD:</b> анализ ${ifvfFormatTime(di.base_ana)}, перенос по облачности +${di.hours_from_ana} ч (×${di.alpha})`;
+        } else {
+            eumetsatNote += `<br><span style="color:#f0ad4e;">⚠ DWD-слоя для этого кадра нет (нет свежего анализа DWD или кадр до 11.12)</span>`;
+        }
     }
     return `<b>${IFVF_TIERS[ifvfTier].label}</b><br>` +
         `<b>Valid time:</b> ${ifvfFormatTime(snap.valid_time)} &nbsp;` +
