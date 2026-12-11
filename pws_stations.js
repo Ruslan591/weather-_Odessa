@@ -9,11 +9,11 @@ var PWS_SYNC_STATIONS = [
     { id: "IODESA137", name: "пос. Котовского",  pressureOffset: -4.1 },
     { id: "IODESA138", name: "Центр",  pressureOffset: 10.2 },
     { id: "IODESA139", name: "Чудо Город",  pressureOffset: 14.8 },
-    { id: "IODESS41", name: "Судостроительная",  pressureOffset: 25.8 },
+    { id: "IODESS41", name: "Судостроительная",  pressureOffset: 24.4 },
     { id: "IODESS44", name: "Аркадия",  pressureOffset: -2.6 },
     { id: "IODESS16", name: "Таирова",  pressureOffset: 0.8 },
     { id: "IODESS31", name: "Савиньон",  pressureOffset: 19.1 },
-    { id: "IODESS37", name: "Застава",  pressureOffset: 7.0 },
+    { id: "IODESS37", name: "Застава",  pressureOffset: -0.6 },
     { id: "IKRASN91", name: "пос. Степовое",  pressureOffset: -0.6 },
 ];
 /* Публичные API ключи Weather Underground */
