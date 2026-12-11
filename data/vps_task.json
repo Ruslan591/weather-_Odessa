@@ -1,1 +1,1 @@
-{"task_id": "adv-5", "cmd": "tail -n 2 /tmp/adv_validate.log | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 90}
+{"task_id": "adv-6", "cmd": "(cd /opt/weather-pipeline/repo && /usr/bin/python3 scripts/dwd_front_advect.py summary /tmp/adv_validation.json) 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 90}
