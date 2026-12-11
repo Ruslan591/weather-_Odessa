@@ -1,6 +1,6 @@
 {
   "timestamp": "2026-12-11T15:30:00.000Z",
-  "buffer_size": 6,
+  "buffer_size": 5,
   "buffer_span_minutes": 50,
   "observed_area": {
     "center_lat": 46.4406,
@@ -14,34 +14,33 @@
   },
   "valid": true,
   "speed_kmh": 0.1,
-  "direction_compass": "В",
-  "bearing_deg": 111.7,
-  "frame_pairs_used": 5,
+  "direction_compass": "ЮВ",
+  "bearing_deg": 129.2,
+  "frame_pairs_used": 4,
   "acceleration_kmh": 0.1,
-  "turning_deg": -48.2,
+  "turning_deg": -90.2,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "меняет направление (против часовой)",
   "forecast_displacement": {
     "30min": {
       "distance_km": 0.1,
-      "bearing_deg": 93.0,
+      "bearing_deg": 86.0,
       "compass": "В"
     },
     "60min": {
       "distance_km": 0.3,
-      "bearing_deg": 91.0,
+      "bearing_deg": 80.0,
       "compass": "В"
     },
     "120min": {
-      "distance_km": 0.9,
-      "bearing_deg": 88.0,
+      "distance_km": 1.1,
+      "bearing_deg": 75.0,
       "compass": "В"
     }
   },
   "area_fraction_over_time": [
     0.495,
     0.469,
-    0.621,
     0.748,
     0.825,
     0.841
@@ -125,5 +124,5 @@
       "confirmed": false
     }
   ],
-  "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
+  "method_note": "Буфер 5/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
 }
