@@ -52,6 +52,10 @@ import matplotlib.patheffects as pe
 REPO_DIR = "/opt/weather-pipeline/repo"
 sys.path.insert(0, os.path.join(REPO_DIR, "scripts"))
 import field_motion_common as fc  # noqa: E402
+try:
+    import dwd_front_advect as dwd_adv  # noqa: E402  (перенос фронтов DWD по облачности; нужен scikit-image)
+except Exception as _e:  # слой DWD необязателен — пайплайн не должен падать из-за него
+    dwd_adv = None
 
 GIT_LOCK_FILE = "/tmp/vps_git.lock"
 OWN_LOCK_FILE = "/tmp/icon_front_very_far.lock"
@@ -786,7 +790,7 @@ FRONT_ATTRACT_TO_LOW_KM = float(os.environ.get("ICON_FRONT_ATTRACT_TO_LOW_KM", "
 # извивается на месте и почти возвращается к себе — у неё это отношение близко к 0.
 FRONT_SMOOTH_CELLS = 8.0   # ~50 км на сетке ICON-EU 0.0625° — жёстче гасим мелкий шум поля
 STATIONARY_MS = 1.5        # |нормальная к фронту скорость ветра 850| меньше — стационарный
-FRONT_COLORS = {"cold": "#3d8bff", "warm": "#ff4545", "stat": "#c07bff"}  # "stat" рисуется чередованием cold/warm
+FRONT_COLORS = {"cold": "#3d8bff", "warm": "#ff4545", "stat": "#c07bff", "occl": "#a24dff"}  # "stat" рисуется чередованием cold/warm
 STAT_DASH_PX = 28.0
 
 
@@ -990,7 +994,7 @@ def compute_fronts(fields, lats, lons, centers=None):
     return segs, stats
 
 
-def render_transparent_fronts(segs, hl_centers, out_path, bbox, px):
+def render_transparent_fronts(segs, hl_centers, out_path, bbox, px, halo="black"):
     from matplotlib.collections import LineCollection
     west, south, east, north = bbox
     sat_w, sat_h = px
@@ -1019,7 +1023,7 @@ def render_transparent_fronts(segs, hl_centers, out_path, bbox, px):
         # стационарный фронт — как на синоптических картах: чередование синего и красного
         cols = [(FRONT_COLORS["cold"] if int(cum[i] // STAT_DASH_PX) % 2 == 0 else FRONT_COLORS["warm"])
                 if k == "stat" else FRONT_COLORS[k] for i, k in enumerate(kind[:-1])]
-        ax.add_collection(LineCollection(pieces, colors="black", linewidths=5.0, alpha=0.65, capstyle="round", zorder=4))
+        ax.add_collection(LineCollection(pieces, colors=halo, linewidths=5.0, alpha=0.65, capstyle="round", zorder=4))
         ax.add_collection(LineCollection(pieces, colors=cols, linewidths=2.6, capstyle="round", zorder=5))
         if not can_sym:
             continue
@@ -1028,9 +1032,16 @@ def render_transparent_fronts(segs, hl_centers, out_path, bbox, px):
             i = int(np.searchsorted(cum, d))
             i = min(i, len(xy) - 1)
             k = kind[i]
+            sym_col = None
             if k == "stat":   # чередуем: треугольник холодного с одной стороны, полукруг тёплого с другой
                 k = "cold" if m_ % 2 == 0 else "warm"
-            sgn = 1.0 if k == "cold" else -1.0
+                sgn = 1.0 if k == "cold" else -1.0
+            elif k == "occl":  # окклюзия (только слой DWD): треугольник и полукруг по очереди, с одной стороны, фиолетовым
+                sym_col = FRONT_COLORS["occl"]
+                k = "cold" if m_ % 2 == 0 else "warm"
+                sgn = 1.0
+            else:
+                sgn = 1.0 if k == "cold" else -1.0
             mx_, my_ = sgn * s["nx"][i], sgn * s["ny"][i]
             ang = math.degrees(math.atan2(my_ * pyl, mx_ * pxl))
             x, y = xy[i]
@@ -1042,7 +1053,7 @@ def render_transparent_fronts(segs, hl_centers, out_path, bbox, px):
             except Exception:
                 continue
             ax.plot([x + mx_ * 7 / pxl], [y + my_ * 7 / pyl], linestyle="none", marker=ms,
-                    markersize=12, markerfacecolor=FRONT_COLORS[k], markeredgecolor="black",
+                    markersize=12, markerfacecolor=(sym_col or FRONT_COLORS[k]), markeredgecolor="black",
                     markeredgewidth=0.6, zorder=6)
     fig.savefig(out_path, dpi=dpi, transparent=True)
     plt.close(fig)
@@ -1156,6 +1167,17 @@ def process_tier(tier_key, tier_cfg, fields, lats, lons, run_dt, lead, valid_dt)
             log(f"[{tier_key}] фронты не отрисованы: {e}")
             fronts_name = None
 
+    dwd_name = None
+    if fields.get("_dwd_segs"):
+        try:
+            dwd_name = f"{ts_label}_dwd.png"
+            n_dw = render_transparent_fronts(fields["_dwd_segs"], None, os.path.join(stage_dir, dwd_name), bbox, px, halo="white")
+            shrink_png(os.path.join(stage_dir, dwd_name))
+            log(f"[{tier_key}] DWD-фронты: {n_dw} линий в кадре")
+        except Exception as e:
+            log(f"[{tier_key}] DWD-фронты не отрисованы: {e}")
+            dwd_name = None
+
     snapshot = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "run": run_dt.isoformat(),
@@ -1175,6 +1197,9 @@ def process_tier(tier_key, tier_cfg, fields, lats, lons, run_dt, lead, valid_dt)
     }
     if fronts_name:
         snapshot["files"]["fronts"] = fronts_name
+    if dwd_name:
+        snapshot["files"]["dwd"] = dwd_name
+        snapshot["dwd_front_info"] = fields.get("_dwd_info")
     if ir_ok:
         snapshot["files"]["ir"] = os.path.basename(ir_path)
     return {"snapshot": snapshot, "stage_dir": stage_dir}
@@ -1409,6 +1434,20 @@ def main():
                 log(f"фронты не посчитаны: {e}"); log(traceback.format_exc())
         else:
             log("нет T850/RH/U/V — фронты пропущены")
+
+        # слой «DWD»: линии анализа DWD, перенесённые на этот срок по движению облачности (scripts/dwd_front_advect.py)
+        fields["_dwd_segs"] = None
+        fields["_dwd_info"] = None
+        if dwd_adv is not None:
+            try:
+                dwd_adv.CACHE = dwd_adv.PROD_CACHE
+                fields["_dwd_segs"], fields["_dwd_info"] = dwd_adv.advected_segs(
+                    valid_dt, dwd_dir=os.path.join(REPO_DIR, "data", "dwd_fronts"), log=log)
+                log(f"DWD-слой: {fields['_dwd_info']}")
+            except Exception as e:
+                log(f"DWD-слой не посчитан: {e}"); log(traceback.format_exc())
+        else:
+            log("DWD-слой выключен: модуль dwd_front_advect не импортирован")
 
         shutil.rmtree(STAGE_ROOT, ignore_errors=True)
         staged = {}
