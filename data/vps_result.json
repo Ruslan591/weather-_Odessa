@@ -1,7 +1,7 @@
 {
-  "task_id": "fix-4",
+  "task_id": "fix-5",
   "returncode": 0,
-  "stdout": "2314142 Fri Dec 11 06:53:55 2026 +0200 bridge task fix-3\n\nfatal: ambiguous argument 'FETCH_HEAD': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n23141427be76feb6e8a1ada5558d3353902fb66f\n23141427be76feb6e8a1ada5558d3353902fb66f\nFETCH_HEAD\n66:DWD_BASE = \"https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p\"  #   2026 ( /icon-eu/grib/  404),   ICON\n#!/bin/bash\n# run_timed.sh <label> <logfile> <command...>\nLABEL=\"$1\"; LOGFILE=\"$2\"; shift 2\nS=$(date +%s)\n\"$@\" >> \"$LOGFILE\" 2>&1\nE=$(date +%s)\necho \"[$(date -u +%FT%TZ)] $LABEL duration: $((E-S))s\" >> /var/log/vps-durations.log\n",
+  "stdout": "2026-12-11 04:56:02.773070+00:00\nhttps://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/PMSL/r/2026-12-11T00%3A00/s/PT004H00M.grib2\n200 861300 https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/PMSL/r/2026-12-11T00%3A00/s/PT004H00M.grib2\n200 861300\n(datetime.datetime(2026, 12, 11, 0, 0, tzinfo=datetime.timezone.utc), 4)\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-11T04:55:01Z"
+  "completed_at_utc": "2026-12-11T04:56:03Z"
 }
