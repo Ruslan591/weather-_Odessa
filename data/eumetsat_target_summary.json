@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-11T10:53:32Z",
+  "timestamp": "2026-12-11T10:57:22Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-11T10:30:00.000Z",
-  "target_id": 2,
-  "target_area_km2": 169.5,
-  "target_distance_km": 70.4,
-  "target_bearing_deg": 128.0,
-  "target_compass": "ЮВ",
+  "target_id": 3,
+  "target_area_km2": 100.1,
+  "target_distance_km": 98.3,
+  "target_bearing_deg": 22.0,
+  "target_compass": "С",
   "system": {
     "target_id": 0,
     "area_km2": 55218.6,
@@ -52,6 +52,23 @@
       "elongation_axis_compass": "В-З",
       "frontlike": false,
       "phase_label": "смешанная фаза",
+      "type_label": "низкая/средняя",
+      "has_precip": false,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    },
+    {
+      "target_id": 6,
+      "area_km2": 69.4,
+      "distance_km": 120.4,
+      "bearing_deg": 66.0,
+      "compass": "СВ",
+      "elongation_aspect_ratio": 2.31,
+      "elongation_axis_deg": 90.0,
+      "elongation_axis_compass": "В-З",
+      "frontlike": false,
+      "phase_label": "гроза",
       "type_label": "низкая/средняя",
       "has_precip": false,
       "has_lightning": false,
@@ -331,7 +348,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 6,
+  "local_suppressed_count": 5,
   "system_candidates": [
     {
       "target_id": 0,
@@ -408,6 +425,10 @@
   ],
   "system_suppressed_count": 2,
   "frontal_tracks": [],
+  "also_suppressed_nearby": {
+    "signature": "55_-45",
+    "area_km2": 169.5
+  },
   "target_phase": {
     "label": "безоблачно",
     "cloud_fraction": 0.098
@@ -419,7 +440,7 @@
         "timestamp": "2026-12-11T10:30:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
+        "confirmed": true,
         "timestamp": "2026-12-11T10:30:00.000Z"
       },
       "cloud_phase_type": {
@@ -427,9 +448,9 @@
         "timestamp": "2026-12-11T10:52:27Z"
       }
     },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -441,5 +462,5 @@
       "timestamp": "2026-12-11T10:53:09Z"
     }
   },
-  "verdict": "CLM отметил цель в 70км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (55219км²) в 8км С."
+  "verdict": "Цель в 98км С, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (55219км²) в 8км С."
 }
