@@ -1,1 +1,1 @@
-{"task_id": "tf1211b", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/an_tf_1211b.py | python3 - 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "tf1211c", "cmd": "(curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/an_tf_1211c.py | python3 -; echo ==LOG; journalctl -u tg-shadow-scan --since '2026-12-10' --no-pager 2>&1 | tail -n 8; systemctl is-active tg-shadow-scan live-web tg-bot-regr) 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
