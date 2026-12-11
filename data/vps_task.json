@@ -1,1 +1,1 @@
-{"task_id": "fix-2", "cmd": "(nohup /opt/weather-pipeline/run_timed.sh front_very_far /var/log/vps-front-very-far.log /usr/bin/python3 /opt/weather-pipeline/repo/scripts/icon_front_very_far_snapshot.py > /tmp/ifvf_manual.out 2>&1 &) ; sleep 100; tail -n 45 /tmp/ifvf_manual.out | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 150}
+{"task_id": "fix-3", "cmd": "(pgrep -af icon_front_very_far | head -3; ls -la /tmp/ifvf_manual.out; tail -n 40 /var/log/vps-front-very-far.log) 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 90}
