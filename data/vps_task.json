@@ -1,1 +1,1 @@
-{"task_id": "tf1211e", "cmd": "grep -n \"15m\\|tfs\\|tf_epoch\\|monitor\\|skip\\|continue\" /opt/tg-notify/tg_shadow_scan.py | head -40 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
+{"task_id": "sfp1", "cmd": "curl -s -o /tmp/sfp_bt.py https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/sfp_5m_bt.py && (nohup python3 /tmp/sfp_bt.py > /tmp/sfp_out.txt 2>&1 &) ; sleep 2; echo started", "timeout": 60}
