@@ -1,7 +1,7 @@
 {
-  "task_id": "tf1211e",
+  "task_id": "sfp1",
   "returncode": 0,
-  "stdout": "5:(5m, 15m, 1h, 4h, 1d) теми же каналом, правилами слежения (tg_gate.watch_scan) и вердиктом (tg_express.verdict, verdict_break), что и бот, но молча: ничего не пишется в Telegram и на счёт.\n11:Запуск: сервис tg-shadow-scan (Nice, лимит CPU). Отладка: python3 tg_shadow_scan.py --once [--dry] [--tf 15m]: один проход и сводка (--dry: сигналы в очередь не пишутся).\n19:ALL = (\"5m\", \"15m\", \"30m\", \"1h\", \"2h\", \"4h\", \"6h\", \"1d\")\n68:    m.update({\"mode\": \"monitor\", \"tf\": tf, \"tf_epoch\": 1, \"express\": True, \"autoorder\": False, \"alerts_off\": False, \"until\": None, \"max_watch\": 100000, \"missed\": 0, \"max_missed\": 1000000})\n88:        if x.get(\"status\") not in (\"alert\", \"watching\"): continue\n90:        if SEEN.get(key) == s: continue\n106:            if cfg().get(\"scan\", True) is False or cfg().get(\"enabled\", True) is False: time.sleep(30); continue\n107:            real = real_mode(); live = real.get(\"tf\", \"5m\") if real.get(\"mode\") == \"monitor\" else None\n109:                if tf == live: continue      # здесь тени создаёт бот по своим постам\n",
+  "stdout": "started\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-11T20:47:01Z"
+  "completed_at_utc": "2026-12-11T21:26:03Z"
 }
