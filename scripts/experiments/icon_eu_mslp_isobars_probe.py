@@ -55,6 +55,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import field_motion_common as fc  # noqa: E402
+import icon_eu_dwd_v1 as dwd  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Константы эксперимента
@@ -83,16 +84,16 @@ LAYER_GEOCOLOUR = "mtg_fd:rgb_geocolour"
 LAYER_IR105 = "mtg_fd:ir105_hrfi"
 STYLE_IR105 = "mtg_fd:mtg_fd_ir105_hrfi_grayscale"
 
-DWD_BASE = "https://opendata.dwd.de/weather/nwp/icon-eu/grib"
+DWD_BASE = dwd.BASE  # новый DWD opendata (v1, нативная сетка); старый /icon-eu/grib/ -> 404
 # Кандидаты run+lead, дающие ровно TARGET_VALID_UTC, от самого свежего
 # run'а к самому старому (в порядке предпочтения). ICON-EU: run 00/12 UTC
 # -> шаг до +78ч (часовой), run 06/18 UTC -> до +30ч.
-RUN_CANDIDATES_HOURS = [0, 6, 12, 18]
+RUN_CANDIDATES_HOURS = list(dwd.RUN_HOURS)
 
 
 def candidate_runs():
-    """(run_datetime_utc, lead_hours, url, fname) для ровно TARGET_VALID_UTC,
-    перебирая run-часы сегодняшних и вчерашних суток."""
+    """(run_datetime_utc, lead_hours, url, fname) для ровно TARGET_VALID_UTC, перебирая раны (теперь каждые 3 ч) сегодняшних и вчерашних суток;
+    новый DWD opendata v1 (нативная сетка), см. scripts/icon_eu_dwd_v1.py."""
     out = []
     for day_offset in (0, -1):
         for run_hour in RUN_CANDIDATES_HOURS:
@@ -105,10 +106,8 @@ def candidate_runs():
             max_lead = 78 if run_hour in (0, 12) else 30
             if lead > max_lead:
                 continue
-            run_tag = run_dt.strftime("%Y%m%d%H")
-            fname = f"icon-eu_europe_regular-lat-lon_single-level_{run_tag}_{lead:03d}_PMSL.grib2.bz2"
-            url = f"{DWD_BASE}/{run_dt.hour:02d}/pmsl/{fname}"
-            out.append({"run_utc": run_dt.isoformat(), "lead_hours": lead, "url": url, "fname": fname})
+            url = dwd.pmsl_url(run_dt, lead)
+            out.append({"run_utc": run_dt.isoformat(), "lead_hours": lead, "url": url, "fname": f"PT{lead:03d}H00M.grib2"})
     # предпочитаем минимальный lead (самый свежий/точный run) сначала
     out.sort(key=lambda c: c["lead_hours"])
     return out
@@ -123,7 +122,7 @@ def try_download_icon_eu_mslp(log):
             attempts.append({**cand, "http_status": r.status_code, "bytes": len(r.content) if r.ok else 0})
             log.append(f"GET {cand['url']} -> {r.status_code} ({len(r.content)} bytes)")
             if ok:
-                raw = bz2.decompress(r.content)
+                raw = r.content
                 return raw, cand, attempts
         except Exception as e:
             attempts.append({**cand, "error": str(e)})
@@ -131,78 +130,10 @@ def try_download_icon_eu_mslp(log):
     return None, None, attempts
 
 
-def parse_grib_mslp(raw_bytes):
-    """Читает первое GRIB2-сообщение (PMSL) и возвращает
-    (grid_2d_hpa, lats_1d_asc, lons_1d_asc, meta_dict).
-
-    eccodes.codes_grib_get_data(gid) в установленной здесь версии
-    (pip eccodes==2.48 / eccodeslib==2.49.0.30) возвращает СПИСОК объектов
-    Bunch(lat=.., lon=.., value=..) — по одному на точку сетки, а НЕ три
-    плоских массива (lats, lons, values), как ожидал более старый код
-    (data/experiments/icon_eu_isobars/) — отсюда и падение
-    "too many values to unpack (expected 3)" в том прогоне. Здесь это
-    учтено явно, без слепого unpack."""
-    import eccodes
-
-    tmp_path = os.path.join(OUT_DIR, "_scratch_pmsl.grib2")
-    with open(tmp_path, "wb") as f:
-        f.write(raw_bytes)
-
-    with open(tmp_path, "rb") as f:
-        gid = eccodes.codes_grib_new_from_file(f)
-        if gid is None:
-            raise RuntimeError("eccodes: не нашёл ни одного GRIB-сообщения в файле")
-        meta = {
-            "shortName": eccodes.codes_get(gid, "shortName"),
-            "units": eccodes.codes_get(gid, "units"),
-            "Ni": eccodes.codes_get(gid, "Ni"),
-            "Nj": eccodes.codes_get(gid, "Nj"),
-            "gridType": eccodes.codes_get(gid, "gridType"),
-            "iDirectionIncrementInDegrees": eccodes.codes_get(gid, "iDirectionIncrementInDegrees"),
-            "jDirectionIncrementInDegrees": eccodes.codes_get(gid, "jDirectionIncrementInDegrees"),
-            "validityDate": eccodes.codes_get(gid, "validityDate"),
-            "validityTime": eccodes.codes_get(gid, "validityTime"),
-            "eccodes_get_data_return_type": None,
-        }
-        raw_data = eccodes.codes_grib_get_data(gid)
-        eccodes.codes_release(gid)
-    os.remove(tmp_path)
-
-    meta["eccodes_get_data_return_type"] = f"{type(raw_data).__name__} of {len(raw_data)} " \
-        f"{type(raw_data[0]).__name__ if raw_data else '?'} objects"
-
-    # Обе формы поддержаны на случай другой версии eccodes на исполнителе:
-    if isinstance(raw_data, tuple) and len(raw_data) == 3:
-        lats, lons, values = (np.asarray(x) for x in raw_data)
-    else:
-        lats = np.array([d.lat for d in raw_data])
-        lons = np.array([d.lon for d in raw_data])
-        values = np.array([d.value for d in raw_data])
-
-    uniq_lats = np.unique(lats)
-    uniq_lons = np.unique(lons)
-    meta["uniq_lat_count"] = int(len(uniq_lats))
-    meta["uniq_lon_count"] = int(len(uniq_lons))
-
-    lat_idx = {v: i for i, v in enumerate(uniq_lats)}
-    lon_idx = {v: i for i, v in enumerate(uniq_lons)}
-    grid = np.full((len(uniq_lats), len(uniq_lons)), np.nan, dtype=np.float64)
-    li = np.array([lat_idx[v] for v in lats])
-    lo = np.array([lon_idx[v] for v in lons])
-    grid[li, lo] = values
-
-    units = meta["units"]
-    if units.lower() in ("pa", "pascal", "pascals"):
-        grid_hpa = grid / 100.0
-        meta["converted_units"] = "Pa -> hPa (/100)"
-    elif units.lower() in ("hpa",):
-        grid_hpa = grid
-        meta["converted_units"] = "already hPa"
-    else:
-        grid_hpa = grid
-        meta["converted_units"] = f"UNKNOWN units={units!r}, NOT converted"
-
-    return grid_hpa, uniq_lats, uniq_lons, meta
+def parse_grib_mslp(raw_bytes, chosen=None):
+    """PMSL (нативная сетка ICON-EU) -> (grid_hpa, lats_asc, lons_asc, meta) на регулярной сетке 0.0625° вокруг BBOX."""
+    run_dt = datetime.fromisoformat(chosen["run_utc"])
+    return dwd.parse_pmsl_regular(raw_bytes, run_dt, BBOX)
 
 
 def crop_bbox(grid, lats, lons, west, south, east, north):
@@ -343,7 +274,7 @@ def main():
         else:
             manifest["icon_eu_status"] = "OK"
             manifest["icon_eu_chosen"] = chosen
-            grid_hpa_full, lats_full, lons_full, grib_meta = parse_grib_mslp(raw)
+            grid_hpa_full, lats_full, lons_full, grib_meta = parse_grib_mslp(raw, chosen)
             manifest["icon_eu_grib_meta"] = grib_meta
             manifest["icon_eu_valid_time_actual"] = (
                 f"{grib_meta['validityDate']}T{grib_meta['validityTime']:04d}"
