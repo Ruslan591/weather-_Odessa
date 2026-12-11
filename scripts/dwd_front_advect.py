@@ -160,14 +160,16 @@ def validate(step=4, out_path="/tmp/adv_validation.json", span_h=6):
         P0 = np.vstack([densify(l) for _, l in lines0])
         REF = np.vstack([densify(l) for _, l in ref_lines])
         row = {"t0": t0.isoformat(), "n0": len(P0), "nref": len(REF), "res": {}}
+        s0 = score(P0, REF)  # базовый вариант: фронты DWD в T0 не двигаем
+        if s0:
+            row["res"]["a0.0_s0.0"] = s0
         for sg in sigmas:
             for al in alphas:
-                moved = P0 if al == 0.0 else advect_points(P0, flows, alpha=al, sigma=sg)
-                s = score(moved, REF)
+                if al == 0.0:
+                    continue
+                s = score(advect_points(P0, flows, alpha=al, sigma=sg), REF)
                 if s:
                     row["res"][f"a{al}_s{sg}"] = s
-                if al == 0.0:
-                    break  # alpha=0 не зависит от sigma — считаем один раз (ключ a0.0_s{первая sigma})
         rows.append(row)
         print(f"[{ci + 1}/{len(t0s)}] {t0:%Y-%m-%d %H}Z ok, {time.time() - t_start:.0f} с", flush=True)
         json.dump(rows, open(out_path, "w"))
