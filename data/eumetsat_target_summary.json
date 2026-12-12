@@ -1,36 +1,81 @@
 {
-  "timestamp": "2026-12-12T03:47:22Z",
+  "timestamp": "2026-12-12T03:52:43Z",
   "status": "ok",
-  "cloud_forecast_timestamp": "2026-12-12T03:15:00.000Z",
-  "target_id": 2,
-  "target_area_km2": 109.4,
-  "target_distance_km": 160.5,
-  "target_bearing_deg": 118.0,
+  "cloud_forecast_timestamp": "2026-12-12T03:30:00.000Z",
+  "target_id": 0,
+  "target_area_km2": 161.4,
+  "target_distance_km": 117.1,
+  "target_bearing_deg": 148.0,
   "target_compass": "ЮВ",
   "system": {
-    "target_id": 0,
-    "area_km2": 1467.7,
-    "distance_km": 121.4,
-    "bearing_deg": 145.0,
+    "target_id": 3,
+    "area_km2": 3313.1,
+    "distance_km": 144.8,
+    "bearing_deg": 140.0,
     "compass": "ЮВ",
-    "elongation_aspect_ratio": 1.46,
-    "elongation_axis_deg": 17.0,
+    "elongation_aspect_ratio": 2.33,
+    "elongation_axis_deg": 19.0,
     "elongation_axis_compass": "С-Ю",
-    "frontlike": false,
+    "frontlike": true,
     "window_spanning": false,
     "phase_label": "безоблачно",
     "cloud_fraction": 0.0,
-    "has_precip": false,
     "has_lightning": false
   },
   "local_candidates": [],
-  "local_suppressed_count": 8,
+  "local_suppressed_count": 12,
   "system_candidates": [],
-  "system_suppressed_count": 3,
-  "frontal_tracks": [],
-  "also_suppressed_nearby": {
-    "signature": "130_-90",
-    "area_km2": 105.4
+  "system_suppressed_count": 4,
+  "frontal_tracks": [
+    {
+      "track_id": 4070,
+      "first_seen": "2026-12-12T01:30:00.000Z",
+      "last_seen": "2026-12-12T03:30:00.000Z",
+      "points_count": 3,
+      "age_minutes": 120.0,
+      "distance_from_odessa_km": 162.7,
+      "dx_km": 134.72,
+      "dy_km": -91.14,
+      "area_km2": 1541.1,
+      "axis_deg": 10.0,
+      "aspect_ratio": 5.0,
+      "velocity_kmh": 100.0,
+      "movement_bearing_deg": 42.5,
+      "movement_bearing_compass": "СВ",
+      "axis_rotation_deg": 90.0,
+      "tile": "near",
+      "ahead_station": {
+        "name": "CHORNOMORS'KE",
+        "ctry": "UP",
+        "lat": 45.517,
+        "lon": 32.7,
+        "elev_m": "+0010.0",
+        "dist_km_from_odessa": 181.0,
+        "wmo_synop_id": "33924",
+        "icao": null,
+        "usaf_raw": "339240",
+        "source": "synop",
+        "along_km": 0.4,
+        "perp_km": -17.7,
+        "dist_km": 17.7
+      },
+      "behind_station": null,
+      "direction_compass": "ЮВ",
+      "current_target_id": 5,
+      "has_precip": null,
+      "has_lightning": null,
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
+  "target_movement": {
+    "speed_kmh": 25.2,
+    "direction_compass": "В",
+    "cpa_km": 117.1,
+    "eta_min": null,
+    "verdict": "удаляется"
   },
   "target_phase": {
     "label": "безоблачно",
@@ -40,7 +85,7 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-12T03:20:00.000Z"
+        "timestamp": "2026-12-12T03:30:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
@@ -48,7 +93,7 @@
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2026-12-12T03:37:06Z"
+        "timestamp": "2026-12-12T03:52:22Z"
       }
     },
     "votes_confirmed": 0,
@@ -62,8 +107,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-12T03:47:05Z"
+      "timestamp": "2026-12-12T03:52:32Z"
     }
   },
-  "verdict": "CLM отметил цель в 160км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (1468км²) в 121км ЮВ."
+  "verdict": "CLM отметил цель в 117км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (3313км²) в 145км ЮВ (вытянута С-Ю (19°), похоже на фронт)."
 }
