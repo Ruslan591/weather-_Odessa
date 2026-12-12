@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-12T20:17:21Z",
+  "timestamp": "2026-12-12T20:27:29Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-12T19:45:00.000Z",
   "target_id": 1,
@@ -81,16 +81,90 @@
     }
   ],
   "system_suppressed_count": 1,
-  "frontal_tracks": [],
+  "frontal_tracks": [
+    {
+      "track_id": 4091,
+      "first_seen": "2026-12-12T17:15:00.000Z",
+      "last_seen": "2026-12-12T19:45:00.000Z",
+      "points_count": 11,
+      "age_minutes": 150.0,
+      "distance_from_odessa_km": 475.2,
+      "dx_km": -442.46,
+      "dy_km": -173.24,
+      "area_km2": 1312.9,
+      "axis_deg": 66.0,
+      "aspect_ratio": 2.39,
+      "velocity_kmh": 16.4,
+      "movement_bearing_deg": 207.9,
+      "movement_bearing_compass": "ЮЗ",
+      "axis_rotation_deg": 61.0,
+      "tile": "west",
+      "ahead_station": {
+        "name": "PITESTI",
+        "ctry": "RO",
+        "lat": 44.85,
+        "lon": 24.817,
+        "elev_m": "+0315.0",
+        "dist_km_from_odessa": 495.3,
+        "wmo_synop_id": "15373",
+        "icao": null,
+        "usaf_raw": "153730",
+        "source": "synop",
+        "along_km": 10.0,
+        "perp_km": -10.8,
+        "dist_km": 14.7
+      },
+      "behind_station": {
+        "name": "VARFU OMU",
+        "ctry": "RO",
+        "lat": 45.45,
+        "lon": 25.45,
+        "elev_m": "+2509.0",
+        "dist_km_from_odessa": 425.8,
+        "wmo_synop_id": "15280",
+        "icao": null,
+        "usaf_raw": "152800",
+        "source": "synop",
+        "along_km": -71.7,
+        "perp_km": 0.9,
+        "dist_km": 71.7
+      },
+      "direction_compass": "З",
+      "current_target_id": 0,
+      "has_precip": true,
+      "has_lightning": false,
+      "ahead_obs": null,
+      "behind_obs": {
+        "obs_time": "2026-12-12T20:00:00Z",
+        "raw": "15280,2026,12,12,20,00,AAXX 12201 15280 21/00 93110 11156 21175 37371 47894 53005 74943 333 58028 60005 91017 90710 91118==",
+        "temp": -15.6,
+        "station_pressure": 737.1,
+        "sea_pressure": 789.4,
+        "pressure_tendency_code": "3",
+        "pressure_tendency_value": 0.5,
+        "total_cloud_okta": 9,
+        "wind_dir_deg": 310,
+        "wind_speed_ms": 10,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": 49,
+        "present_weather_label": "явление ww=49",
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-12T19:50:00.000Z"
+        "timestamp": "2026-12-12T20:00:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
-        "timestamp": "2026-12-12T19:50:00.000Z"
+        "timestamp": "2026-12-12T20:00:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": null,
@@ -108,7 +182,7 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-12T20:17:06Z"
+      "timestamp": "2026-12-12T20:27:14Z"
     }
   },
   "verdict": "Цель в 92км СЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (140851км²) в 2км СВ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
