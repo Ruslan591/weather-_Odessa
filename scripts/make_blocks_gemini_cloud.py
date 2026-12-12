@@ -244,17 +244,35 @@ def _range_sub(text, unit_pattern, unit_word, allow_decimal=False):
         return f'{n1}-{n2} {w}'
     return pattern.sub(repl, text)
 
-def _dedupe_repeated_units(text, forms):
-    """Схлопывает единицу только в паре "N ед. до/по/и M ед." (с 26 градусов до
-    19 градусов -> с 26 до 19 градусов). Единицы у чисел из разных частей
-    предложения ("ночью 6-7 градусов, днём 2-3 градуса") не трогаем: раньше они
-    вырезались у всех чисел, кроме последнего в предложении."""
+def _dedupe_repeated_units(text, forms, max_gap_words=12):
+    """Единица измерения проговаривается один раз на группу чисел в предложении:
+    "ночью 6-7 градусов тепла, днём 2-3 градуса" -> "ночью 6-7 тепла, днём 2-3 градуса";
+    "ветер 4-6 м/с, порывы до 10 м/с" -> "ветер 4-6, порывы до 10 метров в секунду".
+    Единицу сохраняет последнее число группы. Если до следующего числа с той же
+    единицей больше max_gap_words слов, единица остаётся (число не повисает без неё)."""
     unit_alt = '|'.join(sorted(forms, key=len, reverse=True))
-    num = r'-?\d+(?:[.,]\d+)?(?:-\d+(?:[.,]\d+)?)?'
-    pattern = re.compile(
-        r'(' + num + r')\s+(?:' + unit_alt + r')\b(\s+(?:до|по|и)\s+' + num + r'\s+(?:' + unit_alt + r')\b)'
-    )
-    return pattern.sub(lambda m: m.group(1) + m.group(2), text)
+    pattern = re.compile(r'(-?\d+(?:[.,]\d+)?)(\s+)(' + unit_alt + r')\b')
+
+    def process_sentence(sent):
+        matches = list(pattern.finditer(sent))
+        if len(matches) < 2:
+            return sent
+        out, pos = [], 0
+        for i, m in enumerate(matches):
+            out.append(sent[pos:m.start()])
+            keep = True
+            if i < len(matches) - 1:
+                gap = sent[m.end():matches[i + 1].start()]
+                keep = len(gap.split()) > max_gap_words
+            out.append(m.group(0) if keep else m.group(1))
+            pos = m.end()
+        out.append(sent[pos:])
+        return ''.join(out)
+
+    parts = re.split(r'([.!?]\s+)', text)
+    for i in range(0, len(parts), 2):
+        parts[i] = process_sentence(parts[i])
+    return ''.join(parts)
 
 def preprocess_tts(text):
     # Тире между числами -> дефис; «0…+2» -> «от 0 до плюс 2»
@@ -464,6 +482,8 @@ def preprocess_tts(text):
     text = _dedupe_repeated_units(text, ['градус', 'градуса', 'градусов'])
     text = _dedupe_repeated_units(text, ['метр в секунду', 'метра в секунду', 'метров в секунду'])
     text = _dedupe_repeated_units(text, ['процент', 'процента', 'процентов'])
+    text = _dedupe_repeated_units(text, ['сантиметр', 'сантиметра', 'сантиметров'])
+    text = _dedupe_repeated_units(text, ['миллиметр', 'миллиметра', 'миллиметров'])
 
     # Убираем markdown
     text = re.sub(r'#+\s*', '', text)
