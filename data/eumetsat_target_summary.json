@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-12T07:52:40Z",
+  "timestamp": "2026-12-12T07:57:13Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-12T07:30:00.000Z",
   "target_id": 0,
@@ -24,23 +24,6 @@
   },
   "local_candidates": [
     {
-      "target_id": 0,
-      "area_km2": 66.7,
-      "distance_km": 227.4,
-      "bearing_deg": 304.0,
-      "compass": "СЗ",
-      "elongation_aspect_ratio": 4.17,
-      "elongation_axis_deg": 8.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "плотная/высокая",
-      "has_precip": null,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
-    {
       "target_id": 4,
       "area_km2": 212.2,
       "distance_km": 304.5,
@@ -58,7 +41,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 0,
+  "local_suppressed_count": 1,
   "system_candidates": [
     {
       "target_id": 3,
@@ -99,17 +82,17 @@
         "timestamp": "2026-12-12T07:30:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-12T07:20:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-12T07:30:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-12T07:52:11Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -121,5 +104,5 @@
       "timestamp": "2026-12-12T07:52:27Z"
     }
   },
-  "verdict": "Цель в 227км СЗ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Идёт на СВ со скоростью ~76 км/ч, пройдёт мимо на ≈207км, город, скорее всего, не заденет. Отдельно: система синоптического масштаба (316км²) в 267км Ю."
+  "verdict": "CLM отметил цель в 227км СЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (316км²) в 267км Ю."
 }
