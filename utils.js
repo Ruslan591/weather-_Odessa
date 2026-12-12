@@ -159,21 +159,33 @@ function calcWBGT(ta, tg, tdew){
 /* -------------------------
    Форматирование времени
 ------------------------- */
+/* Дата срока SYNOP (UTC) из YYGGi: день из группы, месяц/год — текущие;
+   если день в будущем относительно сегодняшнего (срок прошлого месяца) — месяц назад. */
+function synopObsDateUTC(day, hourUTC){
+    const now = new Date();
+    let y = now.getUTCFullYear(), m = now.getUTCMonth();
+    if(day > now.getUTCDate() + 1){ m -= 1; if(m < 0){ m = 11; y -= 1; } }
+    return new Date(Date.UTC(y, m, day, hourUTC, 0, 0));
+}
+
+/* Киевское время (EET/EEST — зимой UTC+2, летом UTC+3) по часовому поясу, а не по жёсткому смещению */
+function kyivParts(date){
+    const p = {};
+    new Intl.DateTimeFormat("ru-RU", {
+        timeZone: "Europe/Kyiv", day: "2-digit", month: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(date).forEach(x => { p[x.type] = x.value; });
+    return p;
+}
+
 function localTimeFromSynopYYGGi(yyggi){
     if(!yyggi || yyggi.length < 4) return "-";
     const day  = parseInt(yyggi.slice(0,2), 10);
     const hour = parseInt(yyggi.slice(2,4), 10);
     if(Number.isNaN(day) || Number.isNaN(hour)) return "-";
 
-    const now = new Date();
-    const utcDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), day, hour, 0, 0));
-    const local   = new Date(utcDate.getTime() + 3 * 3600 * 1000); // UTC+3 (летнее время)
-
-    const dd = String(local.getUTCDate()).padStart(2,"0");
-    const mm = String(local.getUTCMonth() + 1).padStart(2,"0");
-    const hh = String(local.getUTCHours()).padStart(2,"0");
-
-    return `${dd}.${mm} ${hh}:00 местное`;
+    const p = kyivParts(synopObsDateUTC(day, hour));
+    return `${p.day}.${p.month} ${p.hour}:00 местное`;
 }
 
 function pastWeatherPeriods(yyggi){
@@ -186,13 +198,9 @@ function pastWeatherPeriods(yyggi){
     const isMain    = [0,6,12,18].includes(hourUTC);
     const intervalH = isMain ? 6 : 3;
 
-    const now    = new Date();
-    const obsUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), day, hourUTC, 0, 0));
+    const obsUTC = synopObsDateUTC(day, hourUTC);
 
-    const toLocal = d => {
-        const l = new Date(d.getTime() + 3 * 3600000);
-        return String(l.getUTCHours()).padStart(2,"0") + ":00";
-    };
+    const toLocal = d => kyivParts(d).hour + ":00";
 
     const w2Start = new Date(obsUTC.getTime() - 1         * 3600000);
     const w1Start = new Date(obsUTC.getTime() - intervalH * 3600000);
