@@ -1,1 +1,1 @@
-{"task_id": "replay-start-1212", "cmd": "cd /opt/weather-tg && rm -f /tmp/replay.exit && (nohup sh -c 'python3 weather_tg_video.py --replay auto_20261212_2303_radio --send > /tmp/replay.out 2>&1; echo EXIT=$? > /tmp/replay.exit' >/dev/null 2>&1 &); sleep 1; echo started", "timeout": 30}
+{"task_id": "replay-poll-1212", "cmd": "sleep 150; cat /tmp/replay.exit 2>/dev/null; tail -n 3 /tmp/replay.out", "timeout": 200}
