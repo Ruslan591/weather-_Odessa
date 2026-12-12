@@ -30,6 +30,7 @@ import html
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
@@ -1542,6 +1543,19 @@ def main():
             cap += digest_meta["fb"]
         digest_meta["caption"] = "\n".join(cap)
 
+    # 8г. пробное видео регулярной сводки: только в служебный канал, основной канал и состояние не трогаем
+    if "--radio-video-test" in args:
+        adm = env.get("WEATHER_TG_ADMIN_CHAT_ID")
+        if not (radio_done and digest_idx is not None and digest_idx < len(messages) and adm):
+            log("пробное видео сводки: нет радио-выпуска или WEATHER_TG_ADMIN_CHAT_ID")
+            return 2
+        import weather_tg_video as vid
+        txt_ = messages[digest_idx][0]
+        ok_ = vid.send_issue_video(env, txt_, vid.review_parts(txt_), hours, lnow, True, log, chat=adm,
+                                   title="пробное видео: " + re.sub(r"<[^>]+>", "", txt_.split("\n")[0]).replace("🎙", "").strip(), kind="radio", now=now)
+        log("пробное видео сводки: %s" % ok_)
+        return 0 if ok_ else 3
+
     # 9. вывод и отправка
     if dry:
         print("--- станции (%d из %d онлайн) ---" % (len(ok), len(STATIONS)))
@@ -1573,6 +1587,14 @@ def main():
             log("отправлено: " + t.split("\n")[0][:80])
         else:
             log("НЕ отправлено: " + t.split("\n")[0][:80])
+    if radio_done and digest_idx is not None and digest_idx < len(messages) and ai.env_flag("CHANNEL_VIDEO_RADIO"):
+        try:   # видео к регулярной сводке ГМЦ (после текста); выключатель CHANNEL_VIDEO_RADIO=true; сбой видео текст не затрагивает
+            import weather_tg_video as vid
+            txt_ = messages[digest_idx][0]
+            vid.send_issue_video(env, txt_, vid.review_parts(txt_), hours, lnow, messages[digest_idx][1], log,
+                                 title=re.sub(r"<[^>]+>", "", txt_.split("\n")[0]).replace("🎙", "").strip(), kind="radio", now=now)
+        except Exception as e:
+            log("видео сводки: сбой %s: %s" % (type(e).__name__, str(e)[:160]))
     notify_models(env, lnow.strftime("%H:%M"))
     try:
         import weather_tg_usage as usg   # раз в сутки отчёт по расходу Gemini в служебный канал (если задан WEATHER_TG_ADMIN_CHAT_ID)
