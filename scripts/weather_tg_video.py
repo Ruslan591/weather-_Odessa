@@ -1130,6 +1130,7 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         if len(hday) < 6:
             raise RuntimeError("мало часов прогноза для графиков (%d)" % len(hday))
         data = facts_from(hday, extra, d, head, dstr)
+        data["label"] = "СВОДКА"
     else:
         a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
         b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
@@ -1172,6 +1173,106 @@ def tg_send_video(env, chat, path, caption, silent, duration=None):
         return "HTTP %s %s" % (e.code, e.read()[:160].decode("utf-8", "replace"))
     except Exception as e:
         return type(e).__name__
+
+
+WL_SEC = {"intro": 4.5, "temp": 6.0, "wind": 6.0, "rain": 6.0, "sky": 6.0, "press": 6.0, "sea": 9.0}
+WL_ORDER = ["temp", "wind", "rain", "sky", "press", "sea"]
+WL_Y = 330   # верх панели в кадре (под панелью ряд плашек-тем)
+WL_MUSIC_VOL = 0.6
+
+
+def render_wordless(out, shown, data, log=print):
+    """Ролик без озвучки и бегущего текста: только панели и музыка. Длительность сцен фиксированная, внизу ряд плашек-тем с подсветкой текущей."""
+    sea = sea_facts(shown)
+    pnow, pkind = precip_facts(shown)
+    data["sea"], data["precip_now"], data["precip_kind"] = sea, pnow, pkind
+    skip = set(data.get("skip") or [])
+    topics = [t for t in WL_ORDER if t not in skip and (t != "sea" or sea)]
+    scenes, t0 = [], 0.0
+    for tp in ["intro"] + topics:
+        scenes.append({"t0": t0, "t1": t0 + WL_SEC[tp], "topic": tp, "day": 0})
+        t0 += WL_SEC[tp]
+    tail = 1.2
+    total = t0
+    vid_len = total + tail
+    log("видео без слов: %.1f с, сцены: %s" % (vid_len, ", ".join("%s %.0f–%.0f" % (s["topic"], s["t0"], s["t1"]) for s in scenes)))
+    objs = [Scene(s["topic"], data) for s in scenes]
+    for o_, s_ in zip(objs, scenes):
+        o_.dur = s_["t1"] - s_["t0"]
+    starts = [s["t0"] for s in scenes]
+    seen = {}
+    for s in scenes:
+        seen.setdefault(s["topic"], s["t0"])
+    base = make_base()
+    base_stage = base.crop((0, STAGE_Y, W, STAGE_Y + STAGE_H))
+    music = next((m for m in MUSIC_GLOB if os.path.exists(m)), None)
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-"]
+    if music:
+        cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex", "[1:a]volume=%.2f,afade=t=in:d=0.8,afade=t=out:st=%.2f:d=1.6[a]" % (WL_MUSIC_VOL, vid_len - 1.6), "-map", "0:v", "-map", "[a]"]
+    else:
+        cmd += ["-an"]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p"] + (["-c:a", "aac", "-b:a", "160k"] if music else []) + ["-t", "%.2f" % vid_len, "-movflags", "+faststart", out]
+    ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    pills = [t for t in topics]
+    pw, ph, pgap = 320, 92, 20
+    nfr = int(vid_len * FPS)
+    for fi in range(nfr):
+        t = fi / FPS
+        si = max(0, bisect.bisect_right(starts, t) - 1)
+        sc = scenes[si]
+        tl = t - sc["t0"]
+        p = ease(tl / min(ANIM, max(0.6, (sc["t1"] - sc["t0"]) * 0.8)))
+        stage = base_stage.copy()
+        objs[si].draw(stage, tl, p)
+        if si > 0 and tl < CROSS:
+            prev = base_stage.copy()
+            objs[si - 1].draw(prev, 99, 1.0)
+            stage = Image.blend(prev, stage, ease(tl / CROSS))
+        if sc["topic"] != "intro":
+            draw_chips(ImageDraw.Draw(stage, "RGBA"), data["chips"], t, seen, sc["topic"])
+        frame = base.copy()
+        frame.paste(stage, (0, WL_Y))
+        d = ImageDraw.Draw(frame, "RGBA")
+        # ряд плашек-тем: текущая подсвечена, пройденные слабее, будущие тусклые
+        for k, tp in enumerate(pills):
+            c, r = k % 3, k // 3
+            x0 = 40 + c * (pw + pgap)
+            y0 = 1390 + r * (ph + pgap)
+            col = TOPIC_COLOR[tp]
+            on = sc["topic"] == tp
+            done = seen[tp] < sc["t0"] and not on
+            rounded(d, [x0, y0, x0 + pw, y0 + ph], 28, fill=col + ((70 if on else (34 if done else 12)),), outline=col + ((255 if on else (150 if done else 70)),), width=5 if on else 2)
+            d.text((x0 + pw / 2, y0 + ph / 2), TOPIC_LABEL[tp], font=F(34, True), fill=(255, 255, 255, 255) if on else (col + ((220 if done else 120),)), anchor="mm")
+        # общий прогресс
+        d.rounded_rectangle([40, 1700, W - 40, 1708], 4, fill=(255, 255, 255, 30))
+        d.rounded_rectangle([40, 1700, 40 + (W - 80) * min(1.0, t / total), 1708], 4, fill=C_INTRO + (230,))
+        try:
+            ff.stdin.write(frame.tobytes())
+        except BrokenPipeError:
+            break
+        if fi % (FPS * 10) == 0:
+            log("видео без слов: кадр %d из %d" % (fi, nfr))
+    ff.stdin.close()
+    ff.wait()
+    log("видео без слов: готово %s, %.1f МБ, %.1f с" % (out, os.path.getsize(out) / 1e6, vid_len))
+    return out, total
+
+
+def send_wordless(env, text, parts, hours, ln, log, chat, now=None):
+    """Пробный ролик без слов в служебный канал. Gemini не нужен."""
+    import shutil
+    tmpd = tempfile.mkdtemp(prefix="wtgvid_")
+    try:
+        shown, spoken, data = prepare_issue(text, parts, hours, ln, log, kind="radio", now=now)
+        out, total = render_wordless(os.path.join(tmpd, "episode.mp4"), shown, data, log)
+        ok = tg_send_video(env, chat, out, "🎬 <b>Пробный ролик без слов</b>", True, duration=total)
+        log("видео без слов: отправлено: %s" % ok)
+        return ok is True
+    except Exception as e:
+        log("видео без слов: сбой %s: %s" % (type(e).__name__, str(e)[:160]))
+        return False
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
 
 
 FIX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "video_fixtures")
@@ -1343,6 +1444,16 @@ if __name__ == "__main__":
         src, dst = a[a.index("--pin") + 1], a[a.index("--pin") + 2]
         os.rename(os.path.join(FIX_DIR, src), os.path.join(FIX_DIR, "pin_" + dst))
         print("закреплено: pin_" + dst)
+    elif "--wordless-replay" in a:   # ролик без слов из сохранённого (данные те же, что были в выпуске)
+        import pickle
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import weather_tg_channel as ch
+        nm = a[a.index("--wordless-replay") + 1]
+        fx = pickle.load(open(os.path.join(FIX_DIR, nm, "fixture.pkl"), "rb"))
+        tmp_ = tempfile.mkdtemp(prefix="wtgvid_")
+        o_, tot_ = render_wordless(os.path.join(tmp_, "episode.mp4"), fx["shown"], fx["data"], print)
+        env_ = ch.load_env()
+        print("отправлено:", tg_send_video(env_, env_.get("WEATHER_TG_ADMIN_CHAT_ID"), o_, "🎬 <b>Пробный ролик без слов</b>", True, duration=tot_) if "--send" in a else "не отправляли")
     elif "--replay" in a:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         sys.exit(replay(a[a.index("--replay") + 1], "--send" in a))
