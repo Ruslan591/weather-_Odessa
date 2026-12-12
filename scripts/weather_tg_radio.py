@@ -800,7 +800,7 @@ def bulletin(c):
     rng = c.get("rng") or random.Random()
     sy = c["sy"]
     term = c["term"]
-    out = ["🎙 <b>Сводка погоды в Одессе | %s</b>" % hhmm(term), "По данным Гидрометцентра Чёрного и Азовского морей.", ""]
+    out = ["🎙 <b>Сводка погоды в Одессе | %s</b>" % hhmm(term), ""]   # источники указаны в описании канала (решение пользователя 13.12)
     # --- сейчас
     kind, ptxt = now_precip(sy)
     sky = sky_phrase(sy)
