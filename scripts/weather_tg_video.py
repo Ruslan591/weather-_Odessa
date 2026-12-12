@@ -279,6 +279,8 @@ class Scene:
     # --- осадки
     def precip(self, d, tl, kind):
         """Живые осадки поверх сетки: капли (косые штрихи) или снежинки (дрейфуют), фон области графика. Частицы считаются один раз."""
+        if self.data.get("past"):   # факт за прошедшее время: падающих капель быть не должно, осадки уже закончились
+            return
         x0, y0, x1, y1 = 110, 284, 1010, 662
         hgt = y1 - y0
         if "parts" not in self.cache:
@@ -304,7 +306,7 @@ class Scene:
         tot = sum(r)
         wet = tot >= 0.5
         now_kind = D.get("precip_now")   # «rain» или «snow», если в тексте осадки идут прямо сейчас
-        if not wet and now_kind:   # прогноз почти сухой, но осадки идут: не показывать «осадков нет», пока они идут
+        if not wet and now_kind and not D.get("past"):   # прогноз почти сухой, но осадки идут: не показывать «осадков нет», пока они идут
             self.head(d, TOPIC_LABEL["rain"], "<0,5", "мм", "осадки идут · за ближайшие %d ч" % len(r), C_RAIN, p)
             self.precip(d, tl, now_kind)
             return
@@ -360,11 +362,31 @@ class Scene:
     def s_sea(self, img, d, tl, p):
         S = self.data["sea"]
         cm, sst, wind = S.get("wave_cm"), S.get("sst"), S.get("wind")
-        if cm is not None:
-            big = fnum(lerp(0, cm, p)) if cm < 100 else fnum(lerp(0, cm / 100.0, p), 1)
-            self.head(d, TOPIC_LABEL["sea"], big, "см" if cm < 100 else "м", "высота волн" + ((" · вода %s°" % fsea(sst)) if sst is not None else ""), C_SEA, p)
-        else:
-            self.head(d, TOPIC_LABEL["sea"], fsea(lerp(0, sst, p)), "°", "температура морской воды", C_SEA, p)
+        # большое значение по очереди: ветер, волны, вода (в порядке, как в тексте абзаца), смена плавным перекрытием
+        items = [k for k in S.get("order", ["wave", "sst", "wind"]) if (k == "wave" and cm is not None) or (k == "sst" and sst is not None) or (k == "wind" and wind is not None)]
+        n = len(items)
+        slot = max(1.2, getattr(self, "dur", 9.0) / n)
+        idx = min(n - 1, int(tl / slot))
+        ph = tl - idx * slot
+        wsub = "ветер у моря"
+
+        def draw_item(k, fill_p, alpha):
+            lay = Image.new("RGBA", (W, 262), (0, 0, 0, 0))
+            ld = ImageDraw.Draw(lay, "RGBA")
+            if k == "wave":
+                big = fnum(lerp(0, cm, fill_p)) if cm < 100 else fnum(lerp(0, cm / 100.0, fill_p), 1)
+                self.head(ld, "ВОЛНЫ", big, "см" if cm < 100 else "м", "высота волн", C_SEA, fill_p)
+            elif k == "sst":
+                self.head(ld, "ВОДА", fsea(lerp(0, sst, fill_p)), "°", "температура морской воды", C_SEA, fill_p)
+            else:
+                self.head(ld, "ВЕТЕР", fnum(lerp(0, wind, fill_p)), "м/с", wsub, C_WIND, fill_p)
+            if alpha < 1:
+                lay.putalpha(lay.getchannel("A").point(lambda v: int(v * alpha)))
+            img.paste(lay, (0, 0), lay)
+        a_in = ease(min(1.0, ph / 0.35))
+        if idx > 0 and ph < 0.35:   # предыдущее значение гаснет, новое проявляется
+            draw_item(items[idx - 1], 1.0, 1 - a_in)
+        draw_item(items[idx], ease(min(1.0, ph / 0.8)) if idx > 0 else p, a_in if idx > 0 else 1.0)
         q = ease(p * 1.4)
         bx0, bx1, by0, by1 = 110, 880, 290, 640            # окно воды (координаты панели)
         bw, bh = bx1 - bx0, by1 - by0
@@ -626,7 +648,12 @@ def sea_facts(paras):
     m = re.search(r"(\d+(?:[.,]\d+)?)\s*м/с", sp)
     if m:
         out["wind"] = float(m.group(1).replace(",", "."))
-    return out or None
+    pos = {"wind": sp.find("м/с"), "wave": sp.lower().find("волн"), "sst": sp.lower().find("воды")}
+    out["order"] = [k for k, _ in sorted(((k, v) for k, v in pos.items() if v >= 0 and k in out or (k == "wave" and "wave_cm" in out and v >= 0)), key=lambda kv: kv[1])]
+    for k in ("wave", "sst", "wind"):   # величины, которых нет в абзаце, добавляем в конец
+        if (k == "wave" and "wave_cm" in out or k in out) and k not in out["order"]:
+            out["order"].append(k)
+    return out if len(out) > 1 else None
 
 
 def precip_facts(paras):
@@ -748,6 +775,8 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     def day_data(k):
         return data if k == 0 or k > len(alts) else alts[k - 1]
     objs = [Scene(s["topic"], day_data(s.get("day", 0))) for s in scenes]
+    for o_, s_ in zip(objs, scenes):
+        o_.dur = s_["t1"] - s_["t0"]
     starts = [s["t0"] for s in scenes]
     seen = {}   # день -> {тема: время первого показа}
     for s in scenes:
