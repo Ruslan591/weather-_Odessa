@@ -1123,6 +1123,21 @@ def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False, wet_gr
                            "alerts": forecast_block(hours, ro, fo, raining, now, peak)})
 
 
+def spawn_video_job(txt, silent, lnow, hours, now, chat=None):
+    """Видео к сводке собирается в отдельном процессе (рендер около 4 минут не должен держать блокировку канала).
+    Задание кладётся в pickle, процесс weather_tg_video.py --job сам ждёт очереди (video.lock), собирает и отправляет ролик."""
+    import pickle
+    import subprocess
+    import weather_tg_video as vid
+    jf = os.path.join(BASE, "video_job_%s.pkl" % lnow.strftime("%Y%m%d_%H%M%S"))
+    with open(jf, "wb") as f_:
+        pickle.dump({"text": txt, "parts": vid.review_parts(txt), "hours": hours, "ln": lnow, "silent": silent, "chat": chat,
+                     "title": re.sub(r"<[^>]+>", "", txt.split("\n")[0]).replace("🎙", "").strip(), "kind": "radio", "now": now}, f_)
+    subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "weather_tg_video.py"), "--job", jf],
+                     stdout=open(os.path.join(BASE, "video_job.log"), "a"), stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+    return jf
+
+
 def build_digest(ok, raining, gusty, sy, hours, ro, fo, now, official, epi=None, peak=None):
     lnow = now.astimezone(KYIV)
     L = ["📋 <b>Сводка по Одессе, %s</b>" % lnow.strftime("%H:%M")]
@@ -1551,6 +1566,9 @@ def main():
             return 2
         import weather_tg_video as vid
         txt_ = messages[digest_idx][0]
+        if "--bg" in args:   # пробный запуск боевого пути: фоновое задание, ролик уйдёт в служебный канал
+            log("пробное видео: фоновое задание %s" % spawn_video_job(txt_, True, lnow, hours, now, chat=adm))
+            return 0
         if "--wordless" in args:   # пробный ролик без озвучки, только музыка (Gemini не нужен)
             ok_ = vid.send_wordless(env, txt_, vid.review_parts(txt_), hours, lnow, log, adm, now=now)
             return 0 if ok_ else 3
@@ -1592,10 +1610,8 @@ def main():
             log("НЕ отправлено: " + t.split("\n")[0][:80])
     if radio_done and digest_idx is not None and digest_idx < len(messages) and ai.env_flag("CHANNEL_VIDEO_RADIO"):
         try:   # видео к регулярной сводке ГМЦ (после текста); выключатель CHANNEL_VIDEO_RADIO=true; сбой видео текст не затрагивает
-            import weather_tg_video as vid
-            txt_ = messages[digest_idx][0]
-            vid.send_issue_video(env, txt_, vid.review_parts(txt_), hours, lnow, messages[digest_idx][1], log,
-                                 title=re.sub(r"<[^>]+>", "", txt_.split("\n")[0]).replace("🎙", "").strip(), kind="radio", now=now)
+            spawn_video_job(messages[digest_idx][0], messages[digest_idx][1], lnow, hours, now)
+            log("видео сводки: задание отдано фоновому процессу")
         except Exception as e:
             log("видео сводки: сбой %s: %s" % (type(e).__name__, str(e)[:160]))
     notify_models(env, lnow.strftime("%H:%M"))
