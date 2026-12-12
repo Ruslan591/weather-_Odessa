@@ -952,6 +952,14 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         if now is None:
             now = ln.astimezone(timezone.utc)
         data = review_data(kind, head, now, hours, extra, log, st)
+    elif kind == "radio":   # регулярная сводка ГМЦ: панели по прогнозу Ансамбля на ближайшие 12 часов
+        a = ln.replace(minute=0, second=0, microsecond=0)
+        b = a + timedelta(hours=12)
+        d = iss.dayfc(hours, a, b)
+        hday = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
+        if len(hday) < 6:
+            raise RuntimeError("мало часов прогноза для графиков (%d)" % len(hday))
+        data = facts_from(hday, extra, d, head, dstr)
     else:
         a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
         b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
