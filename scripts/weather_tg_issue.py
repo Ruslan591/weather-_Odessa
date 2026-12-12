@@ -582,7 +582,7 @@ def build_evening(st, hours, now, hist):
         lines.append(sl)
     # цифра дня: число + понятный масштаб
     if g >= 12:
-        lines.append("🔢 Цифра дня: %s м/с (около %s км/ч), сильнейший порыв за сутки." % (ch.f1(g), ch.f0(g * 3.6)))
+        lines.append("🔢 Цифра дня: %s м/с (около %s км/ч), %s порыв за сутки." % (ch.f1(g), ch.f0(g * 3.6), "сильнейший" if g >= 25 else "самый сильный"))   # «сильнейший» только от 25 м/с (решение пользователя 12.12)
     elif had_rain and rain_max[1] >= 1.0:
         lines.append("🔢 Цифра дня: %s мм, столько осадков выпало за сутки." % mm_txt(rain_max[1]))
     elif dfy is not None and abs(dfy) >= 2.0:
