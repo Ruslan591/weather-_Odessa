@@ -492,12 +492,14 @@ function renderMarineChart(times, cfg){
     // Третья карточка: зависит от типа параметра
     let thirdCard = "";
     if(cfg.key === "wave" || cfg.key === "swell"){
-        const waveLabel = max < 0.1 ? "Штиль" : max < 0.5 ? "Рябь" :
-                          max < 1.25 ? "Слабое волнение" : max < 2.5 ? "Умеренное" :
-                          max < 4.0 ? "Значительное" : "Сильное волнение";
-        const waveColor = max < 0.1 ? "#55efc4" : max < 0.5 ? "#74b9ff" :
-                          max < 1.25 ? "#00cec9" : max < 2.5 ? "#fdcb6e" :
-                          max < 4.0 ? "#ff9f5c" : "#ff4d4d";
+        // Единая шкала для прибойной зоны и видимой акватории (как в видео, ТГ-канале):
+        // до 10 см штиль · 10–30 лёгкая рябь · 30–50 небольшие · 50–100 заметные (видимая волна) · >1 м шторм · >2 м сильный шторм
+        const waveLabel = max < 0.1 ? "Штиль" : max < 0.3 ? "Лёгкая рябь" :
+                          max < 0.5 ? "Небольшие волны" : max <= 1.0 ? "Заметные волны" :
+                          max <= 2.0 ? "Шторм" : "Сильный шторм";
+        const waveColor = max < 0.1 ? "#55efc4" : max < 0.3 ? "#74b9ff" :
+                          max < 0.5 ? "#00cec9" : max <= 1.0 ? "#fdcb6e" :
+                          max <= 2.0 ? "#ff9f5c" : "#ff4d4d";
         thirdCard = `<div class="fc-stat-card">
             <div class="fc-stat-label">Состояние</div>
             <div class="fc-stat-value" style="color:${waveColor};font-size:11px;">${waveLabel}</div>
