@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-12T14:20:00.000Z",
+  "timestamp": "2026-12-12T14:30:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -12,78 +12,68 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 141.8,
+  "speed_kmh": 155.3,
   "direction_compass": "СВ",
-  "bearing_deg": 43.5,
+  "bearing_deg": 42.3,
   "frame_pairs_used": 5,
-  "acceleration_kmh": 22.6,
-  "turning_deg": -1.4,
+  "acceleration_kmh": 41.3,
+  "turning_deg": -1.1,
   "acceleration_verdict": "ускоряется",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 84.5,
-      "bearing_deg": 42.0,
+      "distance_km": 102.4,
+      "bearing_deg": 41.0,
       "compass": "СВ"
     },
     "60min": {
-      "distance_km": 182.6,
-      "bearing_deg": 42.0,
+      "distance_km": 229.7,
+      "bearing_deg": 41.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 419.6,
+      "distance_km": 558.6,
       "bearing_deg": 41.0,
       "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
-    0.339,
-    0.259,
-    0.228,
-    0.191,
+    0.386,
+    0.302,
     0.273,
-    0.308
+    0.321,
+    0.355,
+    0.463
   ],
-  "area_trend_delta": -0.031,
+  "area_trend_delta": 0.077,
   "area_trend_verdict": "без существенных изменений",
   "mean_brightness_over_time": [
-    164.5,
     162.3,
     159.5,
     158.1,
     158.6,
-    160.2
+    160.2,
+    164.4
   ],
-  "brightness_trend_delta": -4.3,
+  "brightness_trend_delta": 2.1,
   "station_state": "variable",
-  "station_area_fraction": 0.188,
+  "station_area_fraction": 0.315,
   "cloud_mass_distance_km": null,
   "cloud_mass_contrast_sigma": 0.64,
   "cloud_mass_verdict": "значимой облачной массы в поле зрения нет (кадр однородный)",
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": false,
-    "target_id": 0,
-    "target_area_km2": 121.4,
-    "roi_contrast_sigma": -2.78,
-    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
+    "confirmed": null,
+    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
   },
   "system_analysis_all": [
     {
-      "target_id": 1,
-      "available": true,
-      "roi_contrast_sigma": -2.19,
-      "confirmed": false
-    }
-  ],
-  "local_analysis_all": [
-    {
       "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": -2.78,
+      "roi_contrast_sigma": -2.11,
       "confirmed": false
     }
   ],
+  "local_analysis_all": [],
   "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
 }
