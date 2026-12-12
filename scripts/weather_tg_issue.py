@@ -230,7 +230,8 @@ def rain_phrase(d):
     gs = d["groups"][:2]
     per = " и ".join("%s–%s" % (hhmm(g["first"]), hhmm(g["last"])) if (g["last"] - g["first"]) >= timedelta(hours=2)
                      else "около %s" % hhmm(g["last"] - timedelta(minutes=30)) for g in gs)
-    kind = "небольшой %s" % w if d["rain"] < 1.0 else (w if d["rain"] < 5.0 else "сильный %s" % w)
+    peak = max(g["peak"] for g in d["groups"])
+    kind = "небольшой %s" % w if d["rain"] < 1.0 else ("сильный %s" % w if (peak >= 4.0 or d["rain"] >= 15.0) else w)
     return "%s %s, всего ~%s мм" % (kind, per, mm_txt(d["rain"]))
 
 
@@ -356,12 +357,23 @@ def sea_pro(sea):
 
 
 # ---------- утренний выпуск ----------
-def morning_headline(rng, d, fo, rain_txt):
+def rain_headline(rng, d, now):
+    """Заголовок про осадки: начало/конец первой группы, а не «придёт около <конец>»."""
+    w = precip_word(d)
+    g = d["groups"][0]
+    start, end = g["first"], g["last"]
+    if (end - start) >= timedelta(hours=2):
+        if start <= now + timedelta(hours=1):
+            return pick(rng, ["Сегодня без зонта не обойтись", "%s с утра, закончится около %s" % (w.capitalize(), hhmm(end))])
+        return pick(rng, ["Сегодня без зонта не обойтись", "%s начнётся около %s" % (w.capitalize(), hhmm(start))])
+    return pick(rng, ["Сегодня без зонта не обойтись", "%s около %s" % (w.capitalize(), hhmm(end - timedelta(minutes=30)))])
+
+
+def morning_headline(rng, d, fo, rain_txt, now=None):
     if fo and fo["kind"] == "cold":
         return pick(rng, ["Холодный фронт идёт на Одессу", "К вечеру Одессу накроет холодный фронт"])
     if rain_txt and d["rain"] >= 0.5:
-        first = d["groups"][0]
-        return pick(rng, ["Сегодня без зонта не обойтись", "%s придёт около %s" % (precip_word(d).capitalize(), hhmm(first["last"] - timedelta(minutes=30)))])
+        return rain_headline(rng, d, now or datetime.now(timezone.utc))
     if d["gmax"] and d["gmax"]["G"] >= 12:
         return "Ветреный день: порывы до %s м/с" % ch.f0(d["gmax"]["G"])
     if d["fog"]:
@@ -437,7 +449,7 @@ def build_morning(st, hours, now, ist=None):
     h20 = near(hours, a + timedelta(hours=13))
     wmx = d["wmax"]["W"] if d["wmax"] else 0
     f_cold = feels(min(h8["T"], d["tmax"]), h8["W"] if h8["W"] is not None else wmx)
-    lines = ["🌅 <b>%s</b>" % esc(morning_headline(rng, d, fo, rain_txt)),
+    lines = ["🌅 <b>%s</b>" % esc(morning_headline(rng, d, fo, rain_txt, now)),
              "<i>%s</i>" % date_ru(ln), "",
              esc(morning_lead(rng, d, fo, rain_txt)), "",
              "🌡 Утром %s°, днём до %s°, вечером %s°." % (tv(h8["T"]), tv(d["tmax"]), tv(h20["T"] if h20 else None))]
@@ -457,13 +469,13 @@ def build_morning(st, hours, now, ist=None):
         lines.append("💨 Порывы до %s м/с около %s." % (ch.f0(d["gmax"]["G"]), hhmm(d["gmax"]["dt"])))
     if night:
         if night["spread"] >= 1.5:
-            lines.append("🌙 Ночью между районами разница %s °C: %s — %s°, %s — %s°." % (
+            lines.append("🌙 Прошедшей ночью между районами разница %s °C: %s — %s°, %s — %s°." % (
                 ch.f1(night["spread"]), esc(night["warm"][1]), tv(night["warm"][0], 1), esc(night["cold"][1]), tv(night["cold"][0], 1)))
         else:
-            lines.append("🌙 Ночью по городу около %s°." % tv(night["city"]))
+            lines.append("🌙 Прошедшей ночью по городу было около %s°." % tv(night["city"]))
         far = [x for x in night.get("suburb", []) if abs(x[0] - night["city"]) >= 1.0]
         if far:
-            lines.append("🏘 В пригороде ночью: %s." % ", ".join("%s %s°" % (esc(n), tv(m, 1)) for m, n in far))
+            lines.append("🏘 В пригороде прошедшей ночью: %s." % ", ".join("%s %s°" % (esc(n), tv(m, 1)) for m, n in far))
     sea = sea_facts(now)
     sl = sea_line(sea)
     if sl:
