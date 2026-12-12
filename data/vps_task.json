@@ -1,1 +1,1 @@
-{"task_id": "radio-vid-poll-3-1212", "cmd": "sleep 40; cat /tmp/radio_vid.exit 2>/dev/null; tail -c 600 /tmp/radio_vid.out | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "radio-vid-poll-x1-1212", "cmd": "cat /tmp/radio_vid.exit 2>/dev/null; ps aux | grep -c '[r]adio-video-test'; tail -c 700 /tmp/radio_vid.out | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 40}
