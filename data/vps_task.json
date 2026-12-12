@@ -1,1 +1,1 @@
-{"task_id": "sfpg_1797028569", "cmd": "cat /tmp/v12_out.txt | iconv -c -f UTF-8 -t UTF-8", "timeout": 30}
+{"task_id": "rob1_1797037661", "cmd": "curl -s -o /tmp/trend_4h_robust.py https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/trend_4h_robust.py && rm -f /tmp/rob_out.txt && (nohup sh -c 'python3 -W ignore /tmp/trend_4h_robust.py 3300 >> /tmp/rob_out.txt 2>&1; echo ALLDONE >> /tmp/rob_out.txt' > /dev/null 2>&1 &); sleep 1; echo started", "timeout": 60}
