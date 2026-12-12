@@ -35,8 +35,9 @@ MUSIC_GLOB = ["/opt/weather-pipeline/repo/data/audio/Paper Cup Afternoon.mp3", "
 MUSIC_VOL = 0.11
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
-TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO}
-TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА"}
+C_SEA = (70, 205, 220)
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA}
+TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ"}
 
 
 # ---------------------------------------------------------------- шрифты и мелочи
@@ -81,6 +82,12 @@ def grad(y):
 def fnum(v, nd=0):
     s = ("%.*f" % (nd, v)).replace(".", ",")
     return s.replace("-", "−")
+
+
+def fsea(v):
+    """Температура воды с десятой: +4,1 / −0,5."""
+    v = round(v, 1)
+    return ("+" if v > 0 else ("−" if v < 0 else "")) + ("%.1f" % abs(v)).replace(".", ",")
 
 
 def ftemp(v):
@@ -270,15 +277,42 @@ class Scene:
         # беговая стрелка направления не нужна: только порывы
 
     # --- осадки
+    def precip(self, d, tl, kind):
+        """Живые осадки поверх сетки: капли (косые штрихи) или снежинки (дрейфуют), фон области графика. Частицы считаются один раз."""
+        x0, y0, x1, y1 = 110, 284, 1010, 662
+        hgt = y1 - y0
+        if "parts" not in self.cache:
+            rg = random.Random(7)
+            n = 70 if kind == "snow" else 95
+            self.cache["parts"] = [(rg.uniform(0, x1 - x0), rg.uniform(0, hgt), rg.uniform(0.7, 1.3), rg.uniform(0.6, 1.0), rg.uniform(0, 6.28)) for _ in range(n)]
+        a_in = min(1.0, tl / 0.6)
+        for px, py, sp, sz, ph in self.cache["parts"]:
+            if kind == "snow":
+                y = (py + tl * 70 * sp) % hgt
+                x = x0 + (px + 26 * math.sin(tl * 1.2 * sp + ph)) % (x1 - x0)
+                r_ = 3 + 4 * sz
+                d.ellipse([x - r_, y0 + y - r_, x + r_, y0 + y + r_], fill=(235, 245, 255, int(170 * a_in * sz)))
+            else:
+                y = (py + tl * 520 * sp) % hgt
+                x = x0 + (px + y * 0.16) % (x1 - x0)
+                ln = 22 + 22 * sz
+                d.line([(x, y0 + y), (x - ln * 0.16, y0 + y - ln)], fill=C_RAIN + (int(150 * a_in * sz),), width=3)
+
     def s_rain(self, img, d, tl, p):
         D = self.data
         r = D["R"]
         tot = sum(r)
         wet = tot >= 0.5
+        now_kind = D.get("precip_now")   # «rain» или «snow», если в тексте осадки идут прямо сейчас
+        if not wet and now_kind:   # прогноз почти сухой, но осадки идут: не показывать «осадков нет», пока они идут
+            self.head(d, TOPIC_LABEL["rain"], "<0,5", "мм", "осадки идут · за ближайшие %d ч" % len(r), C_RAIN, p)
+            self.precip(d, tl, now_kind)
+            return
         if wet:
             self.head(d, TOPIC_LABEL["rain"], fnum(lerp(0, tot, p), 1 if tot < 10 else 0), "мм", ("осадки за " + D.get("per", "день") + (" · максимум в %s" if not D.get("past") else " · пик в %s")) % hhmm(D["hours"][r.index(max(r))]), C_RAIN, p)
             vmax = max(2, int(math.ceil(max(r) / 2.0)) * 2)
             axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_RAIN, ticks=2 if vmax <= 4 else 4, bars=True)
+            self.precip(d, tl, D.get("precip_kind", "rain"))
             n = len(r)
             bw = (CH_X1 - CH_X0) / n
             for i, v in enumerate(r):
@@ -321,6 +355,65 @@ class Scene:
             i = ps.index(min(ps))
             px = CH_X0 + (CH_X1 - CH_X0) * i / (len(ps) - 1)
             d.text((px, CH_Y0 + y_at(dense, px - CH_X0) + 42), fnum(min(ps)), font=F(34, True), fill=(255, 255, 255), anchor="mm")
+
+    # --- море: бегущие волны, шкала высоты, температура воды и ветер
+    def s_sea(self, img, d, tl, p):
+        S = self.data["sea"]
+        cm, sst, wind = S.get("wave_cm"), S.get("sst"), S.get("wind")
+        if cm is not None:
+            big = fnum(lerp(0, cm, p)) if cm < 100 else fnum(lerp(0, cm / 100.0, p), 1)
+            self.head(d, TOPIC_LABEL["sea"], big, "см" if cm < 100 else "м", "высота волн" + ((" · вода %s°" % fsea(sst)) if sst is not None else ""), C_SEA, p)
+        else:
+            self.head(d, TOPIC_LABEL["sea"], fsea(lerp(0, sst, p)), "°", "температура морской воды", C_SEA, p)
+        q = ease(p * 1.4)
+        bx0, bx1, by0, by1 = 110, 880, 290, 640            # окно воды (координаты панели)
+        bw, bh = bx1 - bx0, by1 - by0
+        reg = img.crop((bx0, by0, bx1, by1))
+        rd = ImageDraw.Draw(reg, "RGBA")
+        amp = (min(44, 8 + 0.22 * cm) if cm is not None else 16) * q
+        sp = 0.7 + 0.1 * (wind if wind is not None else 3)
+        base_y = 130
+        for k, (lam, al, col, off, dr) in enumerate(((520, 80, (40, 140, 190), 0, 1.0), (340, 110, (55, 175, 210), 34, -1.2), (240, 150, C_SEA, 70, 1.5))):
+            pts = []
+            for x in range(0, bw + 1, 5):
+                u = 6.2832 * x / lam
+                y = base_y + off + amp * math.sin(u + tl * sp * dr) + amp * 0.18 * math.sin(2.1 * u - tl * sp * dr * 0.6 + k)
+                pts.append((x, y))
+            rd.polygon(pts + [(bw, bh), (0, bh)], fill=col + (al,))
+            rd.line(pts, fill=(235, 250, 255, 110 + 30 * k), width=3)
+        a = int(255 * q)
+        if sst is not None and cm is not None:
+            rd.text((30, bh - 56), "ВОДА", font=F(28, True), fill=(255, 255, 255, int(200 * q)), anchor="lm")
+            rd.text((122, bh - 56), fsea(sst) + "°", font=F(58, True), fill=(255, 255, 255, a), anchor="lm")
+        if wind is not None:
+            rd.text((bw - 30, bh - 56), "м/с", font=F(34, True), fill=(255, 255, 255, int(210 * q)), anchor="rm")
+            ux = rd.textlength("м/с", font=F(34, True))
+            rd.text((bw - 30 - ux - 10, bh - 56), fnum(wind), font=F(58, True), fill=(255, 255, 255, a), anchor="rm")
+            nx = rd.textlength(fnum(wind), font=F(58, True))
+            rd.text((bw - 30 - ux - 10 - nx - 18, bh - 56), "ВЕТЕР", font=F(28, True), fill=(255, 255, 255, int(200 * q)), anchor="rm")
+        mask = Image.new("L", (bw, bh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, bw - 1, bh - 1], 34, fill=255)
+        img.paste(reg, (bx0, by0), mask)
+        d.rounded_rectangle([bx0, by0, bx1, by1], 34, outline=C_SEA + (90,), width=3)
+        # шкала высоты волн: 50 см уже заметная волна, выше 1 м шторм
+        gx, gt, gb = 955, 300, 640
+        gmax = max(150, int(math.ceil(((cm or 0) * 1.2) / 50.0)) * 50)
+
+        def gy(v):
+            return gb - (gb - gt) * v / gmax
+        d.line([(gx, gb), (gx, gt)], fill=(255, 255, 255, 60), width=4)
+        d.line([(gx, gy(100)), (gx, gt)], fill=(255, 110, 110, 120), width=4)
+        for v in range(0, gmax + 1, 50):
+            d.line([(gx - 12, gy(v)), (gx + 12, gy(v))], fill=(255, 255, 255, 110), width=2)
+            d.text((gx - 20, gy(v)), "%d" % v, font=F(24), fill=(170, 195, 230), anchor="rm")
+        d.text((gx, gt - 22), "см", font=F(24, True), fill=(170, 195, 230), anchor="mm")
+        d.text((gx + 14, gy(100) - 18), "шторм", font=F(22, True), fill=(255, 140, 140, 230), anchor="rm")
+        if cm is not None:
+            my = gb - (gb - gy(cm)) * q
+            d.line([(gx, gb), (gx, my)], fill=C_SEA + (255,), width=8)
+            for r_, a_ in ((24, 40), (16, 90)):
+                d.ellipse([gx - r_, my - r_, gx + r_, my + r_], fill=C_SEA + (a_,))
+            d.ellipse([gx - 10, my - 10, gx + 10, my + 10], fill=(255, 255, 255, 255))
 
     # --- облачность по ярусам
     def s_sky(self, img, d, tl, p):
@@ -510,6 +603,44 @@ def topic_of(sentence, prev):
     return best or prev
 
 
+SEA_HDR = re.compile(r"\s*(на море|на побережье)\b", re.I)
+
+
+def sea_facts(paras):
+    """Морские числа из показанного текста: высота волн (см), температура воды, ветер у моря. -> dict или None."""
+    txt = "\n\n".join(paras)
+    sp = next((p for p in paras if SEA_HDR.match(p)), "")
+    out = {}
+    for s in split_sentences(txt):
+        if "волн" in s.lower():
+            m = re.search(r"(\d+(?:[.,]\d+)?)\s*(сантиметр\w*|см\b|метр\w*|м\b(?!/))", s)
+            if m:
+                v = float(m.group(1).replace(",", "."))
+                out["wave_cm"] = v * (100 if m.group(2).startswith(("метр", "м")) and not m.group(2).startswith("мм") else 1)
+                break
+    m = re.search(r"воды\s*[—–-]\s*([+\-−–]?\d+(?:[.,]\d+)?)\s*°", txt)
+    if m:
+        out["sst"] = float(m.group(1).replace(",", ".").replace("−", "-").replace("–", "-"))
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*м/с", sp)
+    if m:
+        out["wind"] = float(m.group(1).replace(",", "."))
+    return out or None
+
+
+def precip_facts(paras):
+    """Идут ли осадки сейчас (по предложениям вида «идёт дождь», «моросит») и какого они вида: -> (now_kind или None, kind для прогноза)."""
+    txt = " ".join(paras)
+    now = None
+    for s in split_sentences(txt):
+        sl = s.lower()
+        if re.search(r"\b(идёт|идут|моросит|накрапывает|льёт|сыплет)\b", sl) and re.search(r"дожд|снег|морос|ливен|осадк|град|крупа", sl) and "не идёт" not in sl and "не идут" not in sl:
+            now = "snow" if re.search(r"снег|крупа|снеж", sl) else "rain"
+            break
+    low = txt.lower()
+    kind = "snow" if len(re.findall(r"снег|снеж|метел", low)) > len(re.findall(r"дожд|ливен|морос|гроз", low)) else "rain"
+    return now, kind
+
+
 def split_sentences(text):
     parts = re.split(r"(?<=[.!?…])\s+", text.strip())
     return [p for p in parts if p]
@@ -534,6 +665,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
             tt = t
             base = (day_paras or {}).get(i, 0)   # день абзаца целиком (например, прогноз после факта)
             day = base
+            sea_para = bool(SEA_HDR.match(sp)) and not (skip and "sea" in skip)   # абзац «На море / На побережье» целиком показывает морскую сцену
             for s in sents:
                 dt = dur * len(s) / tot
                 if i in sentence_only:   # общий абзац (про несколько дней): день действует только для предложения, где он назван
@@ -541,7 +673,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                 for k, pt in enumerate(pats):
                     if pt.search(s):
                         day = k + 1
-                tp = topic_of(s, prev if prev != "intro" else "temp")
+                tp = "sea" if sea_para else topic_of(s, prev if prev != "intro" else "temp")
                 if skip and tp in skip:   # для этого вида данных панели такой темы нет (например, давление в обзоре по дням)
                     tp = prev if prev not in skip and prev != "intro" else "temp"
                 if scenes and scenes[-1]["topic"] == tp and scenes[-1].get("day", 0) == day:
@@ -600,9 +732,16 @@ def align_paragraphs(audio, paras, log=print):
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
-    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), data.get("skip"), data.get("sentence_only", ()), data.get("day_paras"))
+    skip = list(data.get("skip") or [])
+    if not sea_facts(paras_display) and "sea" not in skip:
+        skip.append("sea")   # в тексте нет морских чисел: морскую сцену не показываем
+    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
     alts = data.get("alts") or []
+    sea = sea_facts(paras_display)
+    pnow, pkind = precip_facts(paras_display)
+    for dd in [data] + list(alts):
+        dd["sea"], dd["precip_now"], dd["precip_kind"] = sea, pnow, pkind
 
     def day_data(k):
         return data if k == 0 or k > len(alts) else alts[k - 1]
