@@ -1551,6 +1551,9 @@ def main():
             return 2
         import weather_tg_video as vid
         txt_ = messages[digest_idx][0]
+        if "--wordless" in args:   # пробный ролик без озвучки, только музыка (Gemini не нужен)
+            ok_ = vid.send_wordless(env, txt_, vid.review_parts(txt_), hours, lnow, log, adm, now=now)
+            return 0 if ok_ else 3
         ok_ = vid.send_issue_video(env, txt_, vid.review_parts(txt_), hours, lnow, True, log, chat=adm,
                                    title="пробное видео: " + re.sub(r"<[^>]+>", "", txt_.split("\n")[0]).replace("🎙", "").strip(), kind="radio", now=now)
         log("пробное видео сводки: %s" % ok_)
