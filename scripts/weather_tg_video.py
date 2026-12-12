@@ -1019,7 +1019,7 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
         durs = align_paragraphs(audio, spoken, log)
         out = os.path.join(tmpd, "episode.mp4")
         render_video(out, shown, spoken, [audio], data, log=log, durs=durs)
-        ok = tg_send_video(env, chat or env["WEATHER_TG_CHAT_ID"], out, "🎬 <b>Видео:</b> %s" % title, silent, duration=sum(durs))
+        ok = tg_send_video(env, chat or env["WEATHER_TG_CHAT_ID"], out, "🎬 <b>%s</b>" % (title[:1].upper() + title[1:]), silent, duration=sum(durs))
         log("видео: %s, %s %s, %d КБ, %.0f с, отправлено: %s" % (title, engine, voice, os.path.getsize(out) // 1024, time.time() - t0, ok))
         return ok is True
     except Exception as e:
