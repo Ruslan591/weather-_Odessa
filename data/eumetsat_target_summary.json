@@ -1,25 +1,125 @@
 {
-  "timestamp": "2026-12-12T07:47:29Z",
-  "status": "system_only",
-  "reason": "локальных компактных масс нет, есть только система(ы) синоптического масштаба",
-  "cloud_forecast_timestamp": "2026-12-12T07:15:00.000Z",
+  "timestamp": "2026-12-12T07:52:40Z",
+  "status": "ok",
+  "cloud_forecast_timestamp": "2026-12-12T07:30:00.000Z",
+  "target_id": 0,
+  "target_area_km2": 66.7,
+  "target_distance_km": 227.4,
+  "target_bearing_deg": 304.0,
+  "target_compass": "СЗ",
   "system": {
-    "target_id": 0,
-    "area_km2": 428.3,
-    "distance_km": 265.0,
-    "bearing_deg": 166.0,
+    "target_id": 1,
+    "area_km2": 316.2,
+    "distance_km": 266.7,
+    "bearing_deg": 164.0,
     "compass": "Ю",
-    "elongation_aspect_ratio": 1.78,
-    "elongation_axis_deg": 88.0,
+    "elongation_aspect_ratio": 1.47,
+    "elongation_axis_deg": 79.0,
     "elongation_axis_compass": "В-З",
     "frontlike": false,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.077,
-    "has_precip": false,
+    "cloud_fraction": 0.029,
     "has_lightning": false
   },
-  "system_candidates": [],
+  "local_candidates": [
+    {
+      "target_id": 0,
+      "area_km2": 66.7,
+      "distance_km": 227.4,
+      "bearing_deg": 304.0,
+      "compass": "СЗ",
+      "elongation_aspect_ratio": 4.17,
+      "elongation_axis_deg": 8.0,
+      "elongation_axis_compass": "С-Ю",
+      "frontlike": false,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
+      "has_precip": null,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    },
+    {
+      "target_id": 4,
+      "area_km2": 212.2,
+      "distance_km": 304.5,
+      "bearing_deg": 328.0,
+      "compass": "СЗ",
+      "elongation_aspect_ratio": 3.94,
+      "elongation_axis_deg": 34.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
+      "frontlike": false,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
+      "has_precip": null,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    }
+  ],
+  "local_suppressed_count": 0,
+  "system_candidates": [
+    {
+      "target_id": 3,
+      "area_km2": 459.0,
+      "distance_km": 273.7,
+      "bearing_deg": 319.0,
+      "compass": "СЗ",
+      "elongation_aspect_ratio": 3.53,
+      "elongation_axis_deg": 16.0,
+      "elongation_axis_compass": "С-Ю",
+      "frontlike": true,
+      "window_spanning": false,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
+      "has_precip": null,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    }
+  ],
   "system_suppressed_count": 2,
-  "verdict": "Локальных облачных масс нет. Система синоптического масштаба (428км²) в 265км Ю."
+  "frontal_tracks": [],
+  "target_movement": {
+    "speed_kmh": 76.0,
+    "direction_compass": "СВ",
+    "cpa_km": 206.6,
+    "eta_min": null,
+    "verdict": "пройдёт мимо, город, скорее всего, не заденет"
+  },
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.241
+  },
+  "existence": {
+    "modules": {
+      "ir_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-12T07:30:00.000Z"
+      },
+      "geocolour_motion": {
+        "confirmed": true,
+        "timestamp": "2026-12-12T07:20:00.000Z"
+      },
+      "cloud_phase_type": {
+        "confirmed": false,
+        "timestamp": "2026-12-12T07:52:11Z"
+      }
+    },
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
+  },
+  "phenomena": {
+    "precip_forecast": {
+      "confirmed": null,
+      "timestamp": "2026-12-12T07:42:05Z"
+    },
+    "lightning_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-12T07:52:27Z"
+    }
+  },
+  "verdict": "Цель в 227км СЗ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Идёт на СВ со скоростью ~76 км/ч, пройдёт мимо на ≈207км, город, скорее всего, не заденет. Отдельно: система синоптического масштаба (316км²) в 267км Ю."
 }
