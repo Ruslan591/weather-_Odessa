@@ -166,6 +166,51 @@ def _decline(n, one, few, many):
     if 2 <= last1 <= 4: return few
     return many
 
+_CARD_GEN_U = {0:'нуля',1:'одного',2:'двух',3:'трёх',4:'четырёх',5:'пяти',6:'шести',7:'семи',8:'восьми',9:'девяти',
+               10:'десяти',11:'одиннадцати',12:'двенадцати',13:'тринадцати',14:'четырнадцати',15:'пятнадцати',
+               16:'шестнадцати',17:'семнадцати',18:'восемнадцати',19:'девятнадцати'}
+_CARD_GEN_T = {20:'двадцати',30:'тридцати',40:'сорока',50:'пятидесяти'}
+
+def _card_gen(n):
+    """Количественное числительное в родительном падеже (0-59): 16 -> 'шестнадцати'."""
+    n = int(n)
+    if n in _CARD_GEN_U: return _CARD_GEN_U[n]
+    if n in _CARD_GEN_T: return _CARD_GEN_T[n]
+    if 20 <= n <= 59:
+        return _CARD_GEN_T[n // 10 * 10] + ' ' + _CARD_GEN_U[n % 10]
+    return str(n)
+
+def _hours_word(n):
+    n = int(n)
+    return 'часа' if (n % 10 == 1 and n % 100 != 11) else 'часов'
+
+def _hour_gen(n):
+    """'1' -> 'часа' (с часа), остальные -> 'шестнадцати часов'."""
+    n = int(n)
+    if n == 1: return 'часа'
+    return f'{_card_gen(n)} {_hours_word(n)}'
+
+def _unit_for(num_str, one, few, many):
+    """Единица по ПОСЛЕДНЕМУ числу диапазона: дробное -> родительный ед.ч."""
+    if '.' in num_str or ',' in num_str:
+        return few
+    return _decline(int(num_str), one, few, many)
+
+def _whole(int_part):
+    """Целая часть дроби: 1 -> 'одна целая', 2 -> 'две целых', 21 -> '21 целая', иначе 'N целых'."""
+    n = int(int_part)
+    a = abs(n)
+    sign = 'минус ' if n < 0 else ''
+    if a == 1: return sign + 'одна целая'
+    if a == 2: return sign + 'две целых'
+    if a % 10 == 1 and a % 100 != 11: return f'{int_part} целая'
+    return f'{_whole(int_part)}'
+
+def _u_deg(n):  return _unit_for(n, 'градус', 'градуса', 'градусов')
+def _u_ms(n):   return _unit_for(n, 'метр', 'метра', 'метров') + ' в секунду'
+def _u_pct(n):  return _unit_for(n, 'процент', 'процента', 'процентов')
+def _u_cm(n):   return _unit_for(n, 'сантиметр', 'сантиметра', 'сантиметров')
+
 _TENTH_WORDS = {
     '1': 'одна', '2': 'две', '3': 'три', '4': 'четыре',
     '5': 'пять', '6': 'шесть', '7': 'семь',
@@ -183,15 +228,11 @@ def _frac_word(dec_part):
     return f"{dec_part} сотых"
 
 def _range_sub(text, unit_pattern, unit_word, allow_decimal=False):
-    """Диапазон "X-Y{unit}" -> "X-Y {unit_word}". Предлог "от"/"до" перед
-    диапазоном (если есть в исходном тексте) не трогаем вообще — он и так уже
-    на месте, конструкция вида "от X до Y" не нужна и звучит вычурно. Дефис
-    между числами оставляем как есть: TTS сам читает "21-22" естественной
-    парой с небольшой паузой (проверено на примере "7-8" в тексте про УФ-индекс,
-    где тот же паттерн без единицы измерения читается без проблем). Раньше
-    здесь была сборка "от X до Y", которая для уже предваряемых предлогом
-    диапазонов (напр. "опустится до 22-25°C") давала дублирование ("до 22 до
-    25 градусов")."""
+    """Диапазон "X-Y{unit}" -> "X-Y {unit_word}". unit_word — строка или функция
+    от последнего числа диапазона (единица согласуется со вторым числом:
+    "2-3 градуса", "6-7 градусов", "4-6 метров в секунду"). Предлог "от"/"до"
+    перед диапазоном не трогаем. Дефис между числами оставляем: TTS читает
+    "21-22" естественной парой."""
     num_pat = r'-?\d+(?:[.,]\d+)?' if allow_decimal else r'-?\d+'
     pattern = re.compile(
         r'(' + num_pat + r')\s*[-\u2013\u2014]\s*(' + num_pat + r')\s*' + unit_pattern,
@@ -199,38 +240,33 @@ def _range_sub(text, unit_pattern, unit_word, allow_decimal=False):
     )
     def repl(m):
         n1, n2 = m.group(1), m.group(2)
-        return f'{n1}-{n2} {unit_word}'
+        w = unit_word(n2) if callable(unit_word) else unit_word
+        return f'{n1}-{n2} {w}'
     return pattern.sub(repl, text)
 
 def _dedupe_repeated_units(text, forms):
-    """Если в одном предложении несколько отдельных чисел с одной и той же
-    словесной единицей измерения (напр. "с 26 градусов до 19 градусов" или
-    "18 градусов ... 19 градусов ... 22 градуса"), убираем единицу у всех
-    вхождений, кроме последнего в предложении — она проговаривается один раз
-    в конце, а не после каждого числа."""
+    """Схлопывает единицу только в паре "N ед. до/по/и M ед." (с 26 градусов до
+    19 градусов -> с 26 до 19 градусов). Единицы у чисел из разных частей
+    предложения ("ночью 6-7 градусов, днём 2-3 градуса") не трогаем: раньше они
+    вырезались у всех чисел, кроме последнего в предложении."""
     unit_alt = '|'.join(sorted(forms, key=len, reverse=True))
-    pattern = re.compile(r'(-?\d+(?:[.,]\d+)?)(\s+)(' + unit_alt + r')\b')
-
-    def process_sentence(sent):
-        matches = list(pattern.finditer(sent))
-        if len(matches) < 2:
-            return sent
-        last_idx = len(matches) - 1
-        out = []
-        pos = 0
-        for i, m in enumerate(matches):
-            out.append(sent[pos:m.start()])
-            out.append(m.group(0) if i == last_idx else m.group(1))
-            pos = m.end()
-        out.append(sent[pos:])
-        return ''.join(out)
-
-    parts = re.split(r'([.!?]\s+)', text)
-    for i in range(0, len(parts), 2):
-        parts[i] = process_sentence(parts[i])
-    return ''.join(parts)
+    num = r'-?\d+(?:[.,]\d+)?(?:-\d+(?:[.,]\d+)?)?'
+    pattern = re.compile(
+        r'(' + num + r')\s+(?:' + unit_alt + r')\b(\s+(?:до|по|и)\s+' + num + r'\s+(?:' + unit_alt + r')\b)'
+    )
+    return pattern.sub(lambda m: m.group(1) + m.group(2), text)
 
 def preprocess_tts(text):
+    # Тире между числами -> дефис; «0…+2» -> «от 0 до плюс 2»
+    text = re.sub(r'(?<=\d)\s*[\u2013\u2014]\s*(?=\d)', '-', text)
+    text = text.replace('\u2212', '-')
+    def _signed(x):
+        x = x.strip()
+        if x.startswith('+'): return 'плюс ' + x[1:]
+        if x.startswith('-'): return 'минус ' + x[1:]
+        return x
+    text = re.sub(r'(?:\b(?:до|от)\s+)?(?<![\d.])([+-]?\d+)\s*(?:\u2026|\.{3})\s*([+-]?\d+)',
+                  lambda m: f'от {_signed(m.group(1))} до {_signed(m.group(2))}', text)
     # Предупреждения
     text = text.replace('\u26a0\ufe0f', 'Внимание!')
     text = text.replace('\u26a0', 'Внимание!')
@@ -239,30 +275,54 @@ def preprocess_tts(text):
     text = text.replace('\u00b0\u0421', '\u00b0C')
     text = text.replace('\u00b0\u0441', '\u00b0C')
 
-    # Диапазоны дат вида "11-12 июля" -> "с одиннадцатого по двенадцатое июля"
+    # Диапазоны дат. Два соседних дня: "12-13 декабря" -> "двенадцатого, тринадцатого
+    # декабря". Три и более дней: "14-16 декабря" -> "с четырнадцатого по шестнадцатое декабря".
     def _date_range(m):
         n1, n2 = int(m.group(1)), int(m.group(2))
         g1 = _ORDINAL_GEN.get(n1, str(n1))
+        if n2 - n1 == 1:
+            g2 = _ORDINAL_GEN.get(n2, str(n2))
+            return f'{g1}, {g2} {m.group(3)}'
         g2 = _ORDINAL_NOM.get(n2, str(n2))
         return f'с {g1} по {g2} {m.group(3)}'
     text = re.sub(
         r'(\d{1,2})\s*[-\u2013\u2014]\s*(\d{1,2})\s+' + _MONTHS_RE,
         _date_range, text
     )
-    # Уже готовые "с X по Y месяца" (без дефиса) — та же проблема:
-    # edge-tts иначе читает оба числа в родительном падеже ("по двенадцатого")
-    def _date_spo(m):
-        n1, n2 = int(m.group(1)), int(m.group(2))
-        g1 = _ORDINAL_GEN.get(n1, str(n1))
-        g2 = _ORDINAL_NOM.get(n2, str(n2))
-        return f'с {g1} по {g2} {m.group(3)}'
+    # "с 12 по 13 декабря" (без дефиса): тот же приём
     text = re.sub(
         r'\bс\s+(\d{1,2})\s+по\s+(\d{1,2})\s+' + _MONTHS_RE,
-        _date_spo, text, flags=re.IGNORECASE
+        _date_range, text, flags=re.IGNORECASE
     )
+    # "12 и 13 декабря" -> "двенадцатого и тринадцатого декабря"
+    def _date_and(m):
+        n1, n2 = int(m.group(1)), int(m.group(2))
+        return f'{_ORDINAL_GEN.get(n1, str(n1))} и {_ORDINAL_GEN.get(n2, str(n2))} {m.group(3)}'
+    text = re.sub(r'\b(\d{1,2})\s+и\s+(\d{1,2})\s+' + _MONTHS_RE, _date_and, text)
+    # Одиночная дата: "12 декабря" -> "двенадцатого декабря"
+    def _date_one(m):
+        n = int(m.group(1))
+        return f'{_ORDINAL_GEN.get(n, str(n))} {m.group(2)}'
+    text = re.sub(r'\b(\d{1,2})\s+' + _MONTHS_RE, _date_one, text)
+
+    # Часы: "с 1 до 16 часов" -> "с часа до шестнадцати часов" (родительный падеж)
+    def _hours_from_to(m):
+        n1, n2 = int(m.group(2)), int(m.group(3))
+        tail = 'часа' if n2 == 1 else _hour_gen(n2)
+        first = 'часа' if n1 == 1 else _card_gen(n1)
+        right = 'часа' if n2 == 1 else (_card_gen(n2) + ' ' + _hours_word(n2))
+        return f'{m.group(1)} {first} до {right}'
+    text = re.sub(r'\b(с|со|от)\s+(\d{1,2})(?::00)?\s+до\s+(\d{1,2})(?::00)?\s*(?:часов|часа|часу|час|ч)\b',
+                  _hours_from_to, text, flags=re.IGNORECASE)
+    text = re.sub(r'\b(с|со|от)\s+(\d{1,2}):00\s+до\s+(\d{1,2}):00\b',
+                  _hours_from_to, text, flags=re.IGNORECASE)
+    def _hours_prep(m):
+        return f'{m.group(1)} {_hour_gen(m.group(2))}'
+    text = re.sub(r'\b(до|после|около|с|со|от)\s+(\d{1,2})(?::00)?\s*(?:часов|часа|час|ч)\b',
+                  _hours_prep, text, flags=re.IGNORECASE)
 
     # Диапазоны температур: "15-16°C" -> "от 15 до 16 градусов"
-    text = _range_sub(text, r'\u00b0C', 'градусов')
+    text = _range_sub(text, r'\u00b0C', _u_deg)
 
     # Дробные температуры ("23.5°C") нужно ловить ДО целочисленной обработки
     # ниже — иначе regex для целых чисел их не матчит, и они уходят в общий
@@ -270,7 +330,7 @@ def preprocess_tts(text):
     # нецелых чисел в русском правильно только "градуса" (род.п. ед.ч.).
     def decimal_temp_to_words(m):
         int_part, dec_part = m.group(1), m.group(2)
-        return f"{int_part} целых {_frac_word(dec_part)} градуса"
+        return f"{_whole(int_part)} {_frac_word(dec_part)} градуса"
     text = re.sub(r'(-?\d+)\.(\d{1,2})\s*\u00b0C', decimal_temp_to_words, text)
 
     # Одиночные температуры со склонением (без слова Цельсия)
@@ -288,13 +348,13 @@ def preprocess_tts(text):
     text = re.sub(r'(гектопаскалей)\s+\d+(?:[.,]\d+)?\s*м\b(?!/с)', r'\1', text)
 
     # Диапазоны скорости ветра: "2-5 м/с" -> "от 2 до 5 метров в секунду"
-    text = _range_sub(text, r'м/с', 'метров в секунду', allow_decimal=True)
+    text = _range_sub(text, r'м/с', _u_ms, allow_decimal=True)
 
     # Дробная скорость ветра ("3.5 м/с") — та же проблема и тот же принцип
     # решения, что и для температуры/процентов выше.
     def decimal_wind_to_words(m):
         int_part, dec_part = m.group(1), m.group(2)
-        return f"{int_part} целых {_frac_word(dec_part)} метра в секунду"
+        return f"{_whole(int_part)} {_frac_word(dec_part)} метра в секунду"
     text = re.sub(r'(\d+)[.,](\d{1,2})\s*м/с', decimal_wind_to_words, text)
 
     def wind_word(m):
@@ -308,7 +368,7 @@ def preprocess_tts(text):
     # Дробные значения ("2.5 мм") тоже не разбирались словами.
     def decimal_mm_to_words(m):
         int_part, dec_part = m.group(1), m.group(2)
-        return f"{int_part} целых {_frac_word(dec_part)} миллиметра"
+        return f"{_whole(int_part)} {_frac_word(dec_part)} миллиметра"
     text = re.sub(r'(\d+)\.(\d+)\s*мм', decimal_mm_to_words, text)
     def mm_word(m):
         n = int(m.group(1))
@@ -317,7 +377,15 @@ def preprocess_tts(text):
     text = re.sub(r'(\d+)\s*мм', mm_word, text)
 
     # Диапазоны в сантиметрах: "10-20 см" -> "10, 20 см"
-    text = _range_sub(text, r'см\b', 'см')
+    text = _range_sub(text, r'см\b', _u_cm)
+    text = _range_sub(text, r'градус\w*', _u_deg)
+    text = _range_sub(text, r'процент\w*', _u_pct)
+    # Одиночные сантиметры и метры (высота волны): "60 см" -> "60 сантиметров", "1.5 м" -> "1 целая 5 десятых метра"
+    text = re.sub(r'(\d+)\s*см\b', lambda m: f"{m.group(1)} {_decline(int(m.group(1)), 'сантиметр', 'сантиметра', 'сантиметров')}", text)
+    text = re.sub(r'(\d+)[.,](\d{1,2})\s*м(?![\w/])',
+                  lambda m: f"{m.group(1)}.{m.group(2)} метра", text)
+    text = re.sub(r'(?<![\w.])(\d+)\s*м(?![\w/])',
+                  lambda m: f"{m.group(1)} {_decline(int(m.group(1)), 'метр', 'метра', 'метров')}", text)
 
     # Энергия
     text = text.replace('Дж/кг', 'джоулей на килограмм')
@@ -368,8 +436,8 @@ def preprocess_tts(text):
                 '5': 'пять', '6': 'шесть', '7': 'семь',
                 '8': 'восемь', '9': 'девять', '0': 'ноль'
             }
-            return f"{int_part} целых {tenth.get(dec_part, dec_part)} десятых"
-        return f"{int_part} целых {dec_part} сотых"
+            return f"{_whole(int_part)} {tenth.get(dec_part, dec_part)} десятых"
+        return f"{_whole(int_part)} {dec_part} сотых"
 
     # Дробные проценты ("24.5%") нужно ловить ДО общей конвертации дробей ниже,
     # иначе цифры уже превращены в слова и regex для "%" их не находит — знак
@@ -378,13 +446,13 @@ def preprocess_tts(text):
     # а не "процентов"), независимо от последней цифры дробной части.
     def decimal_percent_to_words(m):
         int_part, dec_part = m.group(1), m.group(2)
-        return f"{int_part} целых {_frac_word(dec_part)} процента"
+        return f"{_whole(int_part)} {_frac_word(dec_part)} процента"
     text = re.sub(r'(\d+)\.(\d{1,2})\s*%', decimal_percent_to_words, text)
 
     text = re.sub(r'(\d+)\.(\d{1,2})', decimal_to_words, text)
 
     # Диапазоны процентов: "20-25%" -> "от 20 до 25 процентов"
-    text = _range_sub(text, r'%', 'процентов')
+    text = _range_sub(text, r'%', _u_pct)
     def percent_word(m):
         n = int(m.group(1))
         w = _decline(n, 'процент', 'процента', 'процентов')
