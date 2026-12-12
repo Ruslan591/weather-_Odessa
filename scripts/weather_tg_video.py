@@ -1185,24 +1185,34 @@ def render_wordless(out, shown, data, log=print):
     """Ролик без озвучки и бегущего текста: только панели и музыка. Длительность сцен фиксированная, внизу ряд плашек-тем с подсветкой текущей."""
     sea = sea_facts(shown)
     pnow, pkind = precip_facts(shown)
-    data["sea"], data["precip_now"], data["precip_kind"] = sea, pnow, pkind
-    skip = set(data.get("skip") or [])
-    topics = [t for t in WL_ORDER if t not in skip and (t != "sea" or sea)]
+    alts = data.get("alts") or []
+    days = [data] + list(alts)   # выходные, неделя: у каждого дня свои данные панели
+    for dd in days:
+        dd["sea"], dd["precip_now"], dd["precip_kind"] = sea, pnow, pkind
+    plan = [("intro", 0)]
+    for k, dd in enumerate(days):
+        skip = set(dd.get("skip") or [])
+        plan += [(t, k) for t in WL_ORDER if t not in skip and (t != "sea" or sea)]
+    k_sec = min(1.0, 70.0 / sum(WL_SEC[t] for t, _ in plan))   # длинные обзоры сжимаем, чтобы ролик не затягивался
     scenes, t0 = [], 0.0
-    for tp in ["intro"] + topics:
-        scenes.append({"t0": t0, "t1": t0 + WL_SEC[tp], "topic": tp, "day": 0})
-        t0 += WL_SEC[tp]
+    for tp, k in plan:
+        scenes.append({"t0": t0, "t1": t0 + WL_SEC[tp] * k_sec, "topic": tp, "day": k})
+        t0 += WL_SEC[tp] * k_sec
+    topics = [t for t in WL_ORDER if any(s["topic"] == t for s in scenes)]
     tail = 1.2
     total = t0
     vid_len = total + tail
     log("видео без слов: %.1f с, сцены: %s" % (vid_len, ", ".join("%s %.0f–%.0f" % (s["topic"], s["t0"], s["t1"]) for s in scenes)))
-    objs = [Scene(s["topic"], data) for s in scenes]
+    objs = [Scene(s["topic"], days[s["day"]]) for s in scenes]
     for o_, s_ in zip(objs, scenes):
         o_.dur = s_["t1"] - s_["t0"]
     starts = [s["t0"] for s in scenes]
-    seen = {}
+    seen = {}   # день -> {тема: время первого показа}
     for s in scenes:
-        seen.setdefault(s["topic"], s["t0"])
+        seen.setdefault(s["day"], {}).setdefault(s["topic"], s["t0"])
+    seen_any = {}
+    for s in scenes:
+        seen_any.setdefault(s["topic"], s["t0"])
     base = make_base()
     base_stage = base.crop((0, STAGE_Y, W, STAGE_Y + STAGE_H))
     music = next((m for m in MUSIC_GLOB if os.path.exists(m)), None)
@@ -1229,7 +1239,7 @@ def render_wordless(out, shown, data, log=print):
             objs[si - 1].draw(prev, 99, 1.0)
             stage = Image.blend(prev, stage, ease(tl / CROSS))
         if sc["topic"] != "intro":
-            draw_chips(ImageDraw.Draw(stage, "RGBA"), data["chips"], t, seen, sc["topic"])
+            draw_chips(ImageDraw.Draw(stage, "RGBA"), days[sc["day"]]["chips"], t, seen[sc["day"]], sc["topic"])
         frame = base.copy()
         frame.paste(stage, (0, WL_Y))
         d = ImageDraw.Draw(frame, "RGBA")
@@ -1240,7 +1250,7 @@ def render_wordless(out, shown, data, log=print):
             y0 = 1390 + r * (ph + pgap)
             col = TOPIC_COLOR[tp]
             on = sc["topic"] == tp
-            done = seen[tp] < sc["t0"] and not on
+            done = seen_any[tp] < sc["t0"] and not on
             rounded(d, [x0, y0, x0 + pw, y0 + ph], 28, fill=col + ((70 if on else (34 if done else 12)),), outline=col + ((255 if on else (150 if done else 70)),), width=5 if on else 2)
             d.text((x0 + pw / 2, y0 + ph / 2), TOPIC_LABEL[tp], font=F(34, True), fill=(255, 255, 255, 255) if on else (col + ((220 if done else 120),)), anchor="mm")
         # общий прогресс
@@ -1256,6 +1266,26 @@ def render_wordless(out, shown, data, log=print):
     ff.wait()
     log("видео без слов: готово %s, %.1f МБ, %.1f с" % (out, os.path.getsize(out) / 1e6, vid_len))
     return out, total
+
+
+def job_main(path):
+    """Фоновая сборка ролика (процесс, отделённый от основного запуска канала, чтобы рендер не держал его блокировку и не задерживал тревоги).
+    Задание: pickle с text, parts, hours, ln, silent, title, kind, now. Роликов одновременно не больше одного (flock)."""
+    import fcntl
+    import pickle
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import weather_tg_channel as ch
+    job = pickle.load(open(path, "rb"))
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    lk = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "video.lock"), "w")
+    fcntl.flock(lk, fcntl.LOCK_EX)   # ждём очереди: на VPS два ядра, два рендера сразу не нужны
+    env = ch.load_env()
+    ok = send_issue_video(env, job["text"], job["parts"], job["hours"], job["ln"], job["silent"], ch.log, chat=job.get("chat"), title=job["title"], kind=job["kind"], now=job["now"])
+    ch.log("видео (фон): %s, отправлено: %s" % (job["title"], ok))
+    return 0 if ok else 3
 
 
 def send_wordless(env, text, parts, hours, ln, log, chat, now=None):
@@ -1351,7 +1381,13 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
             log("видео: входы не сохранены: %s" % str(e)[:100])
         res = tts.synthesize("\n\n".join(spoken), log)
         if not res:
-            return False
+            # озвучки нет (Gemini и запасной голос недоступны): запасной вариант, ролик без слов только с музыкой
+            log("видео: озвучки нет, собираю ролик без слов")
+            tmpd = tempfile.mkdtemp(prefix="wtgvid_")
+            out, total = render_wordless(os.path.join(tmpd, "episode.mp4"), shown, data, log)
+            ok = tg_send_video(env, chat or env["WEATHER_TG_CHAT_ID"], out, "🎬 <b>%s</b>" % (title[:1].upper() + title[1:]), silent, duration=total)
+            log("видео без слов: %s, %d КБ, %.0f с, отправлено: %s" % (title, os.path.getsize(out) // 1024, time.time() - t0, ok))
+            return ok is True
         mp3, engine, voice = res
         if fx:
             try:
@@ -1437,7 +1473,9 @@ def live(kind, out, no_ai, send, at=None):
 if __name__ == "__main__":
     a = sys.argv[1:]
     out = a[a.index("--out") + 1] if "--out" in a else "/tmp/episode.mp4"
-    if "--list" in a:
+    if "--job" in a:
+        sys.exit(job_main(a[a.index("--job") + 1]))
+    elif "--list" in a:
         for x in sorted(os.listdir(FIX_DIR)) if os.path.isdir(FIX_DIR) else []:
             print(x, "с озвучкой" if os.path.exists(os.path.join(FIX_DIR, x, "voice.mp3")) else "без озвучки")
     elif "--pin" in a:   # --pin auto_... новое_имя: закрепить (переименовать в pin_новое_имя), автоочистка не тронет
