@@ -598,6 +598,8 @@ def topic_of(sentence, prev):
     best, bc = None, 0
     for t, pat in KEYS:
         c = len(re.findall(pat, s))
+        if t == "rain":   # «осадков не наблюдается», «без осадков», «сухо» про небо не меньше, чем про дождь: вес вдвое меньше
+            c -= 0.5 * len(re.findall(r"без осадков|осадков не |нет осадков|сухо", s))
         if c > bc:
             best, bc = t, c
     return best or prev
@@ -1143,6 +1145,62 @@ def tg_send_video(env, chat, path, caption, silent, duration=None):
         return type(e).__name__
 
 
+FIX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "video_fixtures")
+FIX_KEEP = 24   # сколько последних автосохранений (auto_*) держать; закреплённые (pin_*) не удаляются
+
+
+def save_fixture(name, shown, spoken, data, text, title, kind):
+    """Все входы ролика: показанный и произносимый текст, данные графиков, полный текст поста. Озвучку докладывает send_issue_video."""
+    import pickle
+    import shutil
+    d = os.path.join(FIX_DIR, name)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "fixture.pkl"), "wb") as f:
+        pickle.dump({"shown": shown, "spoken": spoken, "data": data, "title": title, "kind": kind}, f)
+    open(os.path.join(d, "text.txt"), "w", encoding="utf-8").write(text)
+    for x in sorted(x for x in os.listdir(FIX_DIR) if x.startswith("auto_"))[:-FIX_KEEP]:
+        shutil.rmtree(os.path.join(FIX_DIR, x), ignore_errors=True)
+    return d
+
+
+def replay(name, send):
+    """Пересобрать ролик из сохранённого: текст, данные и озвучка те же, Gemini не нужен (если озвучка уже сохранена)."""
+    import pickle
+    import shutil
+    import weather_tg_channel as ch
+    import weather_tg_tts as tts
+    d = os.path.join(FIX_DIR, name)
+    fx = pickle.load(open(os.path.join(d, "fixture.pkl"), "rb"))
+    shown, spoken, data = fx["shown"], fx["spoken"], fx["data"]
+    vp = os.path.join(d, "voice.mp3")
+    if not os.path.exists(vp):
+        res = tts.synthesize("\n\n".join(spoken), print)
+        if not res:
+            print("озвучка не получилась")
+            return 3
+        open(vp, "wb").write(res[0])
+        open(os.path.join(d, "voice.txt"), "w", encoding="utf-8").write("%s %s" % (res[1], res[2]))
+    durs = align_paragraphs(vp, spoken, print)
+    tmpd = tempfile.mkdtemp(prefix="wtgvid_")
+    try:
+        out = os.path.join(tmpd, "episode.mp4")
+        render_video(out, shown, spoken, [vp], data, log=print, durs=durs)
+        if send:
+            env = ch.load_env()
+            chat = env.get("WEATHER_TG_ADMIN_CHAT_ID")
+            if not chat:
+                print("нет WEATHER_TG_ADMIN_CHAT_ID")
+                return 2
+            ok = tg_send_video(env, chat, out, "🎬 <b>Повтор: %s</b>" % name, True, duration=sum(durs))
+            print("отправлено:", ok)
+            return 0 if ok is True else 3
+        shutil.copy(out, "/tmp/episode.mp4")
+        print("готово: /tmp/episode.mp4")
+        return 0
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
+
+
 def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title="утренний выпуск", kind="morning", st=None, now=None):
     """Озвучить выпуск, собрать видео и отправить его вместо аудио. Никогда не бросает исключений.
     -> True, если видео отправлено (тогда отдельное аудио не нужно); False: вызывающий отправит обычную озвучку."""
@@ -1156,10 +1214,21 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
         if sum(len(x) for x in spoken) < tts.MIN_CHARS:
             log("видео: текст слишком короткий, пропущено")
             return False
+        fx = None
+        try:   # входы ролика сохраняем для повторной сборки без Gemini (последние FIX_KEEP; закрепить: --pin)
+            fx = save_fixture("auto_%s_%s" % (ln.strftime("%Y%m%d_%H%M"), kind), shown, spoken, data, text, title, kind)
+        except Exception as e:
+            log("видео: входы не сохранены: %s" % str(e)[:100])
         res = tts.synthesize("\n\n".join(spoken), log)
         if not res:
             return False
         mp3, engine, voice = res
+        if fx:
+            try:
+                open(os.path.join(fx, "voice.mp3"), "wb").write(mp3)
+                open(os.path.join(fx, "voice.txt"), "w", encoding="utf-8").write("%s %s" % (engine, voice))
+            except Exception:
+                pass
         tmpd = tempfile.mkdtemp(prefix="wtgvid_")
         audio = os.path.join(tmpd, "voice.mp3")
         open(audio, "wb").write(mp3)
@@ -1238,7 +1307,17 @@ def live(kind, out, no_ai, send, at=None):
 if __name__ == "__main__":
     a = sys.argv[1:]
     out = a[a.index("--out") + 1] if "--out" in a else "/tmp/episode.mp4"
-    if "--demo" in a:
+    if "--list" in a:
+        for x in sorted(os.listdir(FIX_DIR)) if os.path.isdir(FIX_DIR) else []:
+            print(x, "с озвучкой" if os.path.exists(os.path.join(FIX_DIR, x, "voice.mp3")) else "без озвучки")
+    elif "--pin" in a:   # --pin auto_... новое_имя: закрепить (переименовать в pin_новое_имя), автоочистка не тронет
+        src, dst = a[a.index("--pin") + 1], a[a.index("--pin") + 2]
+        os.rename(os.path.join(FIX_DIR, src), os.path.join(FIX_DIR, "pin_" + dst))
+        print("закреплено: pin_" + dst)
+    elif "--replay" in a:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        sys.exit(replay(a[a.index("--replay") + 1], "--send" in a))
+    elif "--demo" in a:
         demo(a[a.index("--demo") + 1])
     elif a and a[0] in ("morning", "evening", "weekend", "rest", "week", "noon", "afternoon"):
         sys.exit(live(a[0], out, "--no-ai" in a, "--send" in a, a[a.index("--at") + 1] if "--at" in a else None))
