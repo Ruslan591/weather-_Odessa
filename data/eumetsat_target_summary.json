@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-13T10:25:40Z",
+  "timestamp": "2026-12-13T10:28:54Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-13T09:45:00.000Z",
   "target_id": 3,
@@ -18,8 +18,8 @@
     "elongation_axis_compass": "СВ-ЮЗ",
     "frontlike": false,
     "window_spanning": false,
-    "phase_label": "средняя водяная",
-    "cloud_fraction": 0.088,
+    "phase_label": "безоблачно",
+    "cloud_fraction": 0.083,
     "has_precip": false,
     "has_lightning": false
   },
@@ -123,7 +123,7 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": true,
       "window_spanning": false,
-      "phase_label": "безоблачно",
+      "phase_label": "средняя водяная",
       "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
@@ -159,7 +159,7 @@
       "elongation_axis_compass": "Ю-С",
       "frontlike": false,
       "window_spanning": false,
-      "phase_label": "безоблачно",
+      "phase_label": "средняя водяная",
       "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
@@ -191,7 +191,7 @@
       "track_id": 4130,
       "first_seen": "2026-12-13T05:45:00.000Z",
       "last_seen": "2026-12-13T09:45:00.000Z",
-      "points_count": 8,
+      "points_count": 9,
       "age_minutes": 240.0,
       "distance_from_odessa_km": 124.9,
       "dx_km": -79.11,
@@ -247,7 +247,7 @@
       "track_id": 4138,
       "first_seen": "2026-12-13T06:45:00.000Z",
       "last_seen": "2026-12-13T09:45:00.000Z",
-      "points_count": 5,
+      "points_count": 7,
       "age_minutes": 180.0,
       "distance_from_odessa_km": 115.8,
       "dx_km": 14.86,
@@ -292,17 +292,55 @@
       },
       "direction_compass": "С",
       "current_target_id": 4,
-      "has_precip": null,
-      "has_lightning": null,
-      "ahead_obs": null,
-      "behind_obs": null,
-      "front_type": null,
-      "front_type_confidence": null
+      "has_precip": false,
+      "has_lightning": false,
+      "ahead_obs": {
+        "obs_time": "2026-12-13T09:00:00Z",
+        "raw": "33711,2026,12,13,09,00,AAXX 13091 33711 43960 02302 11017 21048 39911 40130 52009==",
+        "temp": -1.7,
+        "station_pressure": 991.1,
+        "sea_pressure": 1013.0,
+        "pressure_tendency_code": "2",
+        "pressure_tendency_value": 0.9,
+        "total_cloud_okta": 0,
+        "wind_dir_deg": 230,
+        "wind_speed_ms": 2,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": null,
+        "present_weather_label": null,
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "behind_obs": {
+        "obs_time": "2026-12-13T09:00:00Z",
+        "raw": "33829,2026,12,13,09,00,AAXX 13091 33829 42997 21901 10014 21024 30108 40160 52005 81031=",
+        "temp": 1.4,
+        "station_pressure": 1010.8,
+        "sea_pressure": 1016.0,
+        "pressure_tendency_code": "2",
+        "pressure_tendency_value": 0.5,
+        "total_cloud_okta": 2,
+        "wind_dir_deg": 190,
+        "wind_speed_ms": 1,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": null,
+        "present_weather_label": null,
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "front_type": "warm",
+      "front_type_confidence": "station"
     }
   ],
   "also_suppressed_nearby": {
     "signature": "-30_-15",
     "area_km2": 65.4
+  },
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.0
   },
   "existence": {
     "modules": {
@@ -315,12 +353,12 @@
         "timestamp": "2026-12-13T10:00:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-13T10:07:37Z"
+        "confirmed": false,
+        "timestamp": "2026-12-13T10:27:09Z"
       }
     },
     "votes_confirmed": 0,
-    "votes_not_confirmed": 2,
+    "votes_not_confirmed": 3,
     "consensus": "not_confirmed"
   },
   "phenomena": {
@@ -330,8 +368,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-13T10:17:16Z"
+      "timestamp": "2026-12-13T10:28:27Z"
     }
   },
-  "verdict": "CLM отметил цель в 113км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (24789км²) в 90км ЮВ (средняя водяная)."
+  "verdict": "CLM отметил цель в 113км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (24789км²) в 90км ЮВ."
 }
