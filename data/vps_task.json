@@ -1,1 +1,1 @@
-{"task_id": "rg_1213f", "cmd": "{ cd /opt/tg-notify; grep -n -i \"def .*regime\\|def .*rg_\\|'rg'\\|\\\"rg\\\"\\|regime_tf\\|REGIME\" *.py 2>/dev/null | head -40; echo ----; grep -rn -i \"regime\" /opt/trading-bot/*.py 2>/dev/null | head -20; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176' | cut -c1-260", "timeout": 60}
+{"task_id": "rg_1213g", "cmd": "{ sed -n 55,135p /opt/tg-notify/tg_regime.py; echo ----; sed -n 240,262p /opt/tg-notify/tg_express.py; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176' | cut -c1-300", "timeout": 60}
