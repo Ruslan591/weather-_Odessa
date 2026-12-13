@@ -31,6 +31,8 @@ EDGE_BIN = "/opt/weather-tg/tts/venv/bin/edge-tts"
 EDGE_VOICE = "ru-RU-SvetlanaNeural"
 CHUNK = 3000
 MIN_CHARS = 400
+CPS_MAX = 17.5   # знаков в секунду: нормальная озвучка 13,5–15; выше 17,5 значит модель пропустила часть текста (13.12: «Послезавтра» не прочитан, 20 зн/с)
+CPS_MIN = 9.0    # ниже: растянутая озвучка с долгими паузами/мусором
 
 
 def voice_text(html):
@@ -73,6 +75,30 @@ def _to_mp3(pcm, rate):
     if p.returncode != 0 or not p.stdout:
         raise RuntimeError("ffmpeg: %s" % p.stderr[-200:].decode("utf-8", "replace"))
     return p.stdout
+
+
+def mp3_seconds(mp3):
+    """Длительность mp3 в секундах (ffprobe) или None."""
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".mp3") as f:
+            f.write(mp3)
+            f.flush()
+            r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", f.name], capture_output=True, text=True, timeout=30)
+            return float(r.stdout.strip())
+    except Exception:
+        return None
+
+
+def speech_ok(text, mp3, log):
+    """Озвучка не должна быть заметно короче/длиннее текста: иначе модель пропустила абзац и ролик рассинхронизируется."""
+    dur = mp3_seconds(mp3)
+    if not dur:
+        return True
+    cps = len(text) / dur
+    if cps > CPS_MAX or cps < CPS_MIN:
+        log("озвучка: подозрительная скорость %.1f зн/с (%d знаков, %.1f с), повтор" % (cps, len(text), dur))
+        return False
+    return True
 
 
 def gemini_tts(text, voice, log):
@@ -158,7 +184,14 @@ def synthesize(text, log, engine=None, rng=None):
         else:
             v = rng.choice(GEMINI_VOICES)
             try:
-                return gemini_tts(text, v, log), "gemini", v
+                mp3 = gemini_tts(text, v, log)
+                if not speech_ok(text, mp3, log):   # пропущенный абзац: одна повторная попытка другим голосом
+                    v2 = rng.choice([x for x in GEMINI_VOICES if x != v] or GEMINI_VOICES)
+                    mp3b = gemini_tts(text, v2, log)
+                    if speech_ok(text, mp3b, log):
+                        return mp3b, "gemini", v2
+                    raise RuntimeError("Gemini TTS пропускает текст (скорость вне нормы дважды)")
+                return mp3, "gemini", v
             except Exception as e:
                 errs.append(str(e)[:140])
                 if "лимит" in str(e) or "429" in str(e):
