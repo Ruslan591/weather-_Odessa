@@ -1,1 +1,1 @@
-{"task_id": "fx_dl_restart2", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_download.py -o /tmp/fx_download.py; grep -c FAILED /tmp/fx_download.py; cd /tmp && nohup sh -c 'python3 /tmp/fx_download.py > /tmp/fx_dl.log 2>&1' >/dev/null 2>&1 & sleep 45; tail -n 6 /tmp/fx_dl.log", "timeout": 90}
+{"task_id": "fx_dl_p3", "cmd": "sleep 120; tail -n 8 /tmp/fx_dl.log; grep -c ' ok' /tmp/fx_dl.log; grep -c FAILED /tmp/fx_dl.log", "timeout": 160}
