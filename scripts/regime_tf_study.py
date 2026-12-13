@@ -127,6 +127,9 @@ if MODE == "htf":
     ns0 = load_ns("4h", 1000); SY = ns0["SYMS"]
     for TF, rtfs in (("4h", ["1h", "4h", "1d"]), ("6h", ["1h", "4h", "6h", "1d"])):
         study(TF, 1000, SY, SY[1:], rtfs, {"1h": 1030, "4h": 1080, "6h": 1080, "1d": 1300}, {})
+elif MODE == "m5h":
+    ns0 = load_ns("5m", 60); SY = ns0["SYMS"]
+    study("5m", 60, SY[:12], SY[1:13], ["1h", "4h", "1d"], {"1h": 80, "4h": 120, "1d": 330}, {})
 else:
     ns0 = load_ns("5m", 60); SY = ns0["SYMS"]
     study("5m", 60, SY[:12], SY[1:13], ["1h", "15m", "5m", "1m"], {"1h": 80, "15m": 64, "5m": 62, "1m": 61}, {"1m": 5})
