@@ -1,1 +1,1 @@
-{"task_id": "tf_p2", "cmd": "sleep 100; tail -n 40 /tmp/rk_tf.log | cut -c1-400", "timeout": 160}
+{"task_id": "list_start", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/listing_wide_study.py -o /tmp/listing_wide_study.py && cd /tmp && nohup sh -c '/opt/trading-bot/venv/bin/python /tmp/listing_wide_study.py > /tmp/rk_list.log 2>&1' >/dev/null 2>&1 & sleep 15; cat /tmp/rk_list.log; ls /opt/trading-bot/bot 2>/dev/null | head -30; ls /opt/trading-bot | head -40", "timeout": 60}
