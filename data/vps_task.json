@@ -1,1 +1,1 @@
-{"task_id": "fx_trend_run", "cmd": "curl -s 'https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_trend_study.py?v=1797192849' -o /tmp/fx_trend_study.py; cd /tmp && /opt/trading-bot/venv/bin/python /tmp/fx_trend_study.py 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176' | cut -c1-900", "timeout": 240}
+{"task_id": "fred_probe", "cmd": "curl -s 'https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_probe3.py?v=1797193095' -o /tmp/fx_probe3.py; python3 /tmp/fx_probe3.py 2>&1 | cut -c1-200", "timeout": 120}
