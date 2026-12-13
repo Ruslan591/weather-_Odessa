@@ -1,1 +1,1 @@
-{"task_id": "wide_start_1213", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/regime_wide_study.py -o /tmp/regime_wide_study.py && cd /opt/tg-notify && nohup sh -c '/opt/trading-bot/venv/bin/python /tmp/regime_wide_study.py wide > /tmp/rk_wide.log 2>&1' >/dev/null 2>&1 & sleep 25; head -c 900 /tmp/rk_wide.log | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "wide_p1", "cmd": "sleep 270; tail -n 4 /tmp/rk_wide.log | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 300}
