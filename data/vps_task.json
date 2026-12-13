@@ -1,1 +1,1 @@
-{"task_id": "wl2-poll-1213", "cmd": "sleep 100; cat /tmp/wl2.exit 2>/dev/null; grep -a '\u043c\u0443\u0437\u044b\u043a\u0430\\|\u0431\u0435\u0437 \u0441\u043b\u043e\u0432: \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e\\|\u0441\u0431\u043e\u0439' /tmp/wl2.out | tail -4; tail -n 1 /tmp/wl2.out", "timeout": 160}
+{"task_id": "find_shadow_1213a", "cmd": "{ find / -name shadow.json -not -path '*/proc/*' 2>/dev/null | head; ls -la /opt/tg-notify 2>&1 | head -5; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
