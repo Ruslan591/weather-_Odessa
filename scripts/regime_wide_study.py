@@ -204,6 +204,8 @@ def study(TF, DAYS, pairs, alts, rtfs, rdays, MINN):
                     E, mdd, tk, sk, fc, ru = portfolio(tr, B, f, MINN)
                     row.append("B%d: x%.3g dd%.0f%% take%d skip%d forced%d%s" % (B, E / B, 100 * mdd, tk, sk, fc, " RUIN" if ru else ""))
                 print("  portfolio risk %.0f%%/trade, lev 5x, hard cap 10%%:" % (100 * f)); [print("     " + r) for r in row]
+    json.dump({v: acc[v]["tr"] for v in variants}, open("/tmp/rk_wide_tr_%s.json" % TF, "w"))
+    json.dump(MINN, open("/tmp/rk_wide_minn.json", "w"))
     print("\nDONE %.0fs" % (time.time() - t0), flush=True)
 
 
