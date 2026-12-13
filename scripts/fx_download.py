@@ -4,7 +4,7 @@ import urllib.request, lzma, struct, time, os, calendar, datetime
 import numpy as np
 PAIRS = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP XAUUSD".split()
 os.makedirs("/tmp/fx", exist_ok=True)
-now = datetime.datetime.utcnow()
+now = datetime.datetime.now(datetime.timezone.utc)
 def month_file(pair, y, m):
     u = "https://datafeed.dukascopy.com/datafeed/%s/%d/%02d/BID_candles_hour_1.bi5" % (pair, y, m)
     for k in range(7):
@@ -14,9 +14,9 @@ def month_file(pair, y, m):
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return b""
-            time.sleep(3 * (k + 1))
+            time.sleep(15 * (k + 1))
         except Exception:
-            time.sleep(3 * (k + 1))
+            time.sleep(15 * (k + 1))
     return None
 for pair in PAIRS:
     fn = "/tmp/fx/%s.npy" % pair
@@ -29,7 +29,8 @@ for pair in PAIRS:
             if y == now.year and m + 1 > now.month:
                 break
             d = month_file(pair, y, m)
-            time.sleep(1.0)
+            time.sleep(3.0)
+            print(pair, y, m + 1, "ok" if d else ("none" if d is not None else "FAILED"), flush=True)
             if d is None:
                 miss += 1; continue
             if not d:
