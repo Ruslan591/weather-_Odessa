@@ -1,1 +1,1 @@
-{"task_id": "fxd_start", "cmd": "curl -s 'https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_histdata_daily.py?v=1797192110' -o /tmp/fx_histdata_daily.py; cd /tmp && nohup sh -c '/opt/trading-bot/venv/bin/python /tmp/fx_histdata_daily.py > /tmp/fxd.log 2>&1' >/dev/null 2>&1 & sleep 25; tail -n 3 /tmp/fxd.log", "timeout": 70}
+{"task_id": "fxd_chk", "cmd": "grep SAVED /tmp/fxd.log; tail -n 1 /tmp/fxd.log", "timeout": 40}
