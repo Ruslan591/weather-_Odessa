@@ -1,1 +1,1 @@
-{"task_id": "fx_dl_start", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_download.py -o /tmp/fx_download.py && cd /tmp && nohup sh -c 'python3 /tmp/fx_download.py > /tmp/fx_dl.log 2>&1' >/dev/null 2>&1 & sleep 2; echo started", "timeout": 40}
+{"task_id": "fx_dl_chk", "cmd": "cat /tmp/fx_dl.log; ls /tmp/fx", "timeout": 40}
