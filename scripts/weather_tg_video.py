@@ -31,7 +31,10 @@ LINE_H, FONT_PX = 80, 54
 TX0, TX1 = 70, W - 70
 CROSS, ANIM = 0.45, 1.6            # кроссфейд сцен и длительность «въезда» графика, с
 BG_TOP, BG_BOT = (10, 22, 48), (18, 40, 78)
-MUSIC_GLOB = ["/opt/weather-pipeline/repo/data/audio/Paper Cup Afternoon.mp3", "data/audio/Paper Cup Afternoon.mp3"]
+# фоновая музыка: несколько треков, по очереди (смена каждые 3 часа); пути перечислены по приоритету (свой каталог на VPS, потом репозиторий)
+MUSIC_TRACKS = [["/opt/weather-pipeline/repo/data/audio/Paper Cup Afternoon.mp3", "data/audio/Paper Cup Afternoon.mp3"],
+                ["/opt/weather-tg/audio/Clear_Skips.mp3", "/opt/weather-pipeline/repo/data/audio/Clear_Skips.mp3", "data/audio/Clear_Skips.mp3"]]
+MUSIC_GLOB = MUSIC_TRACKS[0]
 MUSIC_VOL = 0.11
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
@@ -793,7 +796,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     open(lst, "w").write("".join("file '%s'\n" % f for f in audio_files))
     voice = os.path.join(tmpd, "voice.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "44100", "-ac", "2", voice], check=True)
-    music = next((m for m in MUSIC_GLOB if os.path.exists(m)), None)
+    music = pick_music(log)
     tail = 1.6
     vid_len = total + tail
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", voice]
@@ -1181,6 +1184,19 @@ WL_Y = 330   # верх панели в кадре (под панелью ряд
 WL_MUSIC_VOL = 0.6
 
 
+def pick_music(log=print):
+    """Трек для ролика: по очереди (меняется каждые 3 часа); WTG_MUSIC=часть имени файла выбирает трек принудительно (для проб)."""
+    avail = [next((p for p in tr if os.path.exists(p)), None) for tr in MUSIC_TRACKS]
+    avail = [p for p in avail if p]
+    if not avail:
+        return None
+    want = os.environ.get("WTG_MUSIC")
+    forced = [p for p in avail if want and want.lower() in os.path.basename(p).lower()]
+    m = forced[0] if forced else avail[int(datetime.now().timestamp() // 10800) % len(avail)]
+    log("видео: музыка %s" % os.path.basename(m))
+    return m
+
+
 def render_wordless(out, shown, data, log=print):
     """Ролик без озвучки и бегущего текста: только панели и музыка. Длительность сцен фиксированная, внизу ряд плашек-тем с подсветкой текущей."""
     sea = sea_facts(shown)
@@ -1215,7 +1231,7 @@ def render_wordless(out, shown, data, log=print):
         seen_any.setdefault(s["topic"], s["t0"])
     base = make_base()
     base_stage = base.crop((0, STAGE_Y, W, STAGE_Y + STAGE_H))
-    music = next((m for m in MUSIC_GLOB if os.path.exists(m)), None)
+    music = pick_music(log)
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-"]
     if music:
         cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex", "[1:a]volume=%.2f,afade=t=in:d=0.8,afade=t=out:st=%.2f:d=1.6[a]" % (WL_MUSIC_VOL, vid_len - 1.6), "-map", "0:v", "-map", "[a]"]
