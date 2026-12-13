@@ -1,1 +1,1 @@
-{"task_id": "xsec_run", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/xsection_study.py -o /tmp/xsection_study.py && cd /tmp && /opt/trading-bot/venv/bin/python /tmp/xsection_study.py 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176' | cut -c1-330", "timeout": 220}
+{"task_id": "fx_probe", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_probe.py -o /tmp/fx_probe.py; python3 /tmp/fx_probe.py 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176' | cut -c1-400", "timeout": 90}
