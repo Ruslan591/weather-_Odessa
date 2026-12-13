@@ -1,1 +1,1 @@
-{"task_id": "tf_start", "cmd": "curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/timing_funding_study.py -o /tmp/timing_funding_study.py && cd /tmp && nohup sh -c '/opt/trading-bot/venv/bin/python /tmp/timing_funding_study.py > /tmp/rk_tf.log 2>&1' >/dev/null 2>&1 & sleep 20; head -c 500 /tmp/rk_tf.log", "timeout": 60}
+{"task_id": "tf_p1", "cmd": "sleep 150; tail -n 3 /tmp/rk_tf.log | cut -c1-300; ls /tmp/rk_1h* 2>/dev/null | wc -l; ls /tmp/rk_fund_* 2>/dev/null | wc -l", "timeout": 200}
