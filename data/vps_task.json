@@ -1,1 +1,1 @@
-{"task_id": "wide_p2", "cmd": "tail -n 5 /tmp/rk_wide.log | LC_ALL=C tr -cd '\\11\\12\\40-\\176'; ps aux | grep -c '[r]egime_wide_study'", "timeout": 60}
+{"task_id": "wide_out1", "cmd": "grep -v ' done ' /tmp/rk_wide.log | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
