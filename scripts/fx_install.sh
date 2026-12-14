@@ -5,7 +5,7 @@ set -e
 SHA=$1; R=https://raw.githubusercontent.com/ruslan591/weather-_Odessa/$SHA/bot/fx
 F=/opt/trading-bot/fx; L=/opt/trading-bot/fx_live; D=/opt/trading-bot/positions_fx
 mkdir -p $F $L $D
-for f in market.py fx_boot.py fx_chan.py fx_acct.py fx_quotes.py; do curl -sf "$R/$f" -o $F/$f; done
+for f in market.py fx_boot.py fx_chan.py fx_acct.py fx_quotes.py fx_cmp.py; do curl -sf "$R/$f" -o $F/$f; done
 curl -sf "$R/fx_live.py" -o $L/fx_live.py
 python3 - <<'PY'
 s = open("/opt/trading-bot/live/index.html", encoding="utf-8").read()
