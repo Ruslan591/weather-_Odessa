@@ -30,9 +30,9 @@ Environment=CHAN_EDGE=1
 Environment=KL_CACHE_DIR=/tmp/klcache_fx
 Environment=CLASSIC_DIR=$F
 Environment=FX_START=10
-Environment=FX_LEV=20
-Environment=FX_STAKE=45
-Environment=FX_LIQ=4.5
+Environment=FX_LEV=500
+Environment=FX_STAKE=1075
+Environment=FX_LIQ=0.9
 Environment=CHAN_SLOT_EQ=3.4"
 cat > /etc/systemd/system/chan-orders-fx.service <<UNIT
 [Unit]
@@ -77,9 +77,9 @@ Environment=LIVE_CTL_PORT=18121
 Environment=ACCT_PORT=18122
 Environment=FX_DIR=$F
 Environment=FX_START=10
-Environment=FX_LEV=20
-Environment=FX_STAKE=45
-Environment=FX_LIQ=4.5
+Environment=FX_LEV=500
+Environment=FX_STAKE=1075
+Environment=FX_LIQ=0.9
 Environment=CHAN_SLOT_EQ=3.4
 WorkingDirectory=$L
 ExecStart=$PY $L/fx_live.py
