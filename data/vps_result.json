@@ -1,7 +1,7 @@
 {
-  "task_id": "fx_order_1797250604",
+  "task_id": "fx_req_1797250642",
   "returncode": 0,
-  "stdout": "before {'balance': 10, 'unrealized_pl': 0, 'equity': 10, 'margin': 0, 'free_margin': 10}\nquote {'ask_price': 1.07547, 'bid_price': 1.07535, 'ask_bid_price_time': 1797250620, 'last_price': 1.07535, 'last_price_time': 1797250620}\norder 400 \"\"\nafter {'balance': 10, 'unrealized_pl': 0, 'equity': 10, 'margin': 0, 'free_margin': 10}\ndeals 200 {\"code\": \"ok\", \"data\": []}\n",
+  "stdout": "requestBody {\"required\": true, \"content\": {\"application/x-www-form-urlencoded\": {\"schema\": {\"allOf\": [{\"$ref\": \"#/components/schemas/PlaceOrderCommon\"}, {\"$ref\": \"#/components/schemas/PlaceModifyOrderCommon\"}], \"required\": [\"ticker\", \"volume\", \"side\", \"type\"]}}}}\nresponses {200: 'response', 401: 'Unauthorized'}\nPlaceOrderCommon required None allOf []\nPlaceModifyOrderCommon required None allOf []\nPostOrderResponse {\"title\": \"PostOrderResponse\", \"type\": \"object\", \"properties\": {\"code\": {\"$ref\": \"#/components/schemas/CodeOk\"}, \"data\": {\"type\": \"object\", \"properties\": {\"order_id\": {\"type\": \"string\", \"description\": \"New order identifier.\", \"example\": \"001518\"}}, \"additionalProperties\": false}}, \"required\": [\"code\", \"data\"], \"additionalProperties\": false}\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-14T12:17:06Z"
+  "completed_at_utc": "2026-12-14T12:18:02Z"
 }
