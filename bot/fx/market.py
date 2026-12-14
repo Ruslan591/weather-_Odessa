@@ -9,7 +9,7 @@ BTC и ETH в теневых трендах крипто-кода подменя
 Чистые функции без записи на диск; ошибки сети -> исключение (как у urllib в крипто-версии)."""
 import json, os, threading, time, urllib.parse, urllib.request
 
-PAIRS = os.environ.get("FX_PAIRS", "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP XAUUSD").split()
+PAIRS = os.environ.get("FX_PAIRS", "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP").split()
 ALIAS = {"BTC": "EURUSD", "ETH": "GBPUSD"}
 IVSEC = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "6h": 21600, "1d": 86400}
 # (интервал Yahoo, range, TTL кэша с) для базовых рядов; агрегируемые берут 1h
