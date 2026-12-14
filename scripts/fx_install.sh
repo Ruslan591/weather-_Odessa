@@ -5,8 +5,8 @@ set -e
 SHA=$1; R=https://raw.githubusercontent.com/ruslan591/weather-_Odessa/$SHA/bot/fx
 F=/opt/trading-bot/fx; L=/opt/trading-bot/fx_live; D=/opt/trading-bot/positions_fx
 mkdir -p $F $L $D
-for f in market.py fx_boot.py fx_chan.py fx_acct.py fx_quotes.py fx_cmp.py fx_exec.py; do curl -sf "$R/$f" -o $F/$f; done
-curl -sf "$R/fx_live.py" -o $L/fx_live.py
+for f in market.py fx_boot.py fx_chan.py fx_acct.py fx_quotes.py fx_cmp.py fx_exec.py; do curl -sf -m 25 --retry 4 --retry-delay 3 "$R/$f" -o $F/$f; done
+curl -sf -m 25 --retry 4 --retry-delay 3 "$R/fx_live.py" -o $L/fx_live.py
 python3 - <<'PY'
 s = open("/opt/trading-bot/live/index.html", encoding="utf-8").read()
 for a, b in (("a>=1?p.toFixed(4)", "a>=1?p.toFixed(5)"), ('id="btc">BTC', 'id="btc">EURUSD'), ("'BTC '+(b?fp(b)", "'EURUSD '+(b?fp(b)")):
