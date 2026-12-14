@@ -12,6 +12,8 @@ s = open("/opt/trading-bot/live/index.html", encoding="utf-8").read()
 for a, b in (("a>=1?p.toFixed(4)", "a>=1?p.toFixed(5)"), ('id="btc">BTC', 'id="btc">EURUSD'), ("'BTC '+(b?fp(b)", "'EURUSD '+(b?fp(b)")):
     assert s.count(a) == 1, a
     s = s.replace(a, b)
+assert s.count('BTC 1m') >= 1
+s = s.replace('BTC 1m', '1m пары')     # подписи проверки живой свечи: на форексе проверяется 1m свеча самой пары (по умолчанию в chan_orders source=pair)
 open("/opt/trading-bot/fx_live/index.html", "w", encoding="utf-8").write(s)
 import json, os
 f = "/opt/trading-bot/positions_fx/exit_cfg.json"
