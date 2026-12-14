@@ -27,7 +27,11 @@ def base(sym):
     return ALIAS.get(s, s)
 
 
-def ysym(sym): return base(sym) + "=X"
+YSPEC = {"XAUUSD": "GC=F"}      # у Yahoo нет спотового XAUUSD=X (404): золото берём фьючерсом COMEX GC=F (есть ежедневный перерыв около часа)
+
+
+def ysym(sym):
+    b = base(sym); return YSPEC.get(b, b + "=X")
 
 
 def _http(url):
