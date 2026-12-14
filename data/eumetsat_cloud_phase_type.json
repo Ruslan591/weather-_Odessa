@@ -1,22 +1,27 @@
 {
-  "timestamp": "2026-12-14T12:37:33Z",
+  "timestamp": "2026-12-14T12:52:47Z",
   "mode": "day",
-  "unclassified_fraction_now": 0.515,
-  "phase_ordinal_now": 0.46,
-  "phase_ordinal_delta": 0.16,
-  "phase_verdict": "без существенных изменений",
-  "type_group_now": 0.7,
-  "type_group_delta": -0.66,
-  "type_verdict": "становится реже/ниже",
+  "unclassified_fraction_now": 0.579,
+  "phase_ordinal_now": 0.89,
+  "phase_ordinal_delta": 0.64,
+  "phase_verdict": "смещается к льду/мощной конвекции",
+  "type_group_now": 1.09,
+  "type_group_delta": -0.12,
+  "type_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
+    "confirmed": true,
+    "target_id": 1,
+    "target_area_km2": 93.4,
+    "roi_cloud_fraction": 0.6,
+    "roi_dominant_phase_ordinal": 0.0,
+    "roi_dominant_phase_label": "безоблачно",
+    "verdict": "Phase/Type подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis": {
     "available": true,
     "target_id": 0,
-    "area_km2": 179493.7,
-    "roi_cloud_fraction": 0.813,
+    "area_km2": 178336.8,
+    "roi_cloud_fraction": 0.812,
     "roi_dominant_phase_ordinal": 0.0,
     "roi_dominant_phase_label": "безоблачно",
     "roi_dominant_type_label": "плотная/высокая"
@@ -25,19 +30,34 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.813,
-      "roi_dominant_phase_label": "безоблачно",
-      "roi_dominant_type_label": "плотная/высокая"
-    },
-    {
-      "target_id": 1,
-      "available": true,
-      "roi_cloud_fraction": 0.863,
+      "roi_cloud_fraction": 0.812,
       "roi_dominant_phase_label": "безоблачно",
       "roi_dominant_type_label": "плотная/высокая"
     }
   ],
-  "local_analysis_all": [],
+  "local_analysis_all": [
+    {
+      "target_id": 1,
+      "available": true,
+      "roi_cloud_fraction": 0.6,
+      "confirmed": true,
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "плотная/высокая"
+    },
+    {
+      "target_id": 2,
+      "available": false,
+      "reason": "мало классифицированных пикселей в ROI (облачно, но цвет неуверенный, либо вне окна)"
+    },
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_cloud_fraction": 0.714,
+      "confirmed": true,
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "плотная/высокая"
+    }
+  ],
   "buffer_status": {
     "frames_in_memory": 13,
     "frames_target": 13,

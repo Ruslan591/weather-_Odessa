@@ -1,62 +1,100 @@
 {
-  "timestamp": "2026-12-14T12:47:31Z",
-  "status": "system_only",
-  "reason": "локальных компактных масс нет, есть только система(ы) синоптического масштаба",
-  "cloud_forecast_timestamp": "2026-12-14T12:15:00.000Z",
+  "timestamp": "2026-12-14T12:53:37Z",
+  "status": "ok",
+  "cloud_forecast_timestamp": "2026-12-14T12:30:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 93.4,
+  "target_distance_km": 120.9,
+  "target_bearing_deg": 264.0,
+  "target_compass": "З",
   "system": {
     "target_id": 0,
-    "area_km2": 179493.7,
-    "distance_km": 7.7,
-    "bearing_deg": 184.0,
-    "compass": "Ю",
+    "area_km2": 178336.8,
+    "distance_km": 0.8,
+    "bearing_deg": 326.0,
+    "compass": "СЗ",
     "elongation_aspect_ratio": 1.53,
-    "elongation_axis_deg": 179.0,
+    "elongation_axis_deg": 178.0,
     "elongation_axis_compass": "Ю-С",
     "frontlike": false,
     "window_spanning": true,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.813,
+    "cloud_fraction": 0.812,
     "has_precip": false,
     "has_lightning": false
   },
-  "system_candidates": [
+  "local_candidates": [
     {
-      "target_id": 0,
-      "area_km2": 179493.7,
-      "distance_km": 7.7,
-      "bearing_deg": 184.0,
-      "compass": "Ю",
-      "elongation_aspect_ratio": 1.53,
-      "elongation_axis_deg": 179.0,
-      "elongation_axis_compass": "Ю-С",
+      "target_id": 2,
+      "area_km2": 56.0,
+      "distance_km": 158.0,
+      "bearing_deg": 352.0,
+      "compass": "С",
+      "elongation_aspect_ratio": 1.63,
+      "elongation_axis_deg": 59.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "window_spanning": true,
-      "phase_label": "безоблачно",
-      "type_label": "плотная/высокая",
-      "has_precip": false,
+      "phase_label": null,
+      "type_label": null,
+      "has_precip": null,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     },
     {
-      "target_id": 1,
-      "area_km2": 348.3,
-      "distance_km": 158.7,
-      "bearing_deg": 350.0,
+      "target_id": 3,
+      "area_km2": 232.2,
+      "distance_km": 165.0,
+      "bearing_deg": 358.0,
       "compass": "С",
-      "elongation_aspect_ratio": 3.26,
-      "elongation_axis_deg": 39.0,
+      "elongation_aspect_ratio": 2.54,
+      "elongation_axis_deg": 65.0,
       "elongation_axis_compass": "СВ-ЮЗ",
-      "frontlike": true,
-      "window_spanning": false,
+      "frontlike": false,
       "phase_label": "безоблачно",
       "type_label": "плотная/высокая",
-      "has_precip": false,
+      "has_precip": null,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     }
   ],
-  "system_suppressed_count": 0,
-  "verdict": "Локальных облачных масс нет. Система синоптического масштаба (179494км²) в 8км Ю (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "local_suppressed_count": 1,
+  "system_candidates": [],
+  "system_suppressed_count": 1,
+  "frontal_tracks": [],
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.6
+  },
+  "existence": {
+    "modules": {
+      "ir_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-14T12:30:00.000Z"
+      },
+      "geocolour_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-14T12:30:00.000Z"
+      },
+      "cloud_phase_type": {
+        "confirmed": true,
+        "timestamp": "2026-12-14T12:52:47Z"
+      }
+    },
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
+  },
+  "phenomena": {
+    "precip_forecast": {
+      "confirmed": null,
+      "timestamp": "2026-12-14T12:47:07Z"
+    },
+    "lightning_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-14T12:53:22Z"
+    }
+  },
+  "verdict": "Цель в 121км З, безоблачно — каналы расходятся: cloud_phase_type подтверждают, ir_motion/geocolour_motion нет. Отдельно: система синоптического масштаба (178337км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
