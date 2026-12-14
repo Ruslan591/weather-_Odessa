@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-14T20:20:00.000Z",
+  "timestamp": "2026-12-14T20:30:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -12,67 +12,70 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 46.3,
+  "speed_kmh": 46.4,
   "direction_compass": "В",
-  "bearing_deg": 87.9,
+  "bearing_deg": 87.8,
   "frame_pairs_used": 5,
-  "acceleration_kmh": 0.0,
-  "turning_deg": -1.6,
+  "acceleration_kmh": 0.1,
+  "turning_deg": -0.5,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 23.2,
-      "bearing_deg": 86.0,
+      "distance_km": 23.3,
+      "bearing_deg": 87.0,
       "compass": "В"
     },
     "60min": {
-      "distance_km": 46.3,
-      "bearing_deg": 85.0,
+      "distance_km": 46.6,
+      "bearing_deg": 87.0,
       "compass": "В"
     },
     "120min": {
-      "distance_km": 92.9,
-      "bearing_deg": 83.0,
+      "distance_km": 93.7,
+      "bearing_deg": 86.0,
       "compass": "В"
     }
   },
   "area_fraction_over_time": [
-    0.396,
     0.391,
     0.391,
     0.438,
     0.521,
-    0.607
+    0.607,
+    0.677
   ],
-  "area_trend_delta": 0.211,
+  "area_trend_delta": 0.286,
   "area_trend_verdict": "растёт",
   "mean_brightness_over_time": [
-    102.0,
     104.1,
     106.6,
     110.6,
     115.7,
-    122.3
+    122.3,
+    127.7
   ],
-  "brightness_trend_delta": 20.3,
+  "brightness_trend_delta": 23.6,
   "station_state": "cloud",
-  "station_area_fraction": 0.902,
-  "cloud_mass_distance_km": 32.9,
-  "cloud_mass_bearing_deg": 342.0,
+  "station_area_fraction": 0.985,
+  "cloud_mass_distance_km": 33.9,
+  "cloud_mass_bearing_deg": 338.0,
   "cloud_mass_compass": "С",
-  "cloud_mass_area_km2": 10943,
-  "cloud_mass_contrast_sigma": 1.1,
+  "cloud_mass_area_km2": 11148,
+  "cloud_mass_contrast_sigma": 1.11,
   "temperature_trend_verdict": "похолодание верхней границы (возможно усиление конвекции)",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура 80_0), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 1,
+    "target_area_km2": 117.4,
+    "roi_contrast_sigma": -1.73,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": -0.12,
+      "roi_contrast_sigma": -0.13,
       "confirmed": false
     }
   ],
@@ -80,25 +83,19 @@
     {
       "target_id": 1,
       "available": true,
-      "roi_contrast_sigma": -1.72,
+      "roi_contrast_sigma": -1.73,
       "confirmed": false
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_contrast_sigma": -1.49,
+      "roi_contrast_sigma": -1.76,
       "confirmed": false
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_contrast_sigma": -2.4,
-      "confirmed": false
-    },
-    {
-      "target_id": 4,
-      "available": true,
-      "roi_contrast_sigma": -1.97,
+      "roi_contrast_sigma": -2.42,
       "confirmed": false
     }
   ],
