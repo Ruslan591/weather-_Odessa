@@ -5,7 +5,7 @@ set -e
 SHA=$1; R=https://raw.githubusercontent.com/ruslan591/weather-_Odessa/$SHA/bot/fx
 F=/opt/trading-bot/fx; L=/opt/trading-bot/fx_live; D=/opt/trading-bot/positions_fx
 mkdir -p $F $L $D
-for f in market.py fx_boot.py fx_chan.py fx_acct.py; do curl -sf "$R/$f" -o $F/$f; done
+for f in market.py fx_boot.py fx_chan.py fx_acct.py fx_quotes.py; do curl -sf "$R/$f" -o $F/$f; done
 curl -sf "$R/fx_live.py" -o $L/fx_live.py
 python3 - <<'PY'
 s = open("/opt/trading-bot/live/index.html", encoding="utf-8").read()
@@ -93,7 +93,24 @@ MemoryMax=300M
 [Install]
 WantedBy=multi-user.target
 UNIT
+cat > /etc/systemd/system/fx-quotes.service <<UNIT
+[Unit]
+Description=FX quotes recorder (R StocksTrader bid/ask -> 1m bars)
+After=network-online.target
+[Service]
+User=tbot
+Environment=FX_QDB=$D/quotes.db
+Environment=FX_ACC=92233851
+WorkingDirectory=$F
+ExecStart=$PY $F/fx_quotes.py
+Restart=always
+RestartSec=10
+Nice=10
+[Install]
+WantedBy=multi-user.target
+UNIT
 systemctl daemon-reload
+systemctl enable --now fx-quotes
 echo installed
 if [ "$2" = "start" ]; then
   systemctl enable --now chan-orders-fx acct-api-fx live-web-fx
