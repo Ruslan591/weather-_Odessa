@@ -16,7 +16,7 @@ IVSEC = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "2h": 7200, "
 SRC = {"1m": ("1m", "2d", 8), "5m": ("5m", "7d", 15), "15m": ("15m", "30d", 30), "30m": ("30m", "30d", 40), "1h": ("60m", "6mo", 120), "1d": ("1d", "5y", 600)}
 MAXWIN = {"1m": 6.5 * 86400, "5m": 55 * 86400, "15m": 55 * 86400, "30m": 55 * 86400, "1h": 700 * 86400, "1d": 3000 * 86400}
 HOSTS = ("query1.finance.yahoo.com", "query2.finance.yahoo.com")
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+UA = "Mozilla/5.0"      # с VPS Yahoo отдаёт 429 на длинный Chrome-UA и на пустой UA, на короткий Mozilla/5.0 отвечает (проверено 2026-12-14)
 _lock = threading.Lock(); _cache = {}; _keylock = {}; _gap = [0.0]; _sem = threading.Semaphore(int(os.environ.get("FX_PAR", "4")))
 
 
@@ -38,7 +38,7 @@ def _http(url):
                 w = _gap[0] + 0.1 - time.time()
                 if w > 0: time.sleep(w)
                 _gap[0] = time.time()
-            rq = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            rq = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(rq, timeout=20) as r: return json.loads(r.read().decode("utf-8"))
         except Exception as e:
             last = e; time.sleep(0.6 * (a + 1))
