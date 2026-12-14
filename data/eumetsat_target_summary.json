@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-14T01:22:26Z",
+  "timestamp": "2026-12-14T01:27:18Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-14T01:00:00.000Z",
   "target_id": 1,
@@ -38,28 +38,11 @@
       "type_label": "безоблачно",
       "has_precip": null,
       "has_lightning": false,
-      "ir_confirmed": null,
+      "ir_confirmed": false,
       "geocolour_confirmed": true
-    },
-    {
-      "target_id": 2,
-      "area_km2": 53.4,
-      "distance_km": 141.6,
-      "bearing_deg": 87.0,
-      "compass": "В",
-      "elongation_aspect_ratio": 1.77,
-      "elongation_axis_deg": 90.0,
-      "elongation_axis_compass": "В-З",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": null,
-      "has_lightning": false,
-      "ir_confirmed": null,
-      "geocolour_confirmed": false
     }
   ],
-  "local_suppressed_count": 1,
+  "local_suppressed_count": 2,
   "system_candidates": [],
   "system_suppressed_count": 1,
   "frontal_tracks": [],
@@ -70,8 +53,8 @@
   "existence": {
     "modules": {
       "ir_motion": {
-        "confirmed": null,
-        "timestamp": "2026-12-14T01:00:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-14T01:10:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
@@ -83,7 +66,7 @@
       }
     },
     "votes_confirmed": 1,
-    "votes_not_confirmed": 1,
+    "votes_not_confirmed": 2,
     "consensus": "disputed"
   },
   "phenomena": {
@@ -96,5 +79,5 @@
       "timestamp": "2026-12-14T01:22:19Z"
     }
   },
-  "verdict": "Цель в 137км СВ, безоблачно — каналы расходятся: geocolour_motion подтверждают, cloud_phase_type нет. Отдельно: система синоптического масштаба (199807км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
+  "verdict": "Цель в 137км СВ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (199807км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
 }
