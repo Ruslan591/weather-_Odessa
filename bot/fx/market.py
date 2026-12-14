@@ -7,7 +7,7 @@
 Объём у форекса Yahoo не даёт (0): отношения объёма в коде при нулевой сумме дают None, на решения не влияют.
 BTC и ETH в теневых трендах крипто-кода подменяются парами EURUSD и GBPUSD (ALIAS): тени на решения не влияют.
 Чистые функции без записи на диск; ошибки сети -> исключение (как у urllib в крипто-версии)."""
-import json, os, threading, time, urllib.parse, urllib.request
+import json, os, sqlite3, threading, time, urllib.parse, urllib.request
 
 PAIRS = os.environ.get("FX_PAIRS", "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP").split()
 ALIAS = {"BTC": "EURUSD", "ETH": "GBPUSD"}
@@ -27,6 +27,8 @@ def base(sym):
     return ALIAS.get(s, s)
 
 
+QDB = os.environ.get("FX_QDB", "/opt/trading-bot/positions_fx/quotes.db")
+MODE = os.environ.get("FX_SRC", "yahoo")      # yahoo: только Yahoo; broker: история Yahoo (сдвинутая на уровень брокера) + свечи из котировок брокера (fx_quotes.py)
 YSPEC = {"XAUUSD": "GC=F"}      # у Yahoo нет спотового XAUUSD=X (404): золото берём фьючерсом COMEX GC=F (есть ежедневный перерыв около часа)
 
 
@@ -101,7 +103,7 @@ def _series(ys, tf):
     return rows if src == tf else _agg(rows, tf)
 
 
-def kl(sym, tf, limit=1000, start=None):
+def _kl_yahoo(sym, tf, limit=1000, start=None):
     """Как pos.kl (Binance): с start - первые limit свечей с openTime >= start; без start - последние limit."""
     if tf not in IVSEC: raise ValueError("interval %s" % tf)
     ys = ysym(sym); rows = _series(ys, tf); limit = int(limit)
@@ -117,7 +119,11 @@ def kl(sym, tf, limit=1000, start=None):
     return rows[-limit:]
 
 
-def price(sym): return float(kl(sym, "1m", 1)[-1][4])
+def price(sym):
+    if MODE == "broker":
+        q = _last(base(sym))
+        if q and time.time() - q[0] < 180: return (q[1] + q[2]) / 2.0
+    return float(kl(sym, "1m", 1)[-1][4])
 
 
 _q = {}
@@ -125,6 +131,9 @@ _q = {}
 
 def quote(sym, ttl=3.0):
     """Живая цена пары лёгким запросом (meta.regularMarketPrice, ~1 КБ), кэш ttl с. Для страницы; расчёты позиций идут по свечам."""
+    if MODE == "broker":
+        q = _last(base(sym))
+        if q and time.time() - q[0] < 180: return (q[1] + q[2]) / 2.0
     ys = ysym(sym); now = time.time(); c = _q.get(ys)
     if c and now - c[0] < ttl: return c[1]
     with _sem:
@@ -152,6 +161,82 @@ def is_open(now=None):
     tm = (now or time.time()) * 1000
     if tm - rows[-1][0] >= 20 * 60000: return False                 # последняя свеча старая: рынок стоит
     return any(9 * 60000 <= tm - r[0] <= 40 * 60000 for r in rows)  # после открытия прошло не меньше 9 минут: решения не по старым пятничным свечам
+
+
+# ---------- свечи брокера (fx_quotes.py пишет 1m в quotes.db) ----------
+_qc = {}; _offc = {}
+
+
+def _qdb():
+    con = sqlite3.connect("file:%s?mode=ro" % QDB, uri=True, timeout=10); return con
+
+
+def _last(b):
+    """(время, bid, ask) последней котировки брокера или None."""
+    try:
+        con = _qdb(); r = con.execute("SELECT t,bid,ask FROM last WHERE sym=?", (b,)).fetchone(); con.close(); return r
+    except Exception: return None
+
+
+def _bars1m(b):
+    """1m свечи брокера пары (по возрастанию), кэш 2 с."""
+    c = _qc.get(b); now = time.time()
+    if c and now - c[0] < 2.0: return c[1]
+    try:
+        con = _qdb(); rows = con.execute("SELECT t,o,h,l,c FROM bars WHERE sym=? ORDER BY t", (b,)).fetchall(); con.close()
+    except Exception: rows = []
+    _qc[b] = (now, rows); return rows
+
+
+def _offset(b, ybars):
+    """Сдвиг истории Yahoo на уровень брокера: медиана (брокер - Yahoo) по общим минутам; считается один раз (>= 30 общих минут) и хранится в quotes.db (таблица off), чтобы все процессы видели одно значение."""
+    if b in _offc: return _offc[b]
+    try:
+        con = _qdb(); r = con.execute("SELECT off FROM off WHERE sym=?", (b,)).fetchone(); con.close()
+        if r: _offc[b] = float(r[0]); return _offc[b]
+    except Exception: pass
+    yd = {r[0] // 1000: r[4] for r in ybars}; d = sorted(bc - yd[t] for t, o, h, l, bc in _bars1m(b) if t in yd)
+    if len(d) < 30: return 0.0
+    off = d[len(d) // 2]
+    try:
+        con = sqlite3.connect(QDB, timeout=10); con.execute("CREATE TABLE IF NOT EXISTS off(sym TEXT PRIMARY KEY, off REAL, t INTEGER, n INTEGER)")
+        con.execute("INSERT OR IGNORE INTO off VALUES(?,?,?,?)", (b, off, int(time.time()), len(d))); con.commit()
+        off = float(con.execute("SELECT off FROM off WHERE sym=?", (b,)).fetchone()[0]); con.close()
+    except Exception: pass
+    _offc[b] = off; return off
+
+
+def _mk(t, o, h, l, c, sec): return [t * 1000, o, h, l, c, 0.0, t * 1000 + sec * 1000 - 1, 0, 0, 0, 0, 0]
+
+
+def _merge(sym, tf, yrows):
+    """История Yahoo (сдвинутая) + свечи брокера, собранные из 1m. Для минут без данных брокера остаётся Yahoo."""
+    b = base(sym); q = _bars1m(b)
+    if not q or tf == "1d": return yrows
+    sec = IVSEC[tf]; y1 = _kl_yahoo(sym, "1m", 100000); off = _offset(b, y1)
+    first = -(-q[0][0] // sec) * sec                                    # первая граница таймфрейма не раньше начала записи
+    out = [[r[0], r[1] + off, r[2] + off, r[3] + off, r[4] + off, r[5], r[6], 0, 0, 0, 0, 0] for r in yrows if r[0] // 1000 < first]
+    bk = {}
+    for t, o, h, l, c in q:
+        if t < first: continue
+        k = t // sec * sec; x = bk.get(k)
+        if x is None: bk[k] = [t, o, h, l, c]
+        else: x[2] = max(x[2], h); x[3] = min(x[3], l); x[4] = c
+    ys = {r[0] // 1000: r for r in yrows}
+    for k in sorted(set(bk) | {t for t in ys if t >= first}):
+        if k in bk: x = bk[k]; out.append(_mk(k, x[1], x[2], x[3], x[4], sec))
+        else: r = ys[k]; out.append([r[0], r[1] + off, r[2] + off, r[3] + off, r[4] + off, r[5], r[6], 0, 0, 0, 0, 0])
+    return out
+
+
+def kl(sym, tf, limit=1000, start=None):
+    """Как pos.kl (Binance). Режим broker: история Yahoo + свечи брокера, иначе чистый Yahoo."""
+    if MODE != "broker": return _kl_yahoo(sym, tf, limit, start)
+    y = _kl_yahoo(sym, tf, 100000, None if start is None else start)
+    try: rows = _merge(sym, tf, y)
+    except Exception: rows = y
+    if start is not None: return [r for r in rows if r[0] >= int(start)][:int(limit)]
+    return rows[-int(limit):]
 
 
 if __name__ == "__main__":
