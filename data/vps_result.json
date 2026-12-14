@@ -1,7 +1,7 @@
 {
-  "task_id": "fx_req_1797250642",
+  "task_id": "fx_order2_1797250694",
   "returncode": 0,
-  "stdout": "requestBody {\"required\": true, \"content\": {\"application/x-www-form-urlencoded\": {\"schema\": {\"allOf\": [{\"$ref\": \"#/components/schemas/PlaceOrderCommon\"}, {\"$ref\": \"#/components/schemas/PlaceModifyOrderCommon\"}], \"required\": [\"ticker\", \"volume\", \"side\", \"type\"]}}}}\nresponses {200: 'response', 401: 'Unauthorized'}\nPlaceOrderCommon required None allOf []\nPlaceModifyOrderCommon required None allOf []\nPostOrderResponse {\"title\": \"PostOrderResponse\", \"type\": \"object\", \"properties\": {\"code\": {\"$ref\": \"#/components/schemas/CodeOk\"}, \"data\": {\"type\": \"object\", \"properties\": {\"order_id\": {\"type\": \"string\", \"description\": \"New order identifier.\", \"example\": \"001518\"}}, \"additionalProperties\": false}}, \"required\": [\"code\", \"data\"], \"additionalProperties\": false}\n",
+  "stdout": "before {'balance': 10, 'unrealized_pl': -0.08, 'equity': 9.92, 'margin': 2.16, 'free_margin': 7.76}\norder 200 {\"code\": \"ok\", \"data\": {\"order_id\": \"001175287365\"}}\nafter open {'balance': 10, 'unrealized_pl': -0.22, 'equity': 9.78, 'margin': 4.32, 'free_margin': 5.46}\ndeals 200 {\"code\": \"ok\", \"data\": [{\"id\": \"00124465614\", \"ticker\": \"EURUSD\", \"volume\": 1000, \"side\": \"buy\", \"open_price\": 1.07545, \"open_time\": 1797250802, \"profit\": -0.13, \"close_price\": 1.07532, \"status\": \"open\"}, {\"id\": \"00124465605\", \"ticker\": \"EURUSD\", \"volume\": 1000, \"side\": \"buy\", \"open_price\": 1.07541, \"open_time\": 1797250741, \"profit\": -0.09, \"close_price\": 1.07532, \"status\": \"open\"}]}\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-14T12:18:02Z"
+  "completed_at_utc": "2026-12-14T12:20:07Z"
 }
