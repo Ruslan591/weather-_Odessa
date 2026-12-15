@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-15T02:46:10Z",
+  "timestamp": "2026-12-15T02:56:12Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-15T02:00:00.000Z",
   "target_id": 0,
@@ -22,14 +22,14 @@
   },
   "local_candidates": [
     {
-      "target_id": 0,
-      "area_km2": 117.4,
-      "distance_km": 28.3,
-      "bearing_deg": 271.0,
-      "compass": "З",
-      "elongation_aspect_ratio": 2.26,
-      "elongation_axis_deg": 45.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
+      "target_id": 9,
+      "area_km2": 77.4,
+      "distance_km": 220.6,
+      "bearing_deg": 1.0,
+      "compass": "С",
+      "elongation_aspect_ratio": 1.32,
+      "elongation_axis_deg": 147.0,
+      "elongation_axis_compass": "ЮВ-СЗ",
       "frontlike": false,
       "phase_label": null,
       "type_label": null,
@@ -272,20 +272,20 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-15T02:20:00.000Z"
+        "timestamp": "2026-12-15T02:30:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-15T02:10:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-15T02:30:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-15T02:12:06Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -297,5 +297,5 @@
       "timestamp": "2026-12-15T02:18:13Z"
     }
   },
-  "verdict": "Цель в 28км З, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Движется в сторону станции, ~44 мин до сближения (~38 км/ч). Отдельно: система синоптического масштаба (862км²) в 118км ЮВ (вытянута СВ-ЮЗ (47°), похоже на фронт)."
+  "verdict": "CLM отметил цель в 28км З, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (862км²) в 118км ЮВ (вытянута СВ-ЮЗ (47°), похоже на фронт)."
 }
