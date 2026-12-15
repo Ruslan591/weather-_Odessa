@@ -157,7 +157,21 @@ def sky_profile(tot, lm=None, hi=None):
     k = max(1, len(tot) // 3)
     d = sum(tot[-k:]) / k - sum(tot[:k]) / k
     trend = "up" if d >= 25 else "down" if d <= -25 else None
-    return {"word": word, "weather": SKY_WEATHER.get(word, word), "layers": layers, "trend": trend, "avg": avg, "mx": mx}
+
+    def _w(sl_t, sl_l, sl_h):
+        w = sky_word(sum(sl_t) / len(sl_t), (sum(sl_l) / len(sl_l)) if sl_l else None)
+        if w == "ясно" and max(max(sl_t), max(sl_l or [0]), max(sl_h or [0])) >= 20:
+            w = "малооблачно"
+        return w
+    change = None
+    if trend:
+        same = len(lmv) == len(tot)
+        w1 = _w(tot[:k], lmv[:k] if same else None, hiv[:k] if len(hiv) == len(tot) else None)
+        w2 = _w(tot[-k:], lmv[-k:] if same else None, hiv[-k:] if len(hiv) == len(tot) else None)
+        if w1 != w2:
+            change = (w1, w2)
+    title = ("%s, затем %s" % change) if change else word
+    return {"word": word, "title": title, "change": change, "weather": SKY_WEATHER.get(word, word), "layers": layers, "trend": trend, "avg": avg, "mx": mx}
 
 
 def window_sky(a, b, extra):
@@ -306,7 +320,9 @@ def radio_segments(hours, now, log):
     extra = fetch_extra(log)
     marine = fetch_marine(log)
     out = []
-    for label, a, b in segments(kind, lnow):
+    a0 = lnow.replace(minute=0, second=0, microsecond=0)
+    # текст и графики ролика описывают один и тот же отрезок: ближайшие 12 часов (раньше «завтра» целиком при графике на ночь)
+    for label, a, b in [("ближайшие 12 часов", a0, a0 + timedelta(hours=12))]:
         f = seg_facts(label, a, b, hours, extra)
         if not f:
             continue
