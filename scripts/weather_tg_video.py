@@ -448,8 +448,10 @@ class Scene:
         d.text((54, 54), TOPIC_LABEL["sky"], font=F(34, True), fill=C_SKY, anchor="lm")
         d.text((54 + d.textlength(TOPIC_LABEL["sky"], font=F(34, True)) + 18, 54), "·  " + D["span"], font=F(30), fill=(150, 180, 220), anchor="lm")
         big = word[:1].upper() + word[1:]
-        f = F(104 if len(big) < 14 else 84, True)
-        d.text((54, 150), big, font=f, fill=(255, 255, 255), anchor="lm")
+        fs_ = 104 if len(big) < 14 else 84
+        while fs_ > 40 and d.textlength(big, font=F(fs_, True)) > W - 108:   # длинная подпись («Малооблачно, затем облачно») должна уместиться
+            fs_ -= 4
+        d.text((54, 150), big, font=F(fs_, True), fill=(255, 255, 255), anchor="lm")
         both = lm is not None and hi is not None
         d.text((56, 232), "облака, %" if both else "доля неба, закрытого облаками, %", font=F(36), fill=(200, 215, 240), anchor="lm")
         axes(d, D["hours"], 0, 100, lambda v: fnum(v), C_SKY)
@@ -1257,7 +1259,7 @@ def facts_from(hours_day, extra, d, headline, date_str):
             import weather_tg_outlook as _ol
             _pr = _ol.sky_profile(cloud, lm, hi)
             if _pr:
-                sky = _pr["word"]
+                sky = _pr["title"]
         except Exception:
             pass
     tot = sum(R)
