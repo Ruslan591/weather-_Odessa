@@ -8,7 +8,7 @@
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); E = os.environ.get
 D = E("POS_DIR", "/opt/trading-bot/positions_fx"); TOKF = E("FX_TOKEN_FILE", os.path.join(HERE, "rst_token.txt")); ACC = E("FX_ACC", "92233851")
-MODE = E("FX_EXEC_MODE", "dry"); MAXN = int(E("FX_EXEC_MAX", "3")); BASE = "https://api.stockstrader.com"; ST = os.path.join(D, "exec_state.json"); LED = os.path.join(D, "exec_ledger.json")
+MODE = E("FX_EXEC_MODE", "dry"); MAXN = int(E("FX_EXEC_MAX", "3")); CLOSE_BY_PAPER = E("FX_CLOSE_BY_PAPER", "0") == "1"; BASE = "https://api.stockstrader.com"; ST = os.path.join(D, "exec_state.json"); LED = os.path.join(D, "exec_ledger.json")
 
 
 def log(m): print(time.strftime("%m-%d %H:%M:%S", time.gmtime()), "[%s]" % MODE, m, flush=True)
@@ -90,7 +90,7 @@ def main():
                         if rd_.get("status") == "open" and (abs(ns - m["sent_stop"]) >= sp["tick"] or abs(nt - m["sent_tp"]) >= sp["tick"]) and live_ok():
                             stp, _ = api.call("PUT", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"]), {"stop_loss": ns, "take_profit": nt}); log("стоп/цель брокера %s -> %s / %s: %s" % (m["real_deal"], ns, nt, stp))
                             if stp == 200: m["sent_stop"], m["sent_tp"] = ns, nt
-                    elif rd_.get("status") == "open" and live_ok():                  # бумага закрыла, брокер ещё держит: закрываем по рынку
+                    elif CLOSE_BY_PAPER and rd_.get("status") == "open" and live_ok():                  # бумага закрыла, брокер ещё держит: закрываем по рынку
                         stp, _ = api.call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("закрытие сделки брокера %s по бумаге: %s" % (m["real_deal"], stp))
                     if rd_.get("status") == "closed" and p.get("status") != "open":
                         led.append({"paper_id": p["id"], "sym": p["sym"], "side": p["side"], "paper_in": p["entry"], "paper_out": p.get("exit"), "paper_pnl": p.get("pnl_usd"), "real_in": rd_.get("open_price"), "real_out": rd_.get("close_price"), "real_pnl": rd_.get("profit"), "reason": p.get("reason"), "t": int(time.time())})
