@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-15T06:17:25Z",
+  "timestamp": "2026-12-15T06:28:23Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-15T05:45:00.000Z",
   "target_id": 3,
@@ -19,56 +19,19 @@
     "frontlike": false,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.016,
+    "cloud_fraction": 0.11,
     "has_precip": false
   },
-  "local_candidates": [
-    {
-      "target_id": 16,
-      "area_km2": 65.4,
-      "distance_km": 299.8,
-      "bearing_deg": 327.0,
-      "compass": "СЗ",
-      "elongation_aspect_ratio": 2.72,
-      "elongation_axis_deg": 10.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": null,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    }
-  ],
-  "local_suppressed_count": 14,
-  "system_candidates": [
-    {
-      "target_id": 18,
-      "area_km2": 376.3,
-      "distance_km": 310.4,
-      "bearing_deg": 29.0,
-      "compass": "СВ",
-      "elongation_aspect_ratio": 3.9,
-      "elongation_axis_deg": 88.0,
-      "elongation_axis_compass": "В-З",
-      "frontlike": true,
-      "window_spanning": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": null,
-      "has_lightning": null,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    }
-  ],
-  "system_suppressed_count": 4,
+  "local_candidates": [],
+  "local_suppressed_count": 15,
+  "system_candidates": [],
+  "system_suppressed_count": 5,
   "frontal_tracks": [
     {
       "track_id": 4239,
       "first_seen": "2026-12-15T04:30:00.000Z",
       "last_seen": "2026-12-15T05:45:00.000Z",
-      "points_count": 3,
+      "points_count": 5,
       "age_minutes": 75.0,
       "distance_from_odessa_km": 155.0,
       "dx_km": 141.44,
@@ -102,7 +65,24 @@
       "has_precip": null,
       "has_lightning": false,
       "ahead_obs": null,
-      "behind_obs": null,
+      "behind_obs": {
+        "obs_time": "2026-12-15T03:00:00Z",
+        "raw": "33924,2026,12,15,03,00,AAXX 15031 33924 21560 83002 10068 20047 30170 40183 52005 72582 889// 333 20059 69942==",
+        "temp": 6.8,
+        "station_pressure": 1017.0,
+        "sea_pressure": 1018.3,
+        "pressure_tendency_code": "2",
+        "pressure_tendency_value": 0.5,
+        "total_cloud_okta": 8,
+        "wind_dir_deg": 300,
+        "wind_speed_ms": 2,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": 25,
+        "present_weather_label": "явление ww=25",
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
       "front_type": null,
       "front_type_confidence": null
     },
@@ -110,7 +90,7 @@
       "track_id": 4241,
       "first_seen": "2026-12-15T05:00:00.000Z",
       "last_seen": "2026-12-15T05:45:00.000Z",
-      "points_count": 4,
+      "points_count": 5,
       "age_minutes": 45.0,
       "distance_from_odessa_km": 310.4,
       "dx_km": 151.98,
@@ -157,44 +137,10 @@
       "current_target_id": 18,
       "has_precip": null,
       "has_lightning": null,
-      "ahead_obs": {
-        "obs_time": "2026-12-15T03:00:00Z",
-        "raw": "33614,2026,12,15,03,00,AAXX 15031 33614 43582 63103 11015 21056 30098 40207 52017 82550 333 55000==",
-        "temp": -1.5,
-        "station_pressure": 1009.8,
-        "sea_pressure": 1020.7,
-        "pressure_tendency_code": "2",
-        "pressure_tendency_value": 1.7,
-        "total_cloud_okta": 6,
-        "wind_dir_deg": 310,
-        "wind_speed_ms": 3,
-        "precip_mm": null,
-        "precip_period_hours": null,
-        "present_weather_code": null,
-        "present_weather_label": null,
-        "is_extreme_weather": false,
-        "obs_source": "SYNOP"
-      },
-      "behind_obs": {
-        "obs_time": "2026-12-15T03:00:00Z",
-        "raw": "33711,2026,12,15,03,00,AAXX 15031 33711 43960 03002 11027 21040 39992 40214 52016==",
-        "temp": -2.7,
-        "station_pressure": 999.2,
-        "sea_pressure": 1021.4,
-        "pressure_tendency_code": "2",
-        "pressure_tendency_value": 1.6,
-        "total_cloud_okta": 0,
-        "wind_dir_deg": 300,
-        "wind_speed_ms": 2,
-        "precip_mm": null,
-        "precip_period_hours": null,
-        "present_weather_code": null,
-        "present_weather_label": null,
-        "is_extreme_weather": false,
-        "obs_source": "SYNOP"
-      },
-      "front_type": "cold",
-      "front_type_confidence": "station"
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
     }
   ],
   "also_suppressed_nearby": {
@@ -209,15 +155,15 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-15T05:50:00.000Z"
+        "timestamp": "2026-12-15T06:00:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-15T05:50:00.000Z"
+        "timestamp": "2026-12-15T06:00:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2026-12-15T06:07:48Z"
+        "timestamp": "2026-12-15T06:27:55Z"
       }
     },
     "votes_confirmed": 0,
@@ -227,7 +173,7 @@
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-15T06:02:06Z"
+      "timestamp": "2026-12-15T06:28:06Z"
     },
     "lightning_forecast": {
       "confirmed": false,
