@@ -718,7 +718,7 @@ def temp_phrase(lo, hi):
 
 
 def end_label(h):
-    return "к ночи" if (h >= 21 or h <= 2) else "к утру" if h <= 8 else "к полудню" if h <= 12 else "к вечеру"
+    return "к концу суток" if h >= 22 else "к ночи" if (h == 21 or h <= 2) else "к утру" if h <= 8 else "к полудню" if h <= 12 else "к вечеру"
 
 
 def temp_story(f):
