@@ -8,7 +8,7 @@
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); E = os.environ.get
 D = E("POS_DIR", "/opt/trading-bot/positions_fx"); TOKF = E("FX_TOKEN_FILE", os.path.join(HERE, "rst_token.txt")); ACC = E("FX_ACC", "92233851")
-MODE = E("FX_EXEC_MODE", "dry"); MAXN = int(E("FX_EXEC_MAX", "3")); CLOSE_BY_PAPER = E("FX_CLOSE_BY_PAPER", "0") == "1"; BASE = "https://api.stockstrader.com"; ST = os.path.join(D, "exec_state.json"); LED = os.path.join(D, "exec_ledger.json")
+MODE = E("FX_EXEC_MODE", "dry"); MAXN = int(E("FX_EXEC_MAX", "3")); CLOSE_BY_PAPER = E("FX_CLOSE_BY_PAPER", "0") == "1"; COPY_PAPER = E("FX_COPY_PAPER_STOP", "0") == "1"; BASE = "https://api.stockstrader.com"; ST = os.path.join(D, "exec_state.json"); LED = os.path.join(D, "exec_ledger.json")
 
 
 def log(m): print(time.strftime("%m-%d %H:%M:%S", time.gmtime()), "[%s]" % MODE, m, flush=True)
@@ -49,6 +49,34 @@ def main():
             spec[t] = {"tick": float(x.get("min_tick") or (0.001 if t.endswith("JPY") else 0.00001)), "vol": float(x.get("min_volume") or 1000)}
         return spec[t]
     def live_ok(): return MODE == "live" and not os.path.exists(os.path.join(D, "exec_off"))
+    def own_manage(p, m, rd_, sp):
+        """Стоп брокера ведётся по ценам брокера (БУ с замком в R, трейл по ATR от экстремума), независимо от бумаги."""
+        if rd_.get("status") != "open" or not live_ok(): return
+        b = m.setdefault("b", {}); entry = float(rd_["open_price"]); side = 1 if rd_.get("side") == "buy" else -1
+        if "R" not in b:
+            s0 = float(m["form"]["stop_loss"]); b.update(R=abs(entry - s0), stop=float(m.get("sent_stop", s0)), armed=False, ext=None, tq=0)
+        if b["R"] <= 0 or time.time() - b.get("tq", 0) < 5: return
+        b["tq"] = time.time()
+        cfg = jload(os.path.join(D, "exit_cfg.json"), {}); be = cfg.get("be") or {}; tr = cfg.get("trail") or {}
+        be_r = float(be.get("val", 1.0)) if be.get("trig") == "r" else float(p.get("be_r", 1.0))
+        lock_r = float(be.get("lock_val", 0.0)) if be.get("lock_unit") == "r" else 0.0
+        dist = float(p.get("trail_dist") or 0) if tr.get("on") else 0.0
+        stq, q = api.call("GET", "/api/v1/accounts/%s/instruments/%s/quote" % (acc, rd_["ticker"])); q = (q.get("data") if isinstance(q, dict) else None) or {}
+        if stq != 200 or not q.get("ask_price") or not q.get("bid_price"): return
+        px = float(q["bid_price"]) if side > 0 else float(q["ask_price"]); R = b["R"]           # цена закрытия: лонг по bid, шорт по ask
+        b["ext"] = px if b["ext"] is None else (max(b["ext"], px) if side > 0 else min(b["ext"], px))
+        if not b["armed"] and be.get("on") and side * (px - entry) >= be_r * R:
+            b["armed"] = True; log("БУ брокера %s: цена %s достигла %s R от входа %s" % (m["real_deal"], px, be_r, entry))
+        if not b["armed"]: return
+        cand = [b["stop"], entry + side * lock_r * R]
+        if dist > 0: cand.append(b["ext"] - side * dist)
+        ns = rnd(max(cand) if side > 0 else min(cand), sp["tick"])
+        if (side > 0 and ns >= px - sp["tick"]) or (side < 0 and ns <= px + sp["tick"]): return        # стоп уже за рынком: не трогаем
+        if abs(ns - b["stop"]) < sp["tick"]: return
+        stp, _ = api.call("PUT", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"]), {"stop_loss": ns, "take_profit": rnd(float(m["sent_tp"]), sp["tick"])})
+        log("стоп брокера %s -> %s (цена %s, R %s): %s" % (m["real_deal"], ns, px, round(R, 6), stp))
+        if stp == 200: b["stop"] = m["sent_stop"] = ns
+
     while True:
         try:
             orders_p = jload(os.path.join(D, "orders.json"), []); pos_p = jload(os.path.join(D, "positions.json"), [])
@@ -85,7 +113,9 @@ def main():
                 rd_ = R_deal.get(m.get("real_deal"))
                 if m["state"] == "open" and rd_ is not None:
                     sp = inst(rd_["ticker"])
-                    if p.get("status") == "open":
+                    try: own_manage(p, m, rd_, sp)
+                    except Exception as e: log("ошибка own_manage: %s" % str(e)[:160])
+                    if COPY_PAPER and p.get("status") == "open":
                         ns, nt = rnd(p["stop"], sp["tick"]), rnd(p["tp"], sp["tick"])
                         if rd_.get("status") == "open" and (abs(ns - m["sent_stop"]) >= sp["tick"] or abs(nt - m["sent_tp"]) >= sp["tick"]) and live_ok():
                             stp, _ = api.call("PUT", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"]), {"stop_loss": ns, "take_profit": nt}); log("стоп/цель брокера %s -> %s / %s: %s" % (m["real_deal"], ns, nt, stp))
