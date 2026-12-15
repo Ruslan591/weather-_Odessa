@@ -131,6 +131,35 @@ def sky_word(total, lm=None):
     return cloud_word(total)
 
 
+SKY_WEATHER = {"ясно": "ясная погода", "малооблачно": "малооблачная погода", "облачно с прояснениями": "облачная погода с прояснениями",
+               "пасмурно": "пасмурная погода", "облачно": "облачная погода", "высокая облачность": "погода с высокой облачностью",
+               "сплошная высокая облачность": "погода со сплошной высокой облачностью"}
+
+
+def sky_profile(tot, lm=None, hi=None):
+    """Небо по тем же часовым рядам, что рисуются на графике облачности (общая, нижняя+средняя, верхняя, %).
+    Единый источник для текста прогноза и подписи над графиком: «ясно» только если ни в одном ярусе нигде нет облаков от 20%.
+    -> {word, weather, layers (облака каких ярусов добавляются к «малооблачно»), trend (up/down/None), avg, mx} или None."""
+    tot = [x for x in (tot or []) if x is not None]
+    if not tot:
+        return None
+    lmv = [x for x in (lm or []) if x is not None]
+    hiv = [x for x in (hi or []) if x is not None]
+    avg, mx = sum(tot) / len(tot), max(tot)
+    word = sky_word(avg, sum(lmv) / len(lmv) if lmv else None)
+    lm_mx, hi_mx = (max(lmv) if lmv else 0), (max(hiv) if hiv else 0)
+    if word == "ясно" and max(mx, lm_mx, hi_mx) >= 20:
+        word = "малооблачно"
+    layers = None
+    if word == "малооблачно":
+        a, b = lm_mx >= 25, hi_mx >= 25
+        layers = "облаками разных ярусов" if a and b else "облаками верхнего яруса" if b else "облаками нижнего и среднего яруса" if a else None
+    k = max(1, len(tot) // 3)
+    d = sum(tot[-k:]) / k - sum(tot[:k]) / k
+    trend = "up" if d >= 25 else "down" if d <= -25 else None
+    return {"word": word, "weather": SKY_WEATHER.get(word, word), "layers": layers, "trend": trend, "avg": avg, "mx": mx}
+
+
 def window_sky(a, b, extra):
     """Небо за окно [a, b] по часовым данным Open-Meteo с учётом ярусов; None если данных нет."""
     tot, lm = [], []
@@ -174,13 +203,19 @@ def seg_facts(label, a, b, hours, extra):
     f = {"label": label, "tmin": min(ts) if ts else None, "tmax": max(ts) if ts else None,
          "w": max(ws) if ws else None, "g": max(gs) if gs else None,
          "rain_sum": sum(r for _, r in rain), "rain_from": rain[0][0] if rain else None, "rain_to": rain[-1][0] if rain else None,
-         "snow": bool(snow), "cloud": None, "cloud_lm": None, "vis_min": None, "fog": [], "haze": []}
+         "snow": bool(snow), "cloud": None, "cloud_lm": None, "vis_min": None, "fog": [], "haze": [],
+         "ts": [h["T"] for h in hs if h["T"] is not None], "tdts": [h["dt"] for h in hs if h["T"] is not None],
+         "cl_tot": [], "cl_lm": [], "cl_hi": [], "cl_h1": None}
     ex = [(h["dt"], extra.get(h["dt"].strftime("%Y-%m-%dT%H"))) for h in hs]
     ex = [(t, e) for t, e in ex if e]
     if ex:
         cl = [e[0] for _, e in ex if e[0] is not None]
         f["cloud"] = sum(cl) / len(cl) if cl else None
         lml = [e[3] for _, e in ex if len(e) > 3 and e[3] is not None]
+        f["cl_tot"] = cl
+        f["cl_lm"] = lml
+        f["cl_hi"] = [e[4] for _, e in ex if len(e) > 4 and e[4] is not None]
+        f["cl_h1"] = ex[-1][0].hour
         f["cloud_lm"] = sum(lml) / len(lml) if lml else None
         for t, e in ex:
             vis, rh = e[1], e[2]
