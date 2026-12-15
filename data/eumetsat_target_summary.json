@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-15T03:01:13Z",
+  "timestamp": "2026-12-15T03:06:11Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-15T02:00:00.000Z",
   "target_id": 0,
@@ -24,23 +24,6 @@
   },
   "local_candidates": [
     {
-      "target_id": 9,
-      "area_km2": 77.4,
-      "distance_km": 220.6,
-      "bearing_deg": 1.0,
-      "compass": "С",
-      "elongation_aspect_ratio": 1.32,
-      "elongation_axis_deg": 147.0,
-      "elongation_axis_compass": "ЮВ-СЗ",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": null,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
-    {
       "target_id": 15,
       "area_km2": 96.1,
       "distance_km": 277.7,
@@ -58,7 +41,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 12,
+  "local_suppressed_count": 13,
   "system_candidates": [],
   "system_suppressed_count": 6,
   "frontal_tracks": [
@@ -274,20 +257,20 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-15T02:30:00.000Z"
+        "timestamp": "2026-12-15T02:40:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-15T02:20:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-15T02:40:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-15T02:59:31Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -299,5 +282,5 @@
       "timestamp": "2026-12-15T02:18:13Z"
     }
   },
-  "verdict": "Цель в 28км З, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Движется в сторону станции, ~44 мин до сближения (~38 км/ч). Отдельно: система синоптического масштаба (862км²) в 118км ЮВ (вытянута СВ-ЮЗ (47°), похоже на фронт)."
+  "verdict": "CLM отметил цель в 28км З, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (862км²) в 118км ЮВ (вытянута СВ-ЮЗ (47°), похоже на фронт)."
 }
