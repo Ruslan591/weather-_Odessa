@@ -1,11 +1,11 @@
 {
-  "timestamp": "2026-12-15T20:24:37Z",
+  "timestamp": "2026-12-15T20:28:57Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-15T18:45:00.000Z",
-  "target_id": 1,
-  "target_area_km2": 169.5,
-  "target_distance_km": 79.3,
-  "target_bearing_deg": 80.0,
+  "target_id": 6,
+  "target_area_km2": 177.5,
+  "target_distance_km": 178.9,
+  "target_bearing_deg": 75.0,
   "target_compass": "В",
   "system": {
     "target_id": 0,
@@ -272,14 +272,14 @@
       "track_id": 4306,
       "first_seen": "2026-12-15T18:45:00.000Z",
       "last_seen": "2026-12-15T18:45:00.000Z",
-      "points_count": 3,
+      "points_count": 5,
       "age_minutes": 0.0,
-      "distance_from_odessa_km": 397.8,
-      "dx_km": -397.39,
-      "dy_km": 18.79,
-      "area_km2": 671.2,
-      "axis_deg": 45.0,
-      "aspect_ratio": 2.44,
+      "distance_from_odessa_km": 409.9,
+      "dx_km": -409.86,
+      "dy_km": 4.87,
+      "area_km2": 5041.0,
+      "axis_deg": 91.0,
+      "aspect_ratio": 2.37,
       "velocity_kmh": null,
       "movement_bearing_deg": null,
       "movement_bearing_compass": null,
@@ -288,7 +288,7 @@
       "ahead_station": null,
       "behind_station": null,
       "direction_compass": "З",
-      "current_target_id": 3,
+      "current_target_id": 1,
       "has_precip": null,
       "has_lightning": null,
       "ahead_obs": null,
@@ -328,14 +328,14 @@
       "track_id": 4308,
       "first_seen": "2026-12-15T19:15:00.000Z",
       "last_seen": "2026-12-15T18:45:00.000Z",
-      "points_count": 6,
+      "points_count": 8,
       "age_minutes": -30.0,
-      "distance_from_odessa_km": 342.7,
+      "distance_from_odessa_km": 341.8,
       "dx_km": -340.82,
-      "dy_km": -35.48,
-      "area_km2": 3586.6,
-      "axis_deg": 80.0,
-      "aspect_ratio": 2.21,
+      "dy_km": -25.74,
+      "area_km2": 25972.1,
+      "axis_deg": 15.0,
+      "aspect_ratio": 2.72,
       "velocity_kmh": null,
       "movement_bearing_deg": null,
       "movement_bearing_compass": null,
@@ -344,15 +344,19 @@
       "ahead_station": null,
       "behind_station": null,
       "direction_compass": "З",
-      "current_target_id": 2,
-      "has_precip": null,
-      "has_lightning": null,
+      "current_target_id": 0,
+      "has_precip": false,
+      "has_lightning": false,
       "ahead_obs": null,
       "behind_obs": null,
       "front_type": null,
       "front_type_confidence": null
     }
   ],
+  "also_suppressed_nearby": {
+    "signature": "80_15",
+    "area_km2": 169.5
+  },
   "target_phase": {
     "label": "безоблачно",
     "cloud_fraction": 0.0
@@ -361,10 +365,10 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-15T20:00:00.000Z"
+        "timestamp": "2026-12-15T20:10:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
+        "confirmed": true,
         "timestamp": "2026-12-15T20:00:00.000Z"
       },
       "cloud_phase_type": {
@@ -372,9 +376,9 @@
         "timestamp": "2026-12-15T16:52:27Z"
       }
     },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -386,5 +390,5 @@
       "timestamp": "2026-12-15T20:24:25Z"
     }
   },
-  "verdict": "CLM отметил цель в 79км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (137848км²) в 2км СВ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "Цель в 179км В, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (137848км²) в 2км СВ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
