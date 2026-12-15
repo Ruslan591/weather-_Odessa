@@ -717,13 +717,48 @@ def temp_phrase(lo, hi):
     return "Температура воздуха составит от %s до %s." % (tdeg(a), tdeg(b))
 
 
+def end_label(h):
+    return "к ночи" if (h >= 21 or h <= 2) else "к утру" if h <= 8 else "к полудню" if h <= 12 else "к вечеру"
+
+
+def temp_story(f):
+    """Температура с ходом, как на графике: «будет понижаться: от 0°C днём до −2°C к ночи», «поднимется до … около 14:00, затем снизится до …».
+    None, если ряда нет или ход неоднозначный (тогда прежняя фраза про диапазон)."""
+    ts, dts = f.get("ts"), f.get("tdts")
+    if not ts or len(ts) < 3 or not dts:
+        return None
+    lo, hi, first, last = min(ts), max(ts), ts[0], ts[-1]
+    span = hi - lo
+    if span < 1.0:
+        return "Температура почти не изменится, около %s." % tdeg(sum(ts) / len(ts))
+    tol = max(0.7, 0.25 * span)
+    start, end = part_of_day(dts[0].hour), end_label(dts[-1].hour)
+    peak, valley = hi - first >= tol and hi - last >= tol, first - lo >= tol and last - lo >= tol
+    if peak and not valley:
+        return "Температура поднимется до %s около %s, затем снизится до %s %s." % (tdeg(hi), hhmm(dts[ts.index(hi)]), tdeg(last), end)
+    if valley and not peak:
+        return "Температура опустится до %s около %s, затем поднимется до %s %s." % (tdeg(lo), hhmm(dts[ts.index(lo)]), tdeg(last), end)
+    if not peak and not valley and abs(last - first) >= tol:
+        return "Температура будет %s: от %s %s до %s %s." % ("понижаться" if last < first else "повышаться", tdeg(first), start, tdeg(last), end)
+    return None
+
+
 def seg_sentences(f, cur_wind, cur_wave, rng):
     """Предложения про один отрезок прогноза (будущее время). f из outlook.seg_facts + p0, p1, hours, rh0, rh1, wave_max."""
     S = []
     c = f.get("cloud")
     sky = None
     lm = f.get("cloud_lm")
-    if c is not None and lm is not None and c >= 50 and lm < 30:
+    prof = None
+    if f.get("cl_tot"):
+        try:
+            import weather_tg_outlook as _ol
+            prof = _ol.sky_profile(f["cl_tot"], f.get("cl_lm"), f.get("cl_hi"))
+        except Exception:
+            prof = None
+    if prof:
+        sky = "Ожидается " + prof["weather"] + ((" с " + prof["layers"]) if prof["layers"] else "")
+    elif c is not None and lm is not None and c >= 50 and lm < 30:
         sky = "Ожидается погода со сплошной высокой облачностью" if c >= 80 else "Ожидается погода с высокой облачностью"
     elif c is not None and lm is not None and c >= 80 and lm < 50:
         sky = "Ожидается облачная погода"
@@ -741,6 +776,8 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
     else:
         ph = dry_word(rng, ["осадков не ожидается", "без осадков", "сухо"])
     S.append(("%s, %s." % (sky, ph)) if sky else cap(ph) + ".")
+    if prof and prof["trend"] and f.get("cl_h1") is not None:
+        S.append("%s облачность %s." % (cap(end_label(f["cl_h1"])), "усилится" if prof["trend"] == "up" else "уменьшится"))
     if f.get("fog"):
         vm = max(50, int(round(f["vis_min"] / 50.0)) * 50) if f["vis_min"] is not None else None
         S.append("Туман %s%s." % (
@@ -749,7 +786,7 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
     elif f.get("haze"):
         S.append("%s опустится дымка." % ("С %s" % hhmm(f["haze"][0]) if f["haze"][0] != f["haze"][-1] else "Около %s" % hhmm(f["haze"][0])))
     if f.get("tmin") is not None:
-        S.append(temp_phrase(f["tmin"], f["tmax"]))
+        S.append(temp_story(f) or temp_phrase(f["tmin"], f["tmax"]))
     if f.get("w") is not None:
         w = round(f["w"])
         g = round(f.get("g") or f["w"])
