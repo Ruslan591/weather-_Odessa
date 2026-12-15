@@ -718,7 +718,7 @@ def temp_phrase(lo, hi):
 
 
 def end_label(h):
-    return "к концу суток" if h >= 22 else "к ночи" if (h == 21 or h <= 2) else "к утру" if h <= 8 else "к полудню" if h <= 12 else "к вечеру"
+    return "к ночи" if (h >= 21 or h <= 2) else "к утру" if h <= 10 else "к полудню" if h <= 13 else "к вечеру"
 
 
 def temp_story(f):
@@ -756,7 +756,11 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
             prof = _ol.sky_profile(f["cl_tot"], f.get("cl_lm"), f.get("cl_hi"))
         except Exception:
             prof = None
-    if prof:
+    if prof and prof.get("change") and f.get("cl_h1") is not None:
+        w1, w2 = prof["change"]
+        up = (sum(f["cl_tot"][-3:]) > sum(f["cl_tot"][:3]))
+        sky = "Сначала %s, %s облачность %s, будет %s" % (w1, end_label(f["cl_h1"]), "уплотнится" if up else "поредеет", w2)
+    elif prof:
         sky = "Ожидается " + prof["weather"] + ((" с " + prof["layers"]) if prof["layers"] else "")
     elif c is not None and lm is not None and c >= 50 and lm < 30:
         sky = "Ожидается погода со сплошной высокой облачностью" if c >= 80 else "Ожидается погода с высокой облачностью"
@@ -776,8 +780,8 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
     else:
         ph = dry_word(rng, ["осадков не ожидается", "без осадков", "сухо"])
     S.append(("%s, %s." % (sky, ph)) if sky else cap(ph) + ".")
-    if prof and prof["trend"] and f.get("cl_h1") is not None:
-        S.append("%s облачность %s." % (cap(end_label(f["cl_h1"])), "усилится" if prof["trend"] == "up" else "уменьшится"))
+    if prof and prof["trend"] and not prof.get("change") and f.get("cl_h1") is not None:
+        S.append("%s облачность %s." % (cap(end_label(f["cl_h1"])), "уплотнится" if prof["trend"] == "up" else "поредеет"))
     if f.get("fog"):
         vm = max(50, int(round(f["vis_min"] / 50.0)) * 50) if f["vis_min"] is not None else None
         S.append("Туман %s%s." % (
@@ -814,11 +818,11 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
         d = h - cur_wave if cur_wave is not None else None
         verb = "останутся" if d is None or abs(d) < 0.1 else ("поднимутся" if d > 0 else "уменьшатся")
         if h < 0.1:
-            S.append("На море почти гладко.")
+            S.append("Море почти гладкое.")
         elif verb == "останутся":
-            S.append("Волны на море останутся около %s." % wave_cm(h))
+            S.append("Волны останутся около %s." % wave_cm(h))
         else:
-            S.append("Волны на море %s до %s." % (verb, wave_cm(h)))
+            S.append("Волны %s до %s." % (verb, wave_cm(h)))
     return S
 
 
@@ -846,7 +850,7 @@ def bulletin(c):
     elif c.get("melt"):   # тает снег: «сухо» не пишем (09.12)
         pr = rng.choice(["осадков нет, но тает снег", "осадков нет, идёт таяние снега", "тает снег, осадков нет"])
     else:
-        pr = dry_word(rng, ["осадков не наблюдается", "сухо", "без осадков"])
+        pr = dry_word(rng, ["осадков не наблюдается", "без осадков"])
     first = cap("%s, %s." % (sky, pr)) if sky else cap("%s." % pr)   # «в городе» теперь в заголовке или «за окном», не в первой фразе
     now_parts = [first]
     b = c.get("between")
