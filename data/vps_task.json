@@ -1,1 +1,1 @@
-{"task_id": "test-1215a", "cmd": "cd /opt/weather-tg && nohup python3 weather_tg_channel.py --digest --radio --radio-video-test > /tmp/test_1215.log 2>&1 &\necho started", "timeout": 30}
+{"task_id": "poll-1215a", "cmd": "tail -c 2500 /tmp/test_1215.log | iconv -c -f utf-8 -t ascii//TRANSLIT 2>/dev/null | tail -25; pgrep -f radio-video-test | head -2", "timeout": 30}
