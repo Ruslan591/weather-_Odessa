@@ -638,7 +638,7 @@ class Scene:
                 rd.line([(cx + 20, y), (cx + (46 if zero else 34), y)], fill=(255, 255, 255, 230 if zero else 120), width=3 if zero else 2)
                 rd.text((cx + 54, y), fnum(v), font=F(26, zero), fill=(210, 224, 246, 255 if zero else 170), anchor="lm")
         elif key == "wind":
-            r = 112
+            r = 98
             rd.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(255, 255, 255, 110), width=4)
             for i, lab in enumerate(("С", "В", "Ю", "З")):
                 a = math.radians(90 * i)
@@ -646,12 +646,14 @@ class Scene:
             if N.get("wind", 0) >= 0.3 and N.get("wind_dir") is not None:
                 th_ = math.radians(N["wind_dir"] - 70 * (1 - q) + 8 * math.sin(tl * 2.2) * q)
                 ux, uy = math.sin(th_), -math.cos(th_)
-                t0 = (cx + ux * 62, cy + uy * 62)
-                t1 = (cx - ux * 62, cy - uy * 62)
-                rd.line([t0, t1], fill=col + (255,), width=12)
+                tip = (cx + ux * 76, cy + uy * 76)       # стрелка как у флюгера: остриё на стороне, ОТКУДА дует ветер
+                tail = (cx - ux * 58, cy - uy * 58)
                 hx, hy = -uy, ux
-                rd.polygon([t1, (t1[0] + ux * 30 + hx * 24, t1[1] + uy * 30 + hy * 24), (t1[0] + ux * 30 - hx * 24, t1[1] + uy * 30 - hy * 24)], fill=col + (255,))
-                rd.ellipse([t0[0] - 9, t0[1] - 9, t0[0] + 9, t0[1] + 9], fill=(255, 255, 255, 255))
+                rd.line([tail, (tip[0] - ux * 20, tip[1] - uy * 20)], fill=col + (255,), width=12)
+                rd.polygon([tip, (tip[0] - ux * 34 + hx * 24, tip[1] - uy * 34 + hy * 24), (tip[0] - ux * 34 - hx * 24, tip[1] - uy * 34 - hy * 24)], fill=col + (255,))
+                rd.ellipse([tail[0] - 9, tail[1] - 9, tail[0] + 9, tail[1] + 9], fill=(255, 255, 255, 255))
+                frm = ("с севера", "с северо-востока", "с востока", "с юго-востока", "с юга", "с юго-запада", "с запада", "с северо-запада")[int(round(N["wind_dir"] / 45.0)) % 8]
+                rd.text((cx, cy + r + 26), "ветер дует " + frm, font=F(24), fill=(210, 224, 246, 235), anchor="mm")
             else:
                 rd.text((cx, cy), "штиль", font=F(40, True), fill=(255, 255, 255, 255), anchor="mm")
         elif key == "press":
@@ -1005,13 +1007,14 @@ def now_facts(paras):
 
 
 def now_marks(sp):
-    """Доли абзаца (по знакам озвучки), с которых читается каждая величина: [(ключ, доля)]."""
+    """Доли абзаца (по знакам озвучки), с которых читается каждая величина: [(ключ, доля)]. Метка — на начале предложения/фразы, где названа величина."""
     low = sp.lower()
     pos = [("sky", 0)]
     for k, pat in (("temp", r"термометр|температур"), ("wind", r"ветер|ветра"), ("press", r"давлен"), ("hum", r"влажност"), ("vis", r"видимост")):
         m = re.search(pat, low)
         if m:
-            pos.append((k, m.start()))
+            j = max(low.rfind(c, 0, m.start()) for c in ".,;:!?")
+            pos.append((k, j + 1 if j >= 0 else m.start()))
     pos.sort(key=lambda x: x[1])
     return [(k, v / float(len(sp) or 1)) for k, v in pos]
 
@@ -1104,6 +1107,33 @@ def align_paragraphs(audio, paras, log=print):
     return durs
 
 
+def snap_now_marks(voice, scenes, objs, log=print):
+    """Моменты смены величин в «Сейчас…» привязываем к реальным паузам озвучки: ближайшая к ожидаемому времени пауза (от 0,12 с),
+    смена — в конце паузы, когда начинается следующее слово. Нет подходящей паузы — остаётся оценка по числу знаков."""
+    for sc, o in zip(scenes, objs):
+        if sc["topic"] != "now" or not sc.get("marks"):
+            continue
+        t0, t1 = sc["t0"], sc["t1"]
+        dur = max(0.5, t1 - t0)
+        r = subprocess.run(["ffmpeg", "-ss", "%.2f" % t0, "-t", "%.2f" % dur, "-i", voice, "-af", "silencedetect=noise=-30dB:d=0.12", "-f", "null", "-"], capture_output=True, text=True)
+        st = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", r.stderr)]
+        en = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+        sils = [(max(a, 0.0), b) for a, b in zip(st, en) if 0.3 < b < dur - 0.2]
+        new, last = [], 0.0
+        for k, (key, fr) in enumerate(sc["marks"]):
+            if k == 0:
+                new.append((key, 0.0))
+                continue
+            exp = fr * dur
+            cand = [(abs(b - exp) - 1.5 * min(b - a, 0.6), b) for a, b in sils if abs(b - exp) <= 3.0 and b > last + 0.8]
+            tt = max(min(cand)[1] - 0.1, last + 0.8) if cand else max(exp, last + 0.8)
+            new.append((key, min(tt, dur - 0.8) / dur))
+            last = tt
+        log("видео: «сейчас»: смена величин по паузам: %s" % ", ".join("%s %.1f" % (k, f * dur) for k, f in new))
+        sc["marks"] = new
+        o.marks = new
+
+
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
@@ -1144,6 +1174,10 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     open(lst, "w").write("".join("file '%s'\n" % f for f in audio_files))
     voice = os.path.join(tmpd, "voice.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "44100", "-ac", "2", voice], check=True)
+    try:
+        snap_now_marks(voice, scenes, objs, log)
+    except Exception as e:
+        log("видео: пауза для «сейчас» не найдена (%s), оставляю оценку по знакам" % e)
     music = pick_music(log)
     tail = 1.6
     vid_len = total + tail
