@@ -219,9 +219,9 @@ class Scene:
         self.cache = {}
 
     # --- общее: заголовок темы + большое число
-    def head(self, d, label, big, unit, sub, color, p):
+    def head(self, d, label, big, unit, sub, color, p, span=None):
         d.text((54, 54), label, font=F(34, True), fill=color, anchor="lm")
-        d.text((54 + d.textlength(label, font=F(34, True)) + 18, 54), "·  " + self.data["span"], font=F(30), fill=(150, 180, 220), anchor="lm")
+        d.text((54 + d.textlength(label, font=F(34, True)) + 18, 54), "·  " + (span or self.data["span"]), font=F(30), fill=(150, 180, 220), anchor="lm")
         d.text((54, 150), big, font=F(150, True), fill=(255, 255, 255), anchor="lm")
         bw = d.textlength(big, font=F(150, True))
         d.text((54 + bw + 16, 166), unit, font=F(54, True), fill=color, anchor="lm")
@@ -474,6 +474,259 @@ class Scene:
                 d.text((x + 32, 232), txt, font=F(30), fill=(210, 225, 245), anchor="lm")
                 x += 32 + int(d.textlength(txt, font=F(30))) + 36
 
+    # --- «Сейчас за окном»: окно с видом на небо и по очереди приборы (термометр, роза ветров, барометр, капля, видимость)
+    NOW_COL = {"sky": C_SKY, "temp": C_TEMP, "wind": C_WIND, "press": C_PRESS, "hum": (120, 190, 255), "vis": (255, 214, 120)}
+
+    def s_now(self, img, d, tl, p):
+        N = self.data["now"]
+        marks = [m for m in (getattr(self, "marks", None) or []) if m[0] in N["items"]] or [(k, 0.0) for k in N["items"]]
+        dur = max(1.0, getattr(self, "dur", 20.0))
+        starts = [max(0.0, m[1]) * dur for m in marks]
+        starts[0] = 0.0
+        idx = max(i for i, s0 in enumerate(starts) if tl >= s0 - 1e-6)
+        key, ph = marks[idx][0], tl - starts[idx]
+        q = ease(ph / 0.9)
+        a_in = ease(ph / 0.35)
+        col = self.NOW_COL[key]
+        span = N.get("time", "")
+        cover, kind, vis = N.get("cover", 0.5), N.get("precip"), N.get("vis")
+        night = N.get("night", False)
+        wsp = N.get("wind") or 0.0
+        # ---- заголовок текущего значения
+        lay = Image.new("RGBA", (W, 262), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(lay, "RGBA")
+        sub, unit = "", ""
+        if key == "sky":
+            word = N["sky"][:1].upper() + N["sky"][1:]
+            ld.text((54, 54), "СЕЙЧАС", font=F(34, True), fill=col, anchor="lm")
+            ld.text((54 + ld.textlength("СЕЙЧАС", font=F(34, True)) + 18, 54), "·  " + span, font=F(30), fill=(150, 180, 220), anchor="lm")
+            ld.text((54, 150), word, font=F(104 if len(word) < 14 else 70, True), fill=(255, 255, 255), anchor="lm")
+            ld.text((56, 232), N.get("precip_txt", ""), font=F(36), fill=(200, 215, 240), anchor="lm")
+        else:
+            if key == "temp":
+                self.head(ld, "ТЕМПЕРАТУРА", fsea(lerp(0, N["temp"], q)), "°", "воздух за окном", col, q, span)
+            elif key == "wind":
+                big = fnum(lerp(0, wsp, q))
+                self.head(ld, "ВЕТЕР", big, "м/с", ((N.get("wind_word") or "") + (" · порывы до %s" % fnum(N["gust"]) if N.get("gust") else "")).strip(" ·") or "ветер", col, q, span)
+            elif key == "press":
+                self.head(ld, "ДАВЛЕНИЕ", fnum(lerp(N["press"] - 6, N["press"], q), 1), "гПа", ((N.get("press_word") or "") + (" · " + N["ptrend"] if N.get("ptrend") else "")).strip(" ·"), col, q, span)
+            elif key == "hum":
+                self.head(ld, "ВЛАЖНОСТЬ", fnum(lerp(0, N["rh"], q)), "%", "влажность воздуха", col, q, span)
+            else:
+                v = N["vis"]
+                self.head(ld, "ВИДИМОСТЬ", fnum(lerp(0, v, q), 0 if v >= 10 else 1) if v >= 1 else "%d" % round(v * 1000 * q), "км" if v >= 1 else "м", N.get("vis_word", "видимость"), col, q, span)
+        if a_in < 1 and idx > 0:
+            lay.putalpha(lay.getchannel("A").point(lambda v: int(v * (0.35 + 0.65 * a_in))))
+        img.paste(lay, (0, 0), lay)
+        # ---- окно: небо, облака, осадки, силуэт города
+        bx0, bx1, by0, by1 = 54, 1026, 290, 650
+        bw, bh = bx1 - bx0, by1 - by0
+        sk = ("n" if night else "d", round(cover, 1), bool(kind))
+        if self.cache.get("sk") != sk:
+            top_c, bot_c = ((14, 24, 54), (34, 52, 92)) if night else ((70, 132, 206), (160, 198, 232))
+            ov_t, ov_b = ((40, 46, 62), (70, 78, 96)) if night else ((98, 108, 124), (150, 158, 170))
+            k = min(1.0, cover * (1.0 if cover > 0.4 else 0.6) + (0.15 if kind else 0))
+            g = Image.new("RGB", (bw, bh))
+            gd = ImageDraw.Draw(g)
+            for y in range(bh):
+                gd.line([(0, y), (bw, y)], fill=mix(mix(top_c, ov_t, k), mix(bot_c, ov_b, k), y / bh))
+            self.cache["sk"], self.cache["grad"] = sk, g
+            rg = random.Random(11)
+            self.cache["clouds"] = [(rg.uniform(0, bw + 400), rg.uniform(20, 190), rg.uniform(0.7, 1.4), rg.uniform(0.5, 1.2)) for _ in range(max(2, int(2 + cover * 9)))]
+            self.cache["stars"] = [(rg.uniform(0, bw), rg.uniform(0, bh * 0.6), rg.uniform(1, 2.6)) for _ in range(60)]
+            self.cache["bld"] = []
+            x = 0
+            while x < bw:
+                w_ = rg.randint(50, 120)
+                self.cache["bld"].append((x, w_, rg.randint(40, 150), rg.random()))
+                x += w_ + rg.randint(0, 14)
+            self.cache["parts"] = [(rg.uniform(0, bw), rg.uniform(0, bh), rg.uniform(0.7, 1.3), rg.uniform(0.6, 1.0), rg.uniform(0, 6.28)) for _ in range(90)]
+        reg = self.cache["grad"].convert("RGBA")
+        rd = ImageDraw.Draw(reg, "RGBA")
+        if night and cover < 0.6:
+            for sx, sy, sr in self.cache["stars"]:
+                rd.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=(255, 255, 255, int(200 * (1 - cover))))
+        if cover < 0.85 and not N.get("fog"):
+            sx_, sy_ = bw * 0.80, 92
+            if night:
+                rd.ellipse([sx_ - 34, sy_ - 34, sx_ + 34, sy_ + 34], fill=(235, 240, 255, int(255 * (1 - cover))))
+                rd.ellipse([sx_ - 14, sy_ - 40, sx_ + 54, sy_ + 28], fill=self.cache["grad"].getpixel((int(sx_), int(sy_))) + (int(255 * (1 - cover)),))
+            else:
+                for r_, a_ in ((90, 30), (64, 60), (46, 255)):
+                    rd.ellipse([sx_ - r_, sy_ - r_, sx_ + r_, sy_ + r_], fill=(255, 236, 160, int(a_ * (1 - cover * 0.9))))
+        cc = (200, 206, 218) if cover > 0.7 else (246, 249, 255)
+        if night:
+            cc = tuple(int(c_ * 0.5) for c_ in cc)
+        drift = 10 + 16 * wsp
+        for cx0, cy0, sc, al in self.cache["clouds"]:
+            cx_ = (cx0 + tl * drift * sc) % (bw + 400) - 200
+            a_ = int(min(230, 120 + 160 * cover) * al * (0.6 if cover < 0.4 else 1))
+            for ox, oy, rx, ry in ((0, 0, 110, 38), (-70, 12, 80, 30), (72, 10, 90, 32), (10, -22, 70, 34)):
+                rd.ellipse([cx_ + (ox - rx) * sc, cy0 + (oy - ry) * sc, cx_ + (ox + rx) * sc, cy0 + (oy + ry) * sc], fill=cc + (a_,))
+        if N.get("high"):
+            rd.rectangle([0, 0, bw, bh], fill=(235, 240, 250, 38))
+        if kind:
+            for px, py, sp, sz, ph_ in self.cache["parts"]:
+                if kind == "snow":
+                    y = (py + tl * 70 * sp) % bh
+                    x = (px + 26 * math.sin(tl * 1.2 * sp + ph_)) % bw
+                    r_ = 3 + 3 * sz
+                    rd.ellipse([x - r_, y - r_, x + r_, y + r_], fill=(240, 247, 255, int(200 * sz)))
+                else:
+                    y = (py + tl * 520 * sp) % bh
+                    x = (px + y * 0.16) % bw
+                    ln = 20 + 20 * sz
+                    rd.line([(x, y), (x - ln * 0.16, y - ln)], fill=C_RAIN + (int(190 * sz),), width=3)
+        hz = 0.75 * max(0.0, 1 - (vis if vis is not None else 20) / 12.0) + (0.35 if N.get("fog") else 0)
+        for bx, w_, h_, sh in self.cache["bld"]:
+            far = 0.35 + 0.65 * sh
+            bc = mix((12, 20, 38), (60, 74, 98), 1 - far) if night else mix((38, 52, 78), (110, 128, 156), 1 - far)
+            rd.rectangle([bx, bh - h_ * (0.6 + 0.6 * sh), bx + w_, bh], fill=bc + (255,))
+            for wy in range(int(bh - h_ * (0.6 + 0.6 * sh)) + 12, bh - 10, 22):
+                for wx in range(int(bx) + 10, int(bx + w_) - 10, 18):
+                    if (wx * 7 + wy * 13) % 5 < 2:
+                        rd.rectangle([wx, wy, wx + 7, wy + 10], fill=((255, 222, 140, 150) if night else (210, 226, 250, 60)))
+        if hz > 0.02:
+            rd.rectangle([0, 0, bw, bh], fill=(200, 210, 224, int(255 * min(0.8, hz))))
+        # приборная панель справа
+        px0, py0, px1, py1 = bw - 360, 20, bw - 20, bh - 20
+        rd.rounded_rectangle([px0, py0, px1, py1], 28, fill=(8, 16, 38, 175), outline=col + (150,), width=3)
+        cx, cy = (px0 + px1) / 2, (py0 + py1) / 2 + 6
+        self.instrument(reg, rd, key, N, cx, cy, q, tl, col)
+        # рамка, переплёт и подоконник
+        mask = Image.new("L", (bw, bh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, bw - 1, bh - 1], 30, fill=255)
+        img.paste(reg, (bx0, by0), mask)
+        d.rounded_rectangle([bx0, by0, bx1, by1], 30, outline=(214, 226, 246, 215), width=10)
+        d.line([(bx0 + (bw - 380) / 2 - 10, by0), (bx0 + (bw - 380) / 2 - 10, by1)], fill=(214, 226, 246, 190), width=8)
+        d.rounded_rectangle([bx0 - 18, by1 + 4, bx1 + 18, by1 + 26], 10, fill=(176, 190, 214, 230))
+        # плитки уже прочитанных значений
+        names = {"sky": "НЕБО", "temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "press": "ДАВЛЕНИЕ", "hum": "ВЛАЖНОСТЬ", "vis": "ВИДИМОСТЬ"}
+        vals = {"sky": N["sky"][:1].upper() + N["sky"][1:] if "sky" in N else "", "temp": ("%s°" % fsea(N["temp"])) if "temp" in N else "",
+                "wind": ("%s м/с" % fnum(wsp)) if "wind" in N else "", "press": ("%s гПа" % fnum(N["press"], 0)) if "press" in N else "",
+                "hum": ("%d%%" % round(N["rh"])) if "rh" in N else "", "vis": ("%s км" % fnum(N["vis"], 0 if N["vis"] >= 10 else 1)) if N.get("vis") is not None and N["vis"] >= 1 else (("%d м" % round(N["vis"] * 1000)) if N.get("vis") is not None else "")}
+        order = [k for k in ("sky", "temp", "wind", "press", "hum", "vis") if k in N["items"]]
+        tw, th, gx_, gy_ = 312, 82, 18, 14
+        for i, k in enumerate(order):
+            t0_ = next((starts[j] for j, m in enumerate(marks) if m[0] == k), None)
+            if t0_ is None or tl < t0_:
+                continue
+            a = ease((tl - t0_) / 0.5)
+            r_, c_ = divmod(i, 3)
+            x0, y0 = 54 + c_ * (tw + gx_), 698 + r_ * (th + gy_) + (1 - a) * 20
+            cl_ = self.NOW_COL[k]
+            on = k == key
+            rounded(d, [x0, y0, x0 + tw, y0 + th], 24, fill=cl_ + (int((60 if on else 22) * a),), outline=cl_ + (int((255 if on else 110) * a),), width=4 if on else 2)
+            d.text((x0 + 22, y0 + 22), names[k], font=F(24, True), fill=cl_ + (int(255 * a),), anchor="lm")
+            vf = F(44 if len(vals[k]) < 11 else 34 if len(vals[k]) < 15 else 27, True)
+            d.text((x0 + tw / 2, y0 + 56), vals[k], font=vf, fill=(255, 255, 255, int(255 * a)), anchor="mm")
+
+    def instrument(self, reg, rd, key, N, cx, cy, q, tl, col):
+        if key == "temp":
+            t = N["temp"]
+            vmin = min(-20, math.floor(t / 10.0) * 10 - 10)
+            vmax = max(40, math.ceil(t / 10.0) * 10 + 10)
+            top, bot = cy - 130, cy + 95
+            f = (t - vmin) / float(vmax - vmin)
+            lvl = bot - (bot - top) * f * q
+            rd.rounded_rectangle([cx - 11, top, cx + 11, bot], 11, fill=(255, 255, 255, 40), outline=(255, 255, 255, 120), width=3)
+            rd.ellipse([cx - 30, bot - 6, cx + 30, bot + 54], fill=col + (255,))
+            rd.rounded_rectangle([cx - 6, lvl, cx + 6, bot + 4], 6, fill=col + (255,))
+            for v in range(int(vmin), int(vmax) + 1, 10):
+                y = bot - (bot - top) * (v - vmin) / float(vmax - vmin)
+                zero = v == 0
+                rd.line([(cx + 20, y), (cx + (46 if zero else 34), y)], fill=(255, 255, 255, 230 if zero else 120), width=3 if zero else 2)
+                rd.text((cx + 54, y), fnum(v), font=F(26, zero), fill=(210, 224, 246, 255 if zero else 170), anchor="lm")
+        elif key == "wind":
+            r = 112
+            rd.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(255, 255, 255, 110), width=4)
+            for i, lab in enumerate(("С", "В", "Ю", "З")):
+                a = math.radians(90 * i)
+                rd.text((cx + (r - 22) * math.sin(a), cy - (r - 22) * math.cos(a)), lab, font=F(30, True), fill=(210, 224, 246, 255), anchor="mm")
+            if N.get("wind", 0) >= 0.3 and N.get("wind_dir") is not None:
+                th_ = math.radians(N["wind_dir"] - 70 * (1 - q) + 8 * math.sin(tl * 2.2) * q)
+                ux, uy = math.sin(th_), -math.cos(th_)
+                t0 = (cx + ux * 62, cy + uy * 62)
+                t1 = (cx - ux * 62, cy - uy * 62)
+                rd.line([t0, t1], fill=col + (255,), width=12)
+                hx, hy = -uy, ux
+                rd.polygon([t1, (t1[0] + ux * 30 + hx * 24, t1[1] + uy * 30 + hy * 24), (t1[0] + ux * 30 - hx * 24, t1[1] + uy * 30 - hy * 24)], fill=col + (255,))
+                rd.ellipse([t0[0] - 9, t0[1] - 9, t0[0] + 9, t0[1] + 9], fill=(255, 255, 255, 255))
+            else:
+                rd.text((cx, cy), "штиль", font=F(40, True), fill=(255, 255, 255, 255), anchor="mm")
+        elif key == "press":
+            r = 118
+            a0, a1 = -120, 120         # градусы по часовой от «вверх»: дуга 240°, просвет снизу
+            pv = N["press"]
+            lo, hi = 970, 1050
+            for v in range(lo, hi + 1, 10):
+                a = math.radians(a0 + (a1 - a0) * (v - lo) / float(hi - lo) - 90)
+                big = v % 20 == 0
+                rd.line([(cx + (r - (18 if big else 10)) * math.cos(a), cy + (r - (18 if big else 10)) * math.sin(a)), (cx + r * math.cos(a), cy + r * math.sin(a))], fill=(255, 255, 255, 190 if big else 100), width=3)
+                if v in (980, 1000, 1020, 1040):
+                    rd.text((cx + (r - 42) * math.cos(a), cy + (r - 42) * math.sin(a)), str(v), font=F(22), fill=(210, 224, 246, 220), anchor="mm")
+            rd.arc([cx - r, cy - r, cx + r, cy + r], a0 - 90, a1 - 90, fill=(255, 255, 255, 90), width=4)
+            vv = lo + (min(max(pv, lo), hi) - lo) * q
+            a = math.radians(a0 + (a1 - a0) * (vv - lo) / float(hi - lo) - 90)
+            rd.line([(cx, cy), (cx + (r - 26) * math.cos(a), cy + (r - 26) * math.sin(a))], fill=col + (255,), width=8)
+            rd.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=(255, 255, 255, 255))
+            tr = N.get("ptrend_dir", 0)
+            ax, ay = cx, cy + 82
+            if tr:
+                dy_ = -26 * tr * q
+                rd.line([(ax - 30, ay - dy_), (ax + 30, ay + dy_)], fill=col + (255,), width=8)
+                ex, ey = ax + 30, ay + dy_
+                ang = math.atan2(dy_ * 2, 60)
+                for s_ in (-0.6, 0.6):
+                    rd.line([(ex, ey), (ex - 24 * math.cos(ang + s_), ey - 24 * math.sin(ang + s_))], fill=col + (255,), width=8)
+            else:
+                rd.line([(ax - 30, ay), (ax + 30, ay)], fill=col + (255,), width=8)
+        elif key == "hum":
+            r = 76
+            m = Image.new("L", (int(2 * r + 40), int(2 * r + 130)), 0)
+            md = ImageDraw.Draw(m)
+            mcx, mcy = r + 20, r + 90
+            md.ellipse([mcx - r, mcy - r, mcx + r, mcy + r], fill=255)
+            md.polygon([(mcx, 8), (mcx - r * 0.87, mcy - r * 0.5), (mcx + r * 0.87, mcy - r * 0.5)], fill=255)
+            fl = Image.new("RGBA", m.size, (255, 255, 255, 30))
+            fd = ImageDraw.Draw(fl)
+            top_y, bot_y = 8, mcy + r
+            lvl = bot_y - (bot_y - top_y) * N["rh"] / 100.0 * q
+            pts = [(x, lvl + 5 * math.sin(x / 14.0 + tl * 3)) for x in range(0, m.size[0] + 1, 4)]
+            fd.polygon(pts + [(m.size[0], m.size[1]), (0, m.size[1])], fill=col + (235,))
+            lay = Image.new("RGBA", m.size, (0, 0, 0, 0))
+            lay.paste(fl, (0, 0), m)
+            ImageDraw.Draw(lay).line([(mcx - r * 0.87, mcy - r * 0.5), (mcx, 8), (mcx + r * 0.87, mcy - r * 0.5)], fill=(255, 255, 255, 190), width=4)
+            ImageDraw.Draw(lay).arc([mcx - r, mcy - r, mcx + r, mcy + r], -30, 210, fill=(255, 255, 255, 190), width=4)
+            reg.paste(lay, (int(cx - m.size[0] / 2), int(cy - m.size[1] / 2)), lay)
+        elif key == "vis":
+            v = N["vis"]
+            bar_w = 280
+            x0, y = cx - bar_w / 2, cy + 40
+            rd.rounded_rectangle([x0, y - 7, x0 + bar_w, y + 7], 7, fill=(255, 255, 255, 60))
+            ticks = (0, 1, 5, 10, 20, 30)
+            def pos(k):
+                return x0 + bar_w * math.sqrt(min(max(k, 0.0), 30.0) / 30.0)
+            for k in ticks:
+                rd.line([(pos(k), y - 14), (pos(k), y + 14)], fill=(255, 255, 255, 150), width=3)
+                rd.text((pos(k), y + 34), "%d" % k, font=F(22), fill=(210, 224, 246, 200), anchor="mm")
+            rd.text((x0 + bar_w, y + 62), "км", font=F(22, True), fill=(210, 224, 246, 220), anchor="rm")
+            mx = x0 + (pos(v) - x0) * q
+            rd.ellipse([mx - 14, y - 14, mx + 14, y + 14], fill=col + (255,))
+            ey = cy - 60
+            rd.ellipse([cx - 70, ey - 36, cx + 70, ey + 36], outline=(255, 255, 255, 230), width=7)
+            rd.ellipse([cx - 22, ey - 22, cx + 22, ey + 22], fill=col + (255,))
+            rd.ellipse([cx - 8, ey - 8, cx + 8, ey + 8], fill=(10, 18, 40, 255))
+        else:   # sky: круг «доля неба в облаках»
+            r = 100
+            rd.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 255, 255, 30), outline=(255, 255, 255, 150), width=4)
+            cv = N.get("cover", 0.5) * q
+            if cv >= 0.99:
+                rd.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col + (235,))
+            elif cv > 0.01:
+                rd.pieslice([cx - r, cy - r, cx + r, cy + r], -90, -90 + 360 * cv, fill=col + (235,))
+            rd.text((cx, cy + r + 34), "доля неба под облаками", font=F(24), fill=(210, 224, 246, 230), anchor="mm")
+
     # --- вступление: заголовок и четыре плитки
     def s_intro(self, img, d, tl, p):
         D = self.data
@@ -678,6 +931,91 @@ def split_sentences(text):
     return [p for p in parts if p]
 
 
+NOW_HDR = re.compile(r"\s*сейчас\s+(за окном|в городе)", re.I)
+COMPASS = {"северный": 0, "северо-восточный": 45, "восточный": 90, "юго-восточный": 135, "южный": 180, "юго-западный": 225, "западный": 270, "северо-западный": 315}
+
+
+def _fl(x):
+    return float(x.replace(",", ".").replace("−", "-").replace("–", "-"))
+
+
+def now_facts(paras):
+    """Наблюдения «сейчас» из показанного абзаца «Сейчас за окном / в городе»: -> dict или None, если чисел слишком мало."""
+    i = next((k for k, p in enumerate(paras) if k > 0 and NOW_HDR.match(p)), None)
+    if i is None:
+        return None
+    txt = re.sub(r"^\s*сейчас\s+(за окном|в городе):?\s*", "", paras[i], flags=re.I).replace("\n", " ").strip()
+    N = {"items": []}
+    mt = re.search(r"(\d{1,2}):(\d\d)", paras[0])
+    if mt:
+        N["time"] = "%02d:%02d" % (int(mt.group(1)), int(mt.group(2)))
+        N["night"] = int(mt.group(1)) >= 19 or int(mt.group(1)) < 7
+    sents = split_sentences(txt)
+    first = sents[0] if sents else ""
+    low = first.lower()
+    sky = re.split(r"[,.]", first)[0].strip().lower()
+    if sky:
+        N["sky"] = sky
+        cov = 0.5
+        for pat, v in ((r"\bясно\b", 0.05), (r"малооблачн", 0.25), (r"переменн", 0.5), (r"с прояснениями", 0.65), (r"пасмурн", 1.0), (r"облачно", 0.85), (r"высок\w+ облачн|перист", 0.7), (r"не видно|туман", 1.0)):
+            if re.search(pat, sky):
+                cov = v
+                break
+        N["cover"] = cov
+        N["high"] = bool(re.search(r"высок|перист", sky))
+        N["fog"] = bool(re.search(r"туман|не видно", sky))
+        pk, _ = precip_facts([first])
+        N["precip"] = pk
+        pt = [x.strip() for x in re.split(r",", first)[1:]]
+        N["precip_txt"] = (pt[0].rstrip(".") if pt else "")[:40]
+        N["items"].append("sky")
+    m = re.search(r"([+\-−–]?\d+(?:[.,]\d+)?)\s*°", txt)
+    if m:
+        N["temp"] = _fl(m.group(1))
+        N["items"].append("temp")
+    m = re.search(r"Ветер\s+([а-яё\-]+)[ ,]", txt)
+    if re.search(r"штиль|Ветра почти нет", txt):
+        N["wind"], N["wind_word"] = 0.0, "штиль"
+        N["items"].append("wind")
+    elif m and re.search(r"(\d+)\s*м/с", txt):
+        N["wind"] = float(re.search(r"(\d+)\s*м/с", txt[m.start():]).group(1))
+        N["wind_dir"] = COMPASS.get(m.group(1))
+        mw = re.search(r"Ветер\s+[а-яё\-]+,\s*([а-яё ]+?)\s*[—–-]", txt)
+        N["wind_word"] = (mw.group(1) if mw else "")
+        mg = re.search(r"порывами до\s*(\d+)", txt)
+        N["gust"] = float(mg.group(1)) if mg else None
+        N["items"].append("wind")
+    m = re.search(r"давление\s+([а-яё ]+?)\s*[—–-]\s*(\d{3,4}(?:[.,]\d+)?)\s*гПа(?:,\s*([а-яё ]+?))?(?:,|\.|$)", txt, re.I)
+    if m:
+        N["press"], N["press_word"] = _fl(m.group(2)), m.group(1).strip()
+        tr = (m.group(3) or "").strip()
+        N["ptrend"] = tr
+        N["ptrend_dir"] = 1 if "раст" in tr else -1 if "пада" in tr else 0
+        N["items"].append("press")
+    m = re.search(r"влажность воздуха\s+(\d+)\s*%", txt)
+    if m:
+        N["rh"] = float(m.group(1))
+        N["items"].append("hum")
+    m = re.search(r"видимость\s+([а-яё]+)\s*[—–-]\s*(\d+(?:[.,]\d+)?)\s*(км|метр\w*|м\b)", txt)
+    if m:
+        v = _fl(m.group(2))
+        N["vis"], N["vis_word"] = (v if m.group(3) == "км" else v / 1000.0), "видимость " + m.group(1)
+        N["items"].append("vis")
+    return N if len(N["items"]) >= 3 else None
+
+
+def now_marks(sp):
+    """Доли абзаца (по знакам озвучки), с которых читается каждая величина: [(ключ, доля)]."""
+    low = sp.lower()
+    pos = [("sky", 0)]
+    for k, pat in (("temp", r"термометр|температур"), ("wind", r"ветер|ветра"), ("press", r"давлен"), ("hum", r"влажност"), ("vis", r"видимост")):
+        m = re.search(pat, low)
+        if m:
+            pos.append((k, m.start()))
+    pos.sort(key=lambda x: x[1])
+    return [(k, v / float(len(sp) or 1)) for k, v in pos]
+
+
 def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=(), day_paras=None):
     """-> (scenes[{t0,t1,topic,day}], para_times[(t0,t1)]).
     day_pats: [regex для дня 1, regex для дня 2, ...]; предложение с совпадением переключает данные панели на этот день
@@ -697,6 +1035,11 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
             tt = t
             base = (day_paras or {}).get(i, 0)   # день абзаца целиком (например, прогноз после факта)
             day = base
+            if NOW_HDR.match(sp) and not (skip and "now" in skip):   # абзац «Сейчас за окном» целиком: окно с приборами, величины по очереди синхронно с текстом
+                scenes.append({"t0": t, "t1": t + dur, "topic": "now", "day": 0, "marks": now_marks(sp)})
+                prev = "now"
+                t += dur
+                continue
             sea_para = bool(SEA_HDR.match(sp)) and not (skip and "sea" in skip)   # абзац «На море / На побережье» целиком показывает морскую сцену
             for s in sents:
                 dt = dur * len(s) / tot
@@ -718,7 +1061,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
     # слишком короткие сцены (меньше 2 с) присоединяем к предыдущей
     merged = []
     for sc in scenes:
-        if merged and sc["t1"] - sc["t0"] < 2.0 and sc["topic"] != "intro":
+        if merged and sc["t1"] - sc["t0"] < 2.0 and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
             merged[-1]["t1"] = sc["t1"]
         else:
             merged.append(sc)
@@ -765,6 +1108,9 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
     skip = list(data.get("skip") or [])
+    nowf = now_facts(paras_display)
+    if not nowf and "now" not in skip:
+        skip.append("now")
     if not sea_facts(paras_display) and "sea" not in skip:
         skip.append("sea")   # в тексте нет морских чисел: морскую сцену не показываем
     scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"))
@@ -774,12 +1120,14 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     pnow, pkind = precip_facts(paras_display)
     for dd in [data] + list(alts):
         dd["sea"], dd["precip_now"], dd["precip_kind"] = sea, pnow, pkind
+        dd["now"] = nowf
 
     def day_data(k):
         return data if k == 0 or k > len(alts) else alts[k - 1]
     objs = [Scene(s["topic"], day_data(s.get("day", 0))) for s in scenes]
     for o_, s_ in zip(objs, scenes):
         o_.dur = s_["t1"] - s_["t0"]
+        o_.marks = s_.get("marks")
     starts = [s["t0"] for s in scenes]
     seen = {}   # день -> {тема: время первого показа}
     for s in scenes:
@@ -824,7 +1172,9 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
             prev = base_stage.copy()
             objs[si - 1].draw(prev, 99, 1.0)
             stage = Image.blend(prev, stage, ease(tl / CROSS))
-        if sc["topic"] != "intro" or t > scenes[0]["t1"]:
+        if sc["topic"] == "now":   # пока читают «сейчас», прогноза на экране нет
+            pass
+        elif sc["topic"] != "intro" or t > scenes[0]["t1"]:
             draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], sc["topic"])
         frame = base.copy()
         frame.paste(stage, (0, STAGE_Y))
@@ -868,6 +1218,14 @@ def facts_from(hours_day, extra, d, headline, date_str):
     lm = [e[3] for e in cl] if ok and all(len(e) > 3 and e[3] is not None for e in cl) else None
     hi = [e[4] for e in cl] if ok and all(len(e) > 4 and e[4] is not None for e in cl) else None
     sky = (d or {}).get("sky")
+    if ok:   # подпись над графиком облачности по тем же рядам, что рисуются на графике (и что берёт текст прогноза)
+        try:
+            import weather_tg_outlook as _ol
+            _pr = _ol.sky_profile(cloud, lm, hi)
+            if _pr:
+                sky = _pr["word"]
+        except Exception:
+            pass
     tot = sum(R)
     dp = P[-1] - P[0]
     ptrend = "почти без изменений" if abs(dp) < 1.5 else ("падает" if dp < 0 else "растёт")
