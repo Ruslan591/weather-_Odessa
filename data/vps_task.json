@@ -1,1 +1,1 @@
-{"task_id": "c54c50852", "cmd": "cd /opt/trading-bot/fx; sed -n 253,263p chan_orders.py; grep -n 'MIN_RISK\\|STOP_ATR' fx_boot.py | head 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
+{"task_id": "c5244e1e1", "cmd": "cd /opt/trading-bot/fx; grep -n 'MINTP\\|0.0015\\|replace(' fx_boot.py | cut -c1-260 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
