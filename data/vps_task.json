@@ -1,1 +1,1 @@
-{"task_id": "cda10b5d0", "cmd": "cd /opt/trading-bot/fx; sed -n 756,790p chan_orders.py | cut -c1-250; echo =====; sed -n 843,925p chan_orders.py | cut -c1-300 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
+{"task_id": "c39438b41", "cmd": "cd /opt/trading-bot; grep -n 'retest_up' fx/*.py fx_live/*.py fx_live/index.html positions/*.py 2>/dev/null | cut -c1-200 | head -30; grep -n '^RULE_RU' fx/chan_orders.py | cut -c1-300; grep -n 'RULE_RU\\|retest' fx_live/index.html | head -5 | cut -c1-200 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
