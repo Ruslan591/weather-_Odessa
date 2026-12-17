@@ -1,1 +1,1 @@
-{"task_id": "c898af110", "cmd": "cd /opt/trading-bot/fx_live; sed -n 436,486p live_web.py | cut -c1-260 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
+{"task_id": "c1b60ecc0", "cmd": "cd /opt/trading-bot/fx_live; grep -n 'POS_DIR\\|DATA =\\|DATA=\\|os.environ' live_web.py | head -12 | cut -c1-200; sed -n 298,312p index.html | cut -c1-520; echo ...; sed -n 323,331p index.html | cut -c1-700 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
