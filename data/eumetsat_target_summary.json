@@ -1,12 +1,17 @@
 {
-  "timestamp": "2026-12-17T05:37:53Z",
-  "status": "ok",
+  "timestamp": "2026-12-17T05:42:27Z",
+  "status": "suppressed_known_false_positive",
   "cloud_forecast_timestamp": "2026-12-17T05:00:00.000Z",
-  "target_id": 2,
-  "target_area_km2": 100.1,
-  "target_distance_km": 197.6,
-  "target_bearing_deg": 226.0,
-  "target_compass": "ЮЗ",
+  "suppressed_target": {
+    "signature": "-145_-90",
+    "area_km2": 133.4,
+    "distance_km": 171.6,
+    "bearing_deg": 238.0,
+    "compass": "ЮЗ",
+    "not_confirmed_streak": 3,
+    "total_not_confirmed": 3,
+    "excluded_since": "2026-12-17T05:27:19Z"
+  },
   "system": {
     "target_id": 0,
     "area_km2": 197337.2,
@@ -27,43 +32,6 @@
   "local_suppressed_count": 3,
   "system_candidates": [],
   "system_suppressed_count": 2,
-  "frontal_tracks": [],
-  "also_suppressed_nearby": {
-    "signature": "-145_-90",
-    "area_km2": 133.4
-  },
-  "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.0
-  },
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-17T05:10:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-17T05:10:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2026-12-17T05:37:08Z"
-      }
-    },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-17T05:37:28Z"
-    },
-    "lightning_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-17T05:37:35Z"
-    }
-  },
-  "verdict": "CLM отметил цель в 198км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (197337км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "Известный шумовой объект в 172км ЮЗ (~133км²) — подавлено (не подтверждался 3 раз подряд). Отдельно: система синоптического масштаба (197337км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора).",
+  "frontal_tracks": []
 }
