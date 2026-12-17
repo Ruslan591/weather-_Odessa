@@ -1,1 +1,1 @@
-{"task_id": "rep1217a", "cmd": "cd /opt/weather-tg && grep -n 'replay' weather_tg_video.py | head -8; nohup python3 weather_tg_video.py --replay auto_20261217_1420_radio > /tmp/replay1217.log 2>&1 & sleep 40; tail -n 15 /tmp/replay1217.log", "timeout": 55}
+{"task_id": "rep1217b", "cmd": "tail -n 15 /tmp/replay1217.log; ls -la /tmp/*.mp4 2>/dev/null | tail -3", "timeout": 50}
