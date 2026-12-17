@@ -1093,7 +1093,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
     # слишком короткие сцены (меньше 2 с) присоединяем к предыдущей
     merged = []
     for sc in scenes:
-        if merged and sc["t1"] - sc["t0"] < 2.0 and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
+        if merged and sc["t1"] - sc["t0"] < (1.5 if sc["topic"] == "hum" else 2.0) and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
             merged[-1]["t1"] = sc["t1"]
         else:
             merged.append(sc)
