@@ -39,8 +39,8 @@ MUSIC_VOL = 0.11
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
 C_SEA = (70, 205, 220)
-TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA}
-TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ"}
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255)}
+TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ", "hum": "ВЛАЖНОСТЬ"}
 
 
 # ---------------------------------------------------------------- шрифты и мелочи
@@ -360,6 +360,29 @@ class Scene:
             i = ps.index(min(ps))
             px = CH_X0 + (CH_X1 - CH_X0) * i / (len(ps) - 1)
             d.text((px, CH_Y0 + y_at(dense, px - CH_X0) + 42), fnum(min(ps)), font=F(34, True), fill=(255, 255, 255), anchor="mm")
+
+    # --- влажность воздуха (прогноз)
+    def s_hum(self, img, d, tl, p):
+        D = self.data
+        rh = D["rh"]
+        col = TOPIC_COLOR["hum"]
+        lo, hi = nice_range(max(0, min(rh) - 3), min(100, max(rh) + 3))
+        if hi > 100:
+            lo, hi = lo - (hi - 100), 100
+        vmin, vmax = max(0, lo), hi
+        if "layer" not in self.cache:
+            self.cache["layer"], self.cache["dense"] = line_layer(rh, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, col)
+        lay, dense = self.cache["layer"], self.cache["dense"]
+        dr = rh[-1] - rh[0]
+        trend = "почти без изменений" if abs(dr) < 5 else ("растёт" if dr > 0 else "снижается")
+        self.head(d, TOPIC_LABEL["hum"], fnum(lerp(rh[0], rh[-1], p)), "%", "от %s до %s %% · %s" % (fnum(min(rh)), fnum(max(rh)), trend), col, p)
+        axes(d, D["hours"], vmin, vmax, lambda x: fnum(x), col)
+        wpx = max(2, int(lay.width * p))
+        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0), lay.crop((0, 0, wpx, lay.height)))
+        gx, gy = CH_X0 + wpx, CH_Y0 + y_at(dense, wpx)
+        for r, a in ((30, 40), (20, 80)):
+            d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=col + (a,))
+        d.ellipse([gx - 11, gy - 11, gx + 11, gy + 11], fill=(255, 255, 255, 255))
 
     # --- море: бегущие волны, шкала высоты, температура воды и ветер
     def s_sea(self, img, d, tl, p):
@@ -868,7 +891,8 @@ def make_fade_mask():
 
 
 # ---------------------------------------------------------------- сценарий (темы по предложениям)
-KEYS = [("rain", r"дожд|осадк|снег|ливен|морос|гроз|зонт|мокр|сухо|без осадков"),
+KEYS = [("hum", r"влажност"),
+        ("rain", r"дожд|осадк|снег|ливен|морос|гроз|зонт|мокр|сухо|без осадков"),
         ("wind", r"ветер|ветр|порыв|м/с|шторм|штиль|сквозняк"),
         ("press", r"давлен|гпа|фронт|барометр|ложбин|циклон|антициклон"),
         ("temp", r"градус|°|тепл|холод|температур|мороз|заморозк|термометр|прохлад|жар|потепл|похолод"),
@@ -884,7 +908,7 @@ def topic_of(sentence, prev):
             c -= 0.5 * len(re.findall(r"без осадков|осадков не |нет осадков|сухо", s))
         if c > bc:
             best, bc = t, c
-    return best or prev
+    return best or ("press" if prev == "hum" else prev)   # фраза про волны после влажности возвращается к давлению
 
 
 SEA_HDR = re.compile(r"\s*(на море|на побережье)\b", re.I)
@@ -908,11 +932,14 @@ def sea_facts(paras):
     m = re.search(r"(\d+(?:[.,]\d+)?)\s*м/с", sp)
     if m:
         out["wind"] = float(m.group(1).replace(",", "."))
-    pos = {"wind": sp.find("м/с"), "wave": sp.lower().find("волн"), "sst": sp.lower().find("воды")}
-    out["order"] = [k for k, _ in sorted(((k, v) for k, v in pos.items() if v >= 0 and k in out or (k == "wave" and "wave_cm" in out and v >= 0)), key=lambda kv: kv[1])]
-    for k in ("wave", "sst", "wind"):   # величины, которых нет в абзаце, добавляем в конец
-        if (k == "wave" and "wave_cm" in out or k in out) and k not in out["order"]:
-            out["order"].append(k)
+    spl = sp.lower()
+    pos = {"wind": sp.find("м/с"), "sst": spl.find("воды")}
+    wp = min([i for i in (spl.find("волн"), spl.find("гладк")) if i >= 0] or [-1])
+    if wp < 0:   # «Море почти гладкое» и т. п.: между ветром и водой, как в тексте
+        a_, b_ = pos["wind"], pos["sst"]
+        wp = (a_ + b_) / 2.0 if a_ >= 0 and b_ >= 0 else (a_ + 0.5 if a_ >= 0 else (b_ - 0.5 if b_ >= 0 else 0))
+    pos["wave"] = wp
+    out["order"] = [k for k, _ in sorted(((k, x) for k, x in pos.items() if x >= 0 and (k != "wave" or "wave_cm" in out) and (k == "wave" or k in out)), key=lambda kv: kv[1])]
     return out if len(out) > 1 else None
 
 
@@ -922,7 +949,7 @@ def precip_facts(paras):
     now = None
     for s in split_sentences(txt):
         sl = s.lower()
-        if re.search(r"\b(идёт|идут|моросит|накрапывает|льёт|сыплет)\b", sl) and re.search(r"дожд|снег|морос|ливен|осадк|град|крупа", sl) and "не идёт" not in sl and "не идут" not in sl:
+        if re.search(r"\b(идёт|идут|моросит|накрапывает|льёт|сыплет)\b", sl) and re.search(r"дожд|снег|морос|ливен|осадк|град|крупа", sl) and "не идёт" not in sl and "не идут" not in sl and not re.search(r"тает|таян|осадков нет|нет осадков|осадков не |без осадков", sl):
             now = "snow" if re.search(r"снег|крупа|снеж", sl) else "rain"
             break
     low = txt.lower()
@@ -1145,6 +1172,8 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         skip.append("now")
     if not sea_facts(paras_display) and "sea" not in skip:
         skip.append("sea")   # в тексте нет морских чисел: морскую сцену не показываем
+    if "hum" not in skip and not all(dd.get("rh") for dd in [data] + list(data.get("alts") or [])):
+        skip.append("hum")   # нет ряда влажности: график не рисуем
     scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
     alts = data.get("alts") or []
@@ -1186,10 +1215,10 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", voice]
     if music:
         cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex",
-                "[1:a]apad=pad_dur=%.2f[v];[2:a]volume=%.2f,afade=t=out:st=%.2f:d=1.4[m];[v][m]amix=inputs=2:duration=first:normalize=0[a]" % (tail, MUSIC_VOL, vid_len - 1.4),
+                "[1:a]apad=pad_dur=%.2f[v];[2:a]volume=%.2f,afade=t=out:st=%.2f:d=1.4[m];[v][m]amix=inputs=2:duration=first:normalize=0,afade=t=in:st=0:d=0.25[a]" % (tail, MUSIC_VOL, vid_len - 1.4),
                 "-map", "0:v", "-map", "[a]"]
     else:
-        cmd += ["-af", "apad=pad_dur=%.2f" % tail, "-map", "0:v", "-map", "1:a"]
+        cmd += ["-af", "apad=pad_dur=%.2f,afade=t=in:st=0:d=0.25" % tail, "-map", "0:v", "-map", "1:a"]
     cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-t", "%.2f" % vid_len, "-movflags", "+faststart", out]
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
@@ -1211,7 +1240,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         if sc["topic"] == "now":   # пока читают «сейчас», прогноза на экране нет
             pass
         elif sc["topic"] != "intro" or t > scenes[0]["t1"]:
-            draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], sc["topic"])
+            draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], "press" if sc["topic"] == "hum" else sc["topic"])
         frame = base.copy()
         frame.paste(stage, (0, STAGE_Y))
         # --- текст
@@ -1253,6 +1282,8 @@ def facts_from(hours_day, extra, d, headline, date_str):
     cloud = [e[0] for e in cl] if ok else [50] * len(hrs)
     lm = [e[3] for e in cl] if ok and all(len(e) > 3 and e[3] is not None for e in cl) else None
     hi = [e[4] for e in cl] if ok and all(len(e) > 4 and e[4] is not None for e in cl) else None
+    rhs = [e[2] if e and len(e) > 2 else None for e in cl]
+    rh = [float(x) for x in rhs] if all(x is not None for x in rhs) else None
     sky = (d or {}).get("sky")
     if ok:   # подпись над графиком облачности по тем же рядам, что рисуются на графике (и что берёт текст прогноза)
         try:
@@ -1272,7 +1303,7 @@ def facts_from(hours_day, extra, d, headline, date_str):
              ("ОСАДКИ", round(tot, 1) if tot >= 0.5 else "нет", "мм" if tot >= 0.5 else "", C_RAIN), ("ДАВЛЕНИЕ", round(sum(P) / len(P)), "гПа", C_PRESS)]
     chips = [("temp", "Максимум", ftemp(max(T)) + "°"), ("wind", "Порывы", fnum(gm) + " м/с"),
              ("rain", "Осадки", (fnum(tot, 1) + " мм") if tot >= 0.5 else "без осадков"), ("press", "Давление", fnum(sum(P) / len(P)) + " гПа")]
-    return {"hours": hrs, "T": T, "P": P, "G": G, "R": R, "cloud": cloud, "cloud_lm": lm, "cloud_hi": hi, "sky": sky,
+    return {"hours": hrs, "T": T, "P": P, "G": G, "R": R, "cloud": cloud, "cloud_lm": lm, "cloud_hi": hi, "rh": rh, "sky": sky,
             "span": "%02d:00–%02d:00" % (hrs[0].hour, hrs[-1].hour), "date": date_str, "headline_lines": hl, "tiles": tiles, "chips": chips, "ptrend": ptrend}
 
 
@@ -1542,6 +1573,8 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
     ls = [x for x in shown_raw.split("\n") if "href=" not in x and "t.me/" not in x and not x.strip().startswith(("🔗", "#"))]
     shown_all = re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", _html.unescape(re.sub(r"<[^>]+>", "", ai.degc("\n".join(ls)))))
     shown = ["\n".join(re.sub(r"\s+", " ", x).strip() for x in p.split("\n") if x.strip()) for p in re.split(r"\n\s*\n", shown_all) if p.strip()]
+    shown = [re.sub(r"^\s*Совет:\s*", "", p) for p in shown]   # слово «Совет» в ролике не нужно (17.12)
+    spoken = [re.sub(r"^\s*Совет[:,.]?\s*", "", p) for p in spoken]
     if len(shown) != len(spoken):
         log("видео: абзацы текста и озвучки не совпали (%d и %d): показываю озвучиваемый текст" % (len(shown), len(spoken)))
         shown = [re.sub(r"\s+", " ", p) for p in spoken]
