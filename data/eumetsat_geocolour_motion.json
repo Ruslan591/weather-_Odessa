@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-17T12:20:00.000Z",
+  "timestamp": "2026-12-17T12:30:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -13,29 +13,29 @@
     "state_radius_km": 12
   },
   "valid": true,
-  "speed_kmh": 48.6,
-  "direction_compass": "ЮВ",
-  "bearing_deg": 155.5,
+  "speed_kmh": 49.0,
+  "direction_compass": "Ю",
+  "bearing_deg": 157.7,
   "frame_pairs_used": 5,
-  "acceleration_kmh": -1.6,
-  "turning_deg": 5.7,
+  "acceleration_kmh": -0.7,
+  "turning_deg": -0.3,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 23.5,
-      "bearing_deg": 163.0,
-      "compass": "Ю"
+      "distance_km": 24.1,
+      "bearing_deg": 157.0,
+      "compass": "ЮВ"
     },
     "60min": {
-      "distance_km": 46.4,
-      "bearing_deg": 166.0,
-      "compass": "Ю"
+      "distance_km": 47.7,
+      "bearing_deg": 157.0,
+      "compass": "ЮВ"
     },
     "120min": {
-      "distance_km": 91.7,
-      "bearing_deg": 174.0,
-      "compass": "Ю"
+      "distance_km": 93.6,
+      "bearing_deg": 157.0,
+      "compass": "ЮВ"
     }
   },
   "area_fraction_over_time": [
@@ -53,7 +53,7 @@
   "cloud_mass_distance_km": 0.8,
   "cloud_mass_bearing_deg": 325.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 206565,
+  "cloud_mass_area_km2": 204437,
   "target_confirmation": {
     "confirmed": true,
     "target_id": 3,
@@ -89,7 +89,7 @@
     {
       "target_id": 6,
       "available": true,
-      "roi_cloud_fraction": 0.623,
+      "roi_cloud_fraction": 0.614,
       "confirmed": true
     },
     {
@@ -107,7 +107,7 @@
     {
       "target_id": 14,
       "available": true,
-      "roi_cloud_fraction": 0.358,
+      "roi_cloud_fraction": 0.414,
       "confirmed": false
     },
     {
@@ -151,13 +151,13 @@
     {
       "target_id": 7,
       "available": true,
-      "roi_cloud_fraction": 0.968,
+      "roi_cloud_fraction": 0.881,
       "confirmed": true
     },
     {
       "target_id": 8,
       "available": true,
-      "roi_cloud_fraction": 1.0,
+      "roi_cloud_fraction": 0.94,
       "confirmed": true
     },
     {
@@ -175,7 +175,7 @@
     {
       "target_id": 11,
       "available": true,
-      "roi_cloud_fraction": 0.972,
+      "roi_cloud_fraction": 0.647,
       "confirmed": true
     },
     {
@@ -187,8 +187,8 @@
     {
       "target_id": 18,
       "available": true,
-      "roi_cloud_fraction": 0.648,
-      "confirmed": true
+      "roi_cloud_fraction": 0.167,
+      "confirmed": false
     }
   ],
   "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
