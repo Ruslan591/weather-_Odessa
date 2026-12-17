@@ -1,1 +1,1 @@
-{"task_id": "melt1217c", "cmd": "ls /opt/weather-tg | head -50; python3 -c \"import json,glob;f=[x for x in glob.glob('/opt/weather-tg/*state*.json')];print(f);[print(k,json.load(open(x)).get('melt_t'),json.load(open(x)).get('melt_ctx')) for x in f for k in [x]]\"; grep -a '2026-12-17 1[1-4]:' /opt/weather-tg/run.log | head -40", "timeout": 50}
+{"task_id": "melt1217d", "cmd": "grep -a '2026-12-17 14:' /opt/weather-tg/run.log | head -30; ls -t /opt/weather-tg/video_fixtures | head -8", "timeout": 50}
