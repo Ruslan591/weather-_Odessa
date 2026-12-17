@@ -1,7 +1,7 @@
 {
-  "task_id": "ccc931083",
+  "task_id": "c41fe80ef",
   "returncode": 0,
-  "stdout": "COMPILED\nUSDJPY bars 3960 signals  {'A': 4, 'D': 3, 'B': 5, 'C': 6} 34s\n draw: lines 6 levels 6 piv 12\nEURUSD bars 3977 signals  {'C': 1} 40s\n draw: lines 6 levels 11 piv 12\n",
+  "stdout": "193:def mk(sym, rule, side, price, stop, tp, a, t_placed, valid, chan, level=None, key=None, ctype=\"\", **extra):\ndef mk(sym, rule, side, price, stop, tp, a, t_placed, valid, chan, level=None, key=None, ctype=\"\", **extra):\n    if SRC == \"trend\" and isinstance(chan, dict): chan = dict(chan, src=\"trend\")     # линия тренда: на графике только главная линия\n    tf_ = extra.pop(\"tf\", \"5m\"); tfm_ = TFMS.get(tf_, TFM)\n    o = dict(sym=sym, rule=rule, side=side, price=float(price), stop=float(stop), tp=float(tp), atr=float(a), tf=tf_, placed_t=int(t_placed),\n             expire_t=int(t_placed + valid * tfm_), status=\"pending\", chan=chan, level=level, key=key, ctype=ctype, checked_t=int(t_placed - 60000))\n    o.update(extra); return o\ndef tok(ms): return \"@@%d@@\" % ms\n201:def basis_of(A, st, i):\nchan_orders.py:422:        if \"why\" not in x_ and x_.get(\"key\") in evk: x_[\"why\"] = evk[x_[\"key\"]].get(\"reason\") or \"\"; x_[\"why_st\"] = evk[x_[\"key\"]].get(\"statu\nchan_orders.py:819:            try: p_[\"shadow\"] = trend_shadow.shadow(sym_, p_[\"side\"]); p_[\"why\"].append(shadow_text(p_[\"shadow\"]))\nchan_orders.py:1088:    return {\"sym\": sym, \"type\": typ, \"type_ru\": txt, \"cand\": cand, \"chan\": chan, \"basis\": b, \"why\": why, \"px\": float(A[\"c\"][i]), \"atr\": floa\nchan_orders.py:1149:        for k in (\"chan\", \"basis\", \"level\", \"breakout\", \"placed_t\", \"expire_t\", \"ctype\", \"rule\", \"atr\", \"why\", \"confirm\", \"shadow\"):\n../fx_live/live_web.py:216:             \"mfe\": i.get(\"mfe_r\"), \"mae\": i.get(\"mae_r\"), \"why\": i.get(\"why\"), \"tries\": o.get(\"live1m_tries\"), \"rr\": pl.get(\"rr\"),\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-17T20:40:19Z"
+  "completed_at_utc": "2026-12-17T20:41:01Z"
 }
