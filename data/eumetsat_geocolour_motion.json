@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-17T06:40:00.000Z",
+  "timestamp": "2026-12-17T06:50:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -14,51 +14,51 @@
   },
   "valid": true,
   "speed_kmh": 0.0,
-  "direction_compass": "Ю",
-  "bearing_deg": 159.2,
+  "direction_compass": "ЮВ",
+  "bearing_deg": 132.4,
   "frame_pairs_used": 5,
-  "acceleration_kmh": -0.0,
-  "turning_deg": -112.6,
+  "acceleration_kmh": 0.0,
+  "turning_deg": 82.3,
   "acceleration_verdict": "скорость стабильна",
-  "turning_verdict": "меняет направление (против часовой)",
+  "turning_verdict": "меняет направление (по часовой)",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 0.0,
-      "bearing_deg": 49.0,
-      "compass": "СВ"
+      "distance_km": 0.1,
+      "bearing_deg": 173.0,
+      "compass": "Ю"
     },
     "60min": {
-      "distance_km": 0.1,
-      "bearing_deg": 43.0,
-      "compass": "СВ"
+      "distance_km": 0.2,
+      "bearing_deg": 177.0,
+      "compass": "Ю"
     },
     "120min": {
-      "distance_km": 0.4,
-      "bearing_deg": 38.0,
-      "compass": "СВ"
+      "distance_km": 0.5,
+      "bearing_deg": 181.0,
+      "compass": "Ю"
     }
   },
   "area_fraction_over_time": [
-    0.365,
     0.485,
     0.816,
     0.954,
     0.998,
+    1.0,
     1.0
   ],
-  "area_trend_delta": 0.635,
+  "area_trend_delta": 0.515,
   "area_trend_verdict": "растёт",
   "station_state": "cloud",
   "station_area_fraction": 1.0,
   "cloud_mass_distance_km": 0.8,
   "cloud_mass_bearing_deg": 325.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 205358,
+  "cloud_mass_area_km2": 210236,
   "target_confirmation": {
     "confirmed": true,
     "target_id": 0,
     "target_area_km2": 72.1,
-    "roi_cloud_fraction": 0.528,
+    "roi_cloud_fraction": 1.0,
     "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis_all": [
@@ -71,31 +71,31 @@
     {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.819,
+      "roi_cloud_fraction": 0.944,
       "confirmed": true
     },
     {
       "target_id": 4,
       "available": true,
-      "roi_cloud_fraction": 0.738,
+      "roi_cloud_fraction": 0.906,
       "confirmed": true
     },
     {
       "target_id": 5,
       "available": true,
-      "roi_cloud_fraction": 0.967,
+      "roi_cloud_fraction": 1.0,
       "confirmed": true
     },
     {
       "target_id": 6,
       "available": true,
-      "roi_cloud_fraction": 0.43,
-      "confirmed": false
+      "roi_cloud_fraction": 0.532,
+      "confirmed": true
     },
     {
       "target_id": 7,
       "available": true,
-      "roi_cloud_fraction": 0.089,
+      "roi_cloud_fraction": 0.323,
       "confirmed": false
     }
   ],
@@ -103,32 +103,32 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.528,
+      "roi_cloud_fraction": 1.0,
       "confirmed": true
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_cloud_fraction": 0.59,
+      "roi_cloud_fraction": 0.971,
       "confirmed": true
     },
     {
       "target_id": 8,
       "available": true,
-      "roi_cloud_fraction": 0.929,
+      "roi_cloud_fraction": 1.0,
       "confirmed": true
     },
     {
       "target_id": 9,
       "available": true,
-      "roi_cloud_fraction": 0.434,
+      "roi_cloud_fraction": 0.321,
       "confirmed": false
     },
     {
       "target_id": 10,
       "available": true,
-      "roi_cloud_fraction": 0.041,
-      "confirmed": false
+      "roi_cloud_fraction": 0.714,
+      "confirmed": true
     }
   ],
   "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
