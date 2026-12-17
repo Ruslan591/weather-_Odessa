@@ -1,1 +1,1 @@
-{"task_id": "melt1217a", "cmd": "ls -la /opt/weather-tg/*.log | head; python3 -c \"import re,glob;[print(f,l.rstrip()) for f in glob.glob('/opt/weather-tg/*.log') for l in open(f,errors='replace') if '2026-12-17' in l and '\\u0442\\u0430\\u044f\\u043d' in l][-25:]\" 2>&1 | tail -30", "timeout": 50}
+{"task_id": "melt1217b", "cmd": "tail -n 3 /opt/weather-tg/run.log; python3 -c \"L=[l.rstrip() for l in open('/opt/weather-tg/run.log',errors='replace') if '\\u0442\\u0430\\u044f\\u043d' in l or 'melt' in l.lower()]; print(len(L)); print(chr(10).join(L[-15:]))\"", "timeout": 50}
