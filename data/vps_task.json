@@ -1,1 +1,1 @@
-{"task_id": "c3ed1a80b", "cmd": "cd /opt/trading-bot/fx_live; wc -l live_web.py index.html; grep -n 'ORD_F\\|add_route\\|def h_\\|async def \\|ws_send\\|\"ch\"' live_web.py | cut -c1-170 | head -50; echo ====JS; grep -n 'function \\|CH.ch\\|\\.ch\\b' index.html | cut -c1-150 | head -80 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
+{"task_id": "c898af110", "cmd": "cd /opt/trading-bot/fx_live; sed -n 436,486p live_web.py | cut -c1-260 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
