@@ -1,7 +1,7 @@
 {
-  "task_id": "c3d13dce9",
+  "task_id": "ce8786c9d",
   "returncode": 0,
-  "stdout": "12-18 00:28:03 SHADOW order 559 agree={}\nactive\n12-18 00:29:01 fx: старт, пар 10, счёт /opt/trading-bot/positions_fx\n12-18 00:29:02 cycle 0.6s {\"fetched\": 0, \"prefetch\": 0.0, \"scan\": 0.1, \"shadow\": 0.0, \"nprop\": 0, \"fills\": 0.0} open=True\n",
-  "stderr": "",
-  "completed_at_utc": "2026-12-18T00:29:21Z"
+  "stdout": "closed 131 open 0 realized -19.656\nfirst 12-14 13:20 last close 12-18 00:16\n{'chan_bottom': (32, -7.23), 'bounce_down': (16, -6.26), 'bounce_up': (14, -5.62), 'chan_top': (69, -0.55)}\nlast5 [(127, 'EURGBPUSDT', -0.52, '12-17 18:26'), (128, 'AUDUSDUSDT', -0.85, '12-17 22:02'), (129, 'EURGBPUSDT', -0.37, '12-17 22:04'), (130, 'USDJPYUSDT', -0.2, '12-17 23:17'), (131, 'GBPJPYUSDT', 0.29, '12-18 00:16')]\n12:START = 7.0; LEV = 5; STAKE = 6.0; LIQ = 19.6      # счёт как на вкладках 18091: старт 7 $, плечо 5x, изолированная �\n189:    return {\"account\": {\"start\": START, \"lev\": LEV, \"stake\": STAKE, \"margin\": STAKE / LEV, \"realized\": round(realized, 3), \"unreal\": round(unreal, 3),\n190:                        \"equity\": round(START + realized + unreal, 3), \"free\": round(START + realized - margin, 3), \"open_margin\": round(margin, 3), \"closed\nFX_START=15.25\nCHAN_SLOT_EQ=3.4\n30:tg_gate.SLOTS_FN = lambda: slots_state()     #    (:     \n768:def _tg_free(now):\n769:    \"\"\"       (,  ,   ma\n791:                    if _tg_free(now) and tg_gate.watch_needed(sym):     #  :      \n809:    _free_ = _tg_free(now) and tf_cur == \"5m\"\n816:                if _free_:     #   (   ):    \n818:                        info_ = _tg_info(sym, A); tg_gate.watch_scan(info_, now, \"5m\"); _free_ = _tg_free(now)\n",
+  "stderr": "/tmp/acc.py:6: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).\n  f=lambda ms: datetime.datetime.utcfromtimestamp(ms/1000).strftime(\"%m-%d %H:%M\")\n",
+  "completed_at_utc": "2026-12-18T00:38:01Z"
 }
