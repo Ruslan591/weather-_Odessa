@@ -1,7 +1,7 @@
 {
-  "task_id": "c1c0273c5",
+  "task_id": "cc0a7a49f",
   "returncode": 0,
-  "stdout": "51:function h(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}\n    else if(m.t==='state'){S.st=m}\n    else if(m.t==='arch'){S.arch=m.a||[]}\n    else if(m.t==='sh'){S.sh=m.a||[]}\n    else if(m.t==='bal'){S.bal=m.a||null}\n    else if(m.t==='px'){Object.assign(S.px,m.p||{});S.k=m.k||S.k;S.tpx=Date.now();tickChart()}\n    else if(m.t==='evt'){m.e.n=1;S.evt.unshift(m.e);S.evt.length=Math.min(S.evt.length,80)}\n    else if(m.t==='candles'){gotCandles(m)}\n    else if(m.t==='ack'){gotAck(m)}\nfunction render(){\n  const st=S.st,now=Date.now(),on=ws&&ws.readyState===1&&authed,lag=S.tpx?(now-S.tpx)/1000:null;\n  $('#dot').className='dot'+(on?(lag!=null&&lag>8?' warn':' ok'):'');\n  $('#conn').textContent=on?(lag==null?'онлайн':'онлайн · цены '+(lag<2?'сейчас':Math.round(lag)+' с назад')):'нет связи, переподключаюсь…';\n  const b=px('BTCUSDT'),k=S.k||{};$('#btc').textContent='EURUSD '+(b?fp(b):'—');\n  const ev_=$('#evt');ev_.replaceChildren();const evOpen=!ev_.hidden;$('#evt_n').textContent='('+S.evt.length+(S.evt.length?', последнее '+tm(S.evt[0].t):'')+')';$('#evt_a').textContent=evOpe\n  if(evOpen){\n  for(const e of S.evt){const d=h('div','ev'+(e.n?' n':''));d.append(h('time',null,tm(e.t)),h('span',/отмен|истёк/.test(e.x)?'r':/✅/.test(e.x)?'g':/⏳/.test(e.x)?'a':'',e.x));ev_.append(d\n  if(!S.evt.length)ev_.append(h('div','mut','Пока пусто'));}\n  renderArch();renderShadow();\n}\n",
+  "stdout": "patched\nPY_OK\nJS_OK\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-18T00:16:01Z"
+  "completed_at_utc": "2026-12-18T00:17:02Z"
 }
