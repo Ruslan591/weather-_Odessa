@@ -1,1 +1,1 @@
-{"task_id": "cdf83b400", "cmd": "{ cd /opt/trading-bot/fx; grep -n 'def usd' -A8 sk_engine.py; grep -n 'def sk_load' -A6 ../fx_live/live_web.py; grep -n '^import\\|^from\\|sk_engine' ../fx_live/live_web.py | head -20; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
+{"task_id": "c927ab237", "cmd": "{ cd /opt/trading-bot/fx; grep -n 'USDV' sk_engine.py | head -20; grep -n '__main__' sk_engine.py; sed -n '1,26p' sk_engine.py; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 100}
