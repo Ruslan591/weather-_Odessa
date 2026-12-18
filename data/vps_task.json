@@ -1,1 +1,1 @@
-{"task_id": "g_rt2158", "cmd": "cd /opt/trading-bot/fx_live; grep -n 'add_post\\|add_get\\|add_route\\|CTL\\|18121' live_web.py | cut -c1-220 | head -30; grep -n 'def handle\\|def command\\|def act\\|^def .*o)' ../fx/pos.py | head", "timeout": 60}
+{"task_id": "g_fc30464", "cmd": "cd /opt/trading-bot/fx; cat fx_chan.py; echo =====; sed -n 1190,1215p chan_orders.py | cut -c1-240; echo ====; grep -n '^def price\\|^def lock\\|^def _update\\|^def snapshot' pos.py; systemctl cat fx-exec | grep -E 'Environment|ExecStart'", "timeout": 60}
