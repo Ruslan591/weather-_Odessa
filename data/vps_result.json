@@ -1,7 +1,7 @@
 {
-  "task_id": "fxq1218h",
-  "returncode": 0,
-  "stdout": "live_web.py:377:    try: html = open(os.path.join(HERE, \"index.html\"), encoding=\"utf-8\").read()\n404 14\n404: Not Found",
+  "task_id": "fxq1218i",
+  "returncode": 1,
+  "stdout": "                    elif m.type in (WSMsgType.CLOSED, WSMsgType.CLOSING, WSMsgType.ERROR): break\n        except Exception as e: log(\"binance ws: %s\" % e)\n        await asyncio.sleep(back); back = min(30, back * 2)\n\n\n# ---------- HTTP ----------\nasync def index(req):\n    try: html = open(os.path.join(HERE, \"index.html\"), encoding=\"utf-8\").read()\n    except Exception: return web.Response(status=500, text=\"no page\")\n    csp = \"default-src 'none'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'unsafe-inline'; connect-src 'self' wss://%s; img-src data:; frame-ancestors 'self' https://*.telegram.org https://web.telegram.org\" % req.host\n    return web.Response(text=html, content_type=\"text/html\", headers={\"Cache-Control\": \"no-store\", \"Content-Security-Policy\": csp, \"X-Content-Type-Options\": \"nosniff\", \"Referrer-Policy\": \"no-referrer\"})\n\n\n404 14\n0\n0\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-18T17:04:01Z"
+  "completed_at_utc": "2026-12-18T17:05:01Z"
 }
