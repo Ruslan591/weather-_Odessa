@@ -1,7 +1,7 @@
 {
-  "task_id": "d1218e",
+  "task_id": "d1218f",
   "returncode": 0,
-  "stdout": "__pycache__\nfx_live.py\nindex.html\nindex.html.bak_sk\nindex.html.bak_tpl\nindex.html.bak_trend\nlive_web.py\nlive_web.py.bak_sk\nlive_web.py.bak_trend\ntoken.txt\n",
+  "stdout": "3:: POS_DIR (orders.json, tg_watch.json, decisions.jsonl, tg_*.json), acct-api (GET /api/claude),  Binance ( , ).\n20:SNAP = \"http://127.0.0.1:%s/api/claude\" % os.environ.get(\"ACCT_PORT\", \"18102\")\n22:REST = \"https://data-api.binance.vision/api/v3/ticker/price\"\n23:KL = \"https://data-api.binance.vision/api/v3/klines\"\n408:            if q.get(\"q\") == \"candles\": await handle_candles(req.app[\"sess\"], ws, q)\n488:def sk_for_candles(sym, iv):\n502:async def handle_candles(sess, ws, q):\n513:        log(\"candles %s: %s\" % (sym, e)); await ws.send_json({\"t\": \"candles\", \"rid\": rid, \"err\": 1}); return\n522:    await ws.send_str(json.dumps({\"t\": \"candles\", \"rid\": rid, \"sym\": sym, \"iv\": iv, \"c\": c, \"ch\": ch, \"rg\": rg, \"sk\": sk_for_candles(sym, iv), \"srv\": int(time.time() * 1000)}))\n530:    \"\"\"    (   ).    (pos.api_action  acct-api),      .\"\"\"\n---\n404: Not Found\n/api/snapshot\n404\n/api/snap\n404\n/api/account\n404\n/api/chart\n404\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-18T05:21:02Z"
+  "completed_at_utc": "2026-12-18T05:22:01Z"
 }
