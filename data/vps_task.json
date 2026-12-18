@@ -1,1 +1,1 @@
-{"task_id": "fxq1218h", "cmd": "cd /opt/trading-bot/fx_live; grep -n 'index.html' live_web.py fx_live.py | head; curl -s -m 5 -o /dev/null -w '%{http_code} %{size_download}\\n' localhost:18121/; curl -s -m 5 localhost:18121/ | head -c 300 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "fxq1218i", "cmd": "cd /opt/trading-bot/fx_live; sed -n '370,382p' live_web.py | LC_ALL=C tr -cd '\\11\\12\\40-\\176'; curl -s -m 5 -o /tmp/p.html -w '%{http_code} %{size_download}\\n' localhost:18120/; grep -c BRKCOL /tmp/p.html; grep -c 'q.br' /tmp/p.html", "timeout": 60}
