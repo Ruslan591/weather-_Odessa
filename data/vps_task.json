@@ -1,1 +1,1 @@
-{"task_id": "c2beb3428", "cmd": "{ cd /opt/trading-bot/fx_live; ls -la; grep -n 'RESET\\|reset' index.html fx_live.py | head -20; grep -n 'SK\\|sk_' index.html | head -60; wc -l index.html; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 200}
+{"task_id": "c54f2acb2", "cmd": "{ cd /opt/trading-bot/fx_live; sed -n '426,445p' index.html | base64 -w0; } 2>&1", "timeout": 200}
