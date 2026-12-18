@@ -1,7 +1,7 @@
 {
-  "task_id": "cf9b9ceb4",
+  "task_id": "c183d01c6",
   "returncode": 0,
-  "stdout": "69:    T = S[\"tfs\"].setdefault(tf, {\"pend\": [], \"open\": [], \"closed\": [], \"last\": {}, \"seen\": {}, \"skipped\": 0, \"signals\": 0, \"peak_open\": 0, \"peak_margin\": 0.0,\n74:def used_margin(T, C): return sum(marg(p[\"sym\"], C[\"lev\"]) for p in T[\"open\"])\n80:    pnl = usd(p[\"sym\"], (xp - p[\"fp\"]) * sd, p[\"fp\"]) - usd(p[\"sym\"], spr, p[\"fp\"])\n83:                        \"why\": why, \"rg\": round(rg, 3), \"rn\": round(rn, 3), \"pnl\": round(pnl, 3), \"risk_pips\": round(R0 / pip, 1), \"be\": bool(p[\"armed\"])})\n99:        bal = T[\"start\"] + sum(x[\"pnl\"] for x in T[\"closed\"])\n100:        if bal - used_margin(T, C) < 1.1 * marg(sym, lev): T[\"skipped\"] += 1; continue\n105:        mo = len(T[\"open\"]); T[\"peak_open\"] = max(T[\"peak_open\"], mo); T[\"peak_margin\"] = max(T[\"peak_margin\"], used_margin(T, C))\n122:    T = tfs_of(S, tf, C); tm = TFMS[tf]; last = T[\"last\"].get(sym)\n127:    if last and int(t[-1]) <= last: T[\"last\"][sym] = max(last, int(t[-1])); return False\n145:    T[\"last\"][sym] = int(t[i]); return True\ngrep: live_web.py: No such file or directory\n../fx_live/live_web.py:265:    st = {\"t\": \"state\", \"sk\": sk_cards(), \"skf\": sk_feed(), \"acc\": s.get(\"account\"), \"open\": [dict({k: p.get(k) for k in OPEN_F}, ch=CHANS.get(p.get(\"order_id\")), ev=_real_ev(p)) for p in (s.get(\"open\") or [])], \"pend\": pend, \"watch\": watch,\n",
+  "stdout": "470:def sk_cards():\n488:def sk_feed():\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-18T10:25:01Z"
+  "completed_at_utc": "2026-12-18T10:26:02Z"
 }
