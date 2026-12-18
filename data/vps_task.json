@@ -1,1 +1,1 @@
-{"task_id": "c4fb9cff0", "cmd": "systemctl cat live-web-fx | grep -i 'ExecStart\\|Environment'; ls /opt/trading-bot/fx_live | head -20 | tr '\\n' ' ' 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "cbc5e0fdf", "cmd": "cd /opt/trading-bot/fx_live; grep -n 'KL\\|interval\\|def .*kl\\|IVS' fx_live.py | head -14 | cut -c1-200 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
