@@ -1,1 +1,1 @@
-{"task_id": "g_lw28638", "cmd": "cd /opt/trading-bot; grep -n -i 'def .*close\\|/close\\|close_pos\\|force' fx/pos.py fx/chan_orders.py fx_live/live_web.py fx_live/fx_live.py fx/fx_boot.py 2>/dev/null | cut -c1-200 | head -40; echo ===; sed -n 1,40p fx/sk_exec.py | cut -c1-220", "timeout": 60}
+{"task_id": "g_ch30116", "cmd": "cd /opt/trading-bot/fx; grep -n 'trail/BE\\|pos.close\\|P.close\\|close(p' chan_orders.py pos.py pos_watch.py | cut -c1-240 | head -30; sed -n 55,80p pos.py | cut -c1-240", "timeout": 60}
