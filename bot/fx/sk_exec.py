@@ -98,6 +98,8 @@ def main():
                                     if stp == 200: m["sent_stop"] = ns
                             elif k in cls:
                                 stp, _ = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("%s #%s: виртуальная закрыта (%s), закрытие у брокера: %s" % (tf, k, cls[k].get("why"), stp))
+                            elif k not in pend:
+                                stp, _ = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("%s #%s: виртуальная позиция исчезла без закрытия, закрытие у брокера: %s" % (tf, k, stp))
                 my = [x for x in led if x.get("tf") == tf]
                 view[tf] = {"acc": acc, "bal": mg.get("balance"), "eq": mg.get("equity"), "free": mg.get("free_margin"), "np": sum(1 for m in MT.values() if m.get("state") == "pending"), "no": sum(1 for m in MT.values() if m.get("state") == "open"),
                             "nc": len(my), "pnl": round(sum(float(x.get("r_pnl") or 0) for x in my), 3), "nf": sum(1 for m in MT.values() if m.get("state") == "failed")}
