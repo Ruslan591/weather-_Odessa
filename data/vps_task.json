@@ -1,1 +1,1 @@
-{"task_id": "g_pm170", "cmd": "cd /opt/trading-bot/fx; sed -n 255,300p pos.py | cut -c1-260; grep -n 'manual\\|close_req\\|closereq\\|cmd' pos_watch.py chan_orders.py | cut -c1-200 | head -20", "timeout": 60}
+{"task_id": "g_rt2158", "cmd": "cd /opt/trading-bot/fx_live; grep -n 'add_post\\|add_get\\|add_route\\|CTL\\|18121' live_web.py | cut -c1-220 | head -30; grep -n 'def handle\\|def command\\|def act\\|^def .*o)' ../fx/pos.py | head", "timeout": 60}
