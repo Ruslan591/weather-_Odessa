@@ -1,7 +1,7 @@
 {
-  "task_id": "c8e387635",
+  "task_id": "cbfb4a163",
   "returncode": 0,
-  "stdout": "function openChart(ctx){\n  const sv=ctx.closed?{}:loadView(ctx.sym);\n  CH=Object.assign({iv:IVMS[sv.iv]?sv.iv:'5m',cs:[],ok:0,loading:0,lim:300},ctx);fitView();\n  if(!CH.closed){const cur=px(CH.sym);if(sv.n)CH.view.n=cl(sv.n,12,800);if(sv.yr&&cur){CH.view.y={lo:cur*(1+sv.yr[0]),hi:cur*(1+sv.yr[1])};CH.view.follow=true}}\n  $('#chart').classList.add('on');$('#sheet').hidden=true;$('#toast').hidden=true;buildChartHead();reqCandles();dirty()\n}\nfunction closeChart(){saveView();CH=null;P.clear();$('#chart').classList.remove('on')}\n23:KL = \"https://data-api.binance.vision/api/v3/klines\"\n262:  for(const iv of Object.keys(IVMS)){const b=h('button','cb'+(CH.iv===iv?' on':''),({'4h':'H4','1d':'D1'})[iv]||iv);b.onclick=()=>{CH.iv=iv;CH.cs=[];CH.cross=null;fitView();buildChartHead();reqCan\n",
+  "stdout": "Environment=POS_DIR=/opt/trading-bot/positions_fx\nLIVE_PORT=18120\nLIVE_CTL_PORT=18121\nACCT_PORT=18122\nURL=\n15m: \n30m: \n1h: \n2h: \n4h: \n",
   "stderr": "",
-  "completed_at_utc": "2026-12-18T05:33:02Z"
+  "completed_at_utc": "2026-12-18T05:34:01Z"
 }
