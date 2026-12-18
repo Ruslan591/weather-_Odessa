@@ -1,1 +1,1 @@
-{"task_id": "c54f2acb2", "cmd": "{ cd /opt/trading-bot/fx_live; sed -n '426,445p' index.html | base64 -w0; } 2>&1", "timeout": 200}
+{"task_id": "cf9b9ceb4", "cmd": "{ cd /opt/trading-bot/fx; grep -n \"'opens'\\|'last'\\|\\\"opens\\\"\\|\\\"last\\\"\\|skf\\|def summary\\|def snapshot\\|pnl\\|lot\\|units\\|margin\" sk_engine.py | head -60; grep -n 'skf' live_web.py ../fx_live/live_web.py | head; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 200}
