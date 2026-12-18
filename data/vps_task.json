@@ -1,1 +1,1 @@
-{"task_id": "fxq1218l", "cmd": "cd /opt/trading-bot; base64 -w0 fx/sk_exec.py; echo; cat positions_fx/exit_cfg.json", "timeout": 90}
+{"task_id": "fxq1218m", "cmd": "cd /opt/trading-bot; { journalctl -u fx-exec --since '2026-12-18 00:40' --no-pager 2>/dev/null | grep -v 'API \u0447\u0442\u0435\u043d\u0438\u0435' | tail -60; echo ===SKX; journalctl -u sk-exec-fx --since '2026-12-18 11:50' --no-pager 2>/dev/null | tail -40; } | base64 -w0", "timeout": 120}
