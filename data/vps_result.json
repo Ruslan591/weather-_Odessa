@@ -1,7 +1,7 @@
 {
-  "task_id": "g_ap20473",
+  "task_id": "fxq_sched1",
   "returncode": 0,
-  "stdout": "                          \"price\": o.get(\"price\"), \"pct\": o.get(\"pct\"), \"net_pct\": p.get(\"net_pct\"), \"r_mult\": p.get(\"r_mult\"), \"pnl_usd\": p.get(\"pnl_usd\")})\n    except Exception as e: print(\"web pos notify err\", e, flush=True)\n\n\ndef api_action(o):\n    if o.get(\"action\") in (\"ord_cancel\", \"ord_edit\", \"watch_keep\", \"watch_order\", \"watch_cancel\"):   # ручное управление ждущим ордером и слежением (страни\n        try:\n            import chan_orders\n            return {\"watch_keep\": chan_orders.manual_watch, \"watch_order\": chan_orders.manual_watch_order, \"watch_cancel\": chan_orders.manual_watch_cancel}.get(o.get(\"action\"), chan_orders.manual_orde\n        except Exception as e:\n            return {\"error\": str(e)}\n    if o.get(\"action\") == \"chart\":\n        try:\n            import chan_orders\n            return chan_orders.pair_view(o.get(\"sym\"))\ncat: /opt/trading-bot/fx/holidays.json: No such file or directory\n{\"last\": {\"EURUSD\": 1797630600000, \"GBPUSD\": 1797630600000, \"USDJPY\": 1797630600000, \"AUDUSD\": 1797630600000, \"USDCAD\": 1797630600000, \"USDCHF\": 1797630600000, \"NZDUSD\": 1797630600000, \"EURJPY\": 1797630600000, \"GBPJPY\": 1797630600000, \"EURGBP\": 1797630600000}}",
+  "stdout": "PATCH OK\nok fx_sched\nok fx_quotes\nok market\nok sk_engine\nok fx_exec\nok fx_chan\nclosed True next_close None flatten False\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-18T22:10:01Z"
+  "completed_at_utc": "2026-12-18T22:12:02Z"
 }
