@@ -1,7 +1,7 @@
 {
-  "task_id": "c6765cde2",
+  "task_id": "c18bc08dc",
   "returncode": 0,
-  "stdout": "557 GBPJPY bounce_down short filled 206.60043 206.67586 206.44958 ['type', 'upper', 'lower', 'src'] \n558 EURGBP bounce_up long cancelled 0.83879 0.83854 0.83929 ['type', 'upper', 'lower', 'src'] ???? ???? ?? ????? ?????? ??? ?? 0.5 ATR (? ?????? ?? ??????\n559 AUDUSD sk_bounce_up long pending 0.6447 0.64443 0.64524 ['src', 'sk'] \n12-18 00:26:05 PLACED order 559 AUDUSD sk_bounce_up long 0.644703 stop 0.644435 tp 0.645239\n12-18 00:26:05 SHADOW order 559 agree={\"btc_5m\": \"yes\", \"btc_15m\": \"yes\", \"eth_5m\": \"neutral\", \"eth_15m\": \"yes\", \"own_15m\": \"yes\", \"own_1h\": \"yes\"}\n",
+  "stdout": "                        info_ = _tg_info(sym, A); tg_gate.watch_scan(info_, now, \"5m\"); _free_ = _tg_free(now)\n                    except Exception as e_: log(\"refill %s error: %s\" % (sym, e_))\n                continue\n            ps = propose(sym, A, evs) + eval_events(sym, A, evs)\n            for p in ps: _shq.append((sym, p))   # тень тренда считаем после скана, одним параллельным заходом (раньше: до 6 запросов по 1-2 с на каждое предложен�\n            props[sym] = (ti, ps)\n            if tg_gate.ENABLED and tf_cur == \"5m\":\n                try:\n                    need = tg_gate.watch_needed(sym)\ntg_gate True False\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-18T00:26:05Z"
+  "completed_at_utc": "2026-12-18T00:27:02Z"
 }
