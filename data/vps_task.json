@@ -1,1 +1,1 @@
-{"task_id": "fxq1218u", "cmd": "cd /opt/trading-bot; ls -la fx fx_live | head -60; systemctl cat sk-engine-fx fx-quotes sk-exec-fx chan-orders-fx | grep -E '^(\\[Unit|ExecStart|Environment|WorkingDirectory)|^# /'; sqlite3 positions_fx/quotes.db '.tables' 2>&1 | head; sqlite3 positions_fx/quotes.db '.schema' 2>&1 | head -20", "timeout": 60}
+{"task_id": "g_fx_quotes15643", "cmd": "base64 -w0 /opt/trading-bot/fx/fx_quotes.py", "timeout": 60}
