@@ -1,20 +1,16 @@
 {
-  "timestamp": "2026-12-18T18:02:18Z",
-  "status": "ok",
-  "cloud_forecast_timestamp": "2026-12-18T17:15:00.000Z",
-  "target_id": 3,
-  "target_area_km2": 53.4,
-  "target_distance_km": 209.2,
-  "target_bearing_deg": 124.0,
-  "target_compass": "ЮВ",
+  "timestamp": "2026-12-18T18:08:14Z",
+  "status": "system_only",
+  "reason": "локальных компактных масс нет, есть только система(ы) синоптического масштаба",
+  "cloud_forecast_timestamp": "2026-12-18T17:45:00.000Z",
   "system": {
     "target_id": 0,
-    "area_km2": 203649.8,
+    "area_km2": 203020.0,
     "distance_km": 0.8,
     "bearing_deg": 326.0,
     "compass": "СЗ",
-    "elongation_aspect_ratio": 1.49,
-    "elongation_axis_deg": 3.0,
+    "elongation_aspect_ratio": 1.51,
+    "elongation_axis_deg": 1.0,
     "elongation_axis_compass": "С-Ю",
     "frontlike": false,
     "window_spanning": true,
@@ -23,139 +19,7 @@
     "has_precip": true,
     "has_lightning": false
   },
-  "local_candidates": [
-    {
-      "target_id": 3,
-      "area_km2": 53.4,
-      "distance_km": 209.2,
-      "bearing_deg": 124.0,
-      "compass": "ЮВ",
-      "elongation_aspect_ratio": 1.77,
-      "elongation_axis_deg": 90.0,
-      "elongation_axis_compass": "В-З",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
-    {
-      "target_id": 4,
-      "area_km2": 92.1,
-      "distance_km": 220.5,
-      "bearing_deg": 122.0,
-      "compass": "ЮВ",
-      "elongation_aspect_ratio": 3.04,
-      "elongation_axis_deg": 4.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    }
-  ],
-  "local_suppressed_count": 4,
   "system_candidates": [],
   "system_suppressed_count": 1,
-  "frontal_tracks": [
-    {
-      "track_id": 4534,
-      "first_seen": "2026-12-18T16:45:00.000Z",
-      "last_seen": "2026-12-18T17:15:00.000Z",
-      "points_count": 4,
-      "age_minutes": 30.0,
-      "distance_from_odessa_km": 499.2,
-      "dx_km": -499.03,
-      "dy_km": 14.61,
-      "area_km2": 4928.9,
-      "axis_deg": 2.0,
-      "aspect_ratio": 3.52,
-      "velocity_kmh": 41.8,
-      "movement_bearing_deg": 113.5,
-      "movement_bearing_compass": "ЮВ",
-      "axis_rotation_deg": 14.0,
-      "tile": "west",
-      "ahead_station": {
-        "name": "ODORHEIUL SECUIESC",
-        "ctry": "RO",
-        "lat": 46.3,
-        "lon": 25.3,
-        "elev_m": "+0525.0",
-        "dist_km_from_odessa": 419.9,
-        "wmo_synop_id": "15168",
-        "icao": null,
-        "usaf_raw": "151680",
-        "source": "synop",
-        "along_km": 84.9,
-        "perp_km": 3.9,
-        "dist_km": 85.0
-      },
-      "behind_station": {
-        "name": "BISTRITA",
-        "ctry": "RO",
-        "lat": 47.15,
-        "lon": 24.517,
-        "elev_m": "+0367.0",
-        "dist_km_from_odessa": 482.4,
-        "wmo_synop_id": "15085",
-        "icao": null,
-        "usaf_raw": "150850",
-        "source": "synop",
-        "along_km": -7.9,
-        "perp_km": 66.7,
-        "dist_km": 67.2
-      },
-      "direction_compass": "З",
-      "current_target_id": 0,
-      "has_precip": true,
-      "has_lightning": false,
-      "ahead_obs": null,
-      "behind_obs": null,
-      "front_type": null,
-      "front_type_confidence": null
-    }
-  ],
-  "also_suppressed_nearby": {
-    "signature": "75_0",
-    "area_km2": 185.5
-  },
-  "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.0
-  },
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-18T17:40:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-18T17:40:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2026-12-18T16:57:06Z"
-      }
-    },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-18T17:57:09Z"
-    },
-    "lightning_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-18T17:57:11Z"
-    }
-  },
-  "verdict": "Цель в 209км ЮВ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (203650км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
+  "verdict": "Локальных облачных масс нет. Система синоптического масштаба (203020км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
 }
