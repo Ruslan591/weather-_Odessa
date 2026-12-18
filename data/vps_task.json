@@ -1,1 +1,1 @@
-{"task_id": "fxq1218j", "cmd": "cd /opt/trading-bot; { cat fx/fx_exec.py; echo ====EXITCFG; cat positions_fx/exit_cfg.json; echo; echo ====SKEXEC; cat fx/sk_exec.py; } | base64 -w0", "timeout": 90}
+{"task_id": "fxq1218k", "cmd": "cd /opt/trading-bot; wc -c fx/fx_exec.py fx/sk_exec.py positions_fx/exit_cfg.json; base64 -w0 fx/fx_exec.py", "timeout": 90}
