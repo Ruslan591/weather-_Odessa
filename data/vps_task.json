@@ -1,1 +1,1 @@
-{"task_id": "fxq1218b", "cmd": "{ ls /opt/trading-bot/fx | head -50; find /opt/trading-bot -name index.html -newer /opt/trading-bot/fx/sk_exec.py 2>/dev/null | head; find /opt/trading-bot -name live_web.py | head; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 90}
+{"task_id": "fxq1218c", "cmd": "{ systemctl cat live-web-fx | grep -i -E 'ExecStart|WorkingDirectory|Environment'; } 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
