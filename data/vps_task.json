@@ -1,1 +1,1 @@
-{"task_id": "g_sks12250", "cmd": "base64 -w0 /opt/trading-bot/fx/sk_strat.py", "timeout": 60}
+{"task_id": "g_cfg28588", "cmd": "cat /opt/trading-bot/positions_fx/sk_cfg.json 2>&1; echo; cat /opt/trading-bot/positions_fx/sk_exec_view.json | head -c 700; echo; python3 - <<'X'\nimport sqlite3\nc=sqlite3.connect('file:/opt/trading-bot/positions_fx/quotes.db?mode=ro',uri=True)\nprint(c.execute('select count(*),min(t),max(t) from bars').fetchall())\nprint(c.execute('select sym,count(*),min(t),max(t) from bars group by sym').fetchall())\nX", "timeout": 60}
