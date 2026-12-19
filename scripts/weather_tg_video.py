@@ -39,8 +39,8 @@ MUSIC_VOL = 0.11
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
 C_SEA = (70, 205, 220)
-TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255)}
-TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ", "hum": "ВЛАЖНОСТЬ"}
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA}
+TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ", "hum": "ВЛАЖНОСТЬ", "wave": "ВОЛНЫ"}
 
 
 # ---------------------------------------------------------------- шрифты и мелочи
@@ -130,42 +130,57 @@ def rounded(draw, box, r, fill=None, outline=None, width=2):
 
 # ---------------------------------------------------------------- графики
 def _catmull(pts, k=8):
-    if len(pts) < 3:
+    """Гладкая кривая через точки без выбросов за пределы данных (монотонная кубическая интерполяция Фритча-Карлсона).
+    Раньше был Catmull-Rom: он «перелетал» за 100 % и за 0, и линию обрезало краем слоя (19.12)."""
+    n = len(pts)
+    if n < 3:
         return pts
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    dx = [xs[i + 1] - xs[i] for i in range(n - 1)]
+    sl = [(ys[i + 1] - ys[i]) / (dx[i] or 1e-9) for i in range(n - 1)]
+    m = [sl[0]] + [0.0] * (n - 2) + [sl[-1]]
+    for i in range(1, n - 1):
+        m[i] = 0.0 if sl[i - 1] * sl[i] <= 0 else 2.0 / (1.0 / sl[i - 1] + 1.0 / sl[i])
     out = []
-    P = [pts[0]] + pts + [pts[-1]]
-    for i in range(1, len(P) - 2):
-        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+    for i in range(n - 1):
         for j in range(k):
-            t = j / k
+            t = j / float(k)
             t2, t3 = t * t, t * t * t
-            out.append(tuple(0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3) for c in (0, 1)))
+            h00, h10, h01, h11 = 2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, -2 * t3 + 3 * t2, t3 - t2
+            out.append((xs[i] + dx[i] * t, h00 * ys[i] + h10 * dx[i] * m[i] + h01 * ys[i + 1] + h11 * dx[i] * m[i + 1]))
     out.append(pts[-1])
     return out
 
 
+LPAD = 10   # поле слоя линии сверху и снизу, чтобы линия и точки на краях шкалы не обрезались
+
+
 def line_layer(vals, vmin, vmax, w, h, color, fill_alpha=120, ss=2):
-    """Слой линии с заливкой под ней. -> (RGBA w×h, плотные точки линии в координатах слоя)."""
+    """Слой линии с заливкой под ней. -> (RGBA w×(h+2·LPAD), плотные точки линии в координатах области графика: y от 0 до h).
+    Слой вставлять в (CH_X0, CH_Y0 − LPAD)."""
     n = len(vals)
     span = (vmax - vmin) or 1.0
-    pts = [(i / (n - 1) * w, h - (v - vmin) / span * h) for i, v in enumerate(vals)]
+    pts = [(i / (n - 1) * w, h - min(max((v - vmin) / span, 0.0), 1.0) * h) for i, v in enumerate(vals)]
     dense = _catmull(pts)
-    big = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    H2 = h + 2 * LPAD
+    big = Image.new("RGBA", (w * ss, H2 * ss), (0, 0, 0, 0))
     if fill_alpha:
-        mask = Image.new("L", (w * ss, h * ss), 0)
-        poly = [(x * ss, y * ss) for x, y in dense] + [(w * ss, h * ss), (0, h * ss)]
+        mask = Image.new("L", (w * ss, H2 * ss), 0)
+        poly = [(x * ss, (y + LPAD) * ss) for x, y in dense] + [(w * ss, (h + LPAD) * ss), (0, (h + LPAD) * ss)]
         ImageDraw.Draw(mask).polygon(poly, fill=255)
-        gr = Image.new("L", (1, h * ss))
-        gr.putdata([int(fill_alpha * (1 - y / (h * ss)) ** 0.9) for y in range(h * ss)])
-        gr = gr.resize((w * ss, h * ss))
-        m2 = Image.new("L", (w * ss, h * ss), 0)
+        gr = Image.new("L", (1, H2 * ss))
+        gr.putdata([int(fill_alpha * max(0.0, 1 - (y / ss - LPAD) / float(h)) ** 0.9) if y / ss >= LPAD else fill_alpha for y in range(H2 * ss)])
+        gr = gr.resize((w * ss, H2 * ss))
+        m2 = Image.new("L", (w * ss, H2 * ss), 0)
         m2.paste(gr, (0, 0), mask)
-        big.paste(Image.new("RGBA", (w * ss, h * ss), color + (255,)), (0, 0), m2)
+        big.paste(Image.new("RGBA", (w * ss, H2 * ss), color + (255,)), (0, 0), m2)
     ld = ImageDraw.Draw(big)
-    ld.line([(x * ss, y * ss) for x, y in dense], fill=color + (255,), width=7 * ss, joint="curve")
+    ld.line([(x * ss, (y + LPAD) * ss) for x, y in dense], fill=color + (255,), width=7 * ss, joint="curve")
     for x, y in (dense[0], dense[-1]):
+        y += LPAD
         ld.ellipse([x * ss - 3.5 * ss, y * ss - 3.5 * ss, x * ss + 3.5 * ss, y * ss + 3.5 * ss], fill=color + (255,))
-    return big.resize((w, h), Image.LANCZOS), dense
+    return big.resize((w, H2), Image.LANCZOS), dense
 
 
 def y_at(dense, x):
@@ -244,7 +259,7 @@ class Scene:
         self.head(d, TOPIC_LABEL["temp"], ftemp(big), "°", D.get("tsub", "максимум днём · минимум %s°") % ftemp(D.get("tmin_all", min(ts))), C_TEMP, p)
         axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
         wpx = max(2, int(lay.width * p))
-        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0), lay.crop((0, 0, wpx, lay.height)))
+        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0 - LPAD), lay.crop((0, 0, wpx, lay.height)))
         x = wpx
         y = y_at(dense, x)
         gx, gy = CH_X0 + x, CH_Y0 + y
@@ -351,7 +366,7 @@ class Scene:
         self.head(d, TOPIC_LABEL["press"], fnum(lerp(ps[0], ps[-1], p)), "гПа", "от %s до %s гПа · %s" % (fnum(min(ps)), fnum(max(ps)), self.data.get("ptrend", "")), C_PRESS, p)
         axes(d, D["hours"], vmin, vmax, lambda v: fnum(v), C_PRESS)
         wpx = max(2, int(lay.width * p))
-        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0), lay.crop((0, 0, wpx, lay.height)))
+        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0 - LPAD), lay.crop((0, 0, wpx, lay.height)))
         gx, gy = CH_X0 + wpx, CH_Y0 + y_at(dense, wpx)
         for r, a in ((30, 40), (20, 80)):
             d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=C_PRESS + (a,))
@@ -378,7 +393,7 @@ class Scene:
         self.head(d, TOPIC_LABEL["hum"], fnum(lerp(rh[0], rh[-1], p)), "%", "от %s до %s %% · %s" % (fnum(min(rh)), fnum(max(rh)), trend), col, p)
         axes(d, D["hours"], vmin, vmax, lambda x: fnum(x), col)
         wpx = max(2, int(lay.width * p))
-        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0), lay.crop((0, 0, wpx, lay.height)))
+        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0 - LPAD), lay.crop((0, 0, wpx, lay.height)))
         gx, gy = CH_X0 + wpx, CH_Y0 + y_at(dense, wpx)
         for r, a in ((30, 40), (20, 80)):
             d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=col + (a,))
@@ -463,6 +478,37 @@ class Scene:
                 d.ellipse([gx - r_, my - r_, gx + r_, my + r_], fill=C_SEA + (a_,))
             d.ellipse([gx - 10, my - 10, gx + 10, my + 10], fill=(255, 255, 255, 255))
 
+    # --- прогноз высоты волн (хвост регулярной сводки): график по часам, значение как в тексте
+    def s_wave(self, img, d, tl, p):
+        D = self.data
+        ws = D["wave_series"]   # высота, м, по часам окна прогноза
+        cms = [x * 100.0 for x in ws]
+        mx = max(cms)
+        col = C_SEA
+        scm = D.get("wave_shown_cm", mx)   # значение как в тексте (то же округление)
+        unit_cm = scm < 100
+        mx = max(mx, scm)
+        top = max(50.0, math.ceil(mx * 1.15 / 50.0) * 50)
+        vmin, vmax = 0.0, float(top)
+        if "layer" not in self.cache:
+            self.cache["layer"], self.cache["dense"] = line_layer(cms, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, col)
+        lay, dense = self.cache["layer"], self.cache["dense"]
+        big = fnum(lerp(0, scm, p)) if unit_cm else fnum(lerp(0, scm / 100.0, p), 1)
+        pk = D["hours"][cms.index(max(cms))] if len(D["hours"]) == len(cms) else None
+        sub = "высота волн, см · максимум" + ((" в %s" % hhmm(pk)) if pk else "")
+        self.head(d, TOPIC_LABEL["wave"], big, "см" if unit_cm else "м", sub, col, p)
+        axes(d, D["hours"], vmin, vmax, lambda v: fnum(v), col)
+        if vmax > 100:   # порог шторма
+            y = CH_Y1 - (CH_Y1 - CH_Y0) * 100.0 / vmax
+            d.line([(CH_X0, y), (CH_X1, y)], fill=(255, 110, 110, 150), width=3)
+            d.text((CH_X1 - 8, y - 18), "шторм", font=F(24, True), fill=(255, 140, 140, 230), anchor="rm")
+        wpx = max(2, int(lay.width * p))
+        img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0 - LPAD), lay.crop((0, 0, wpx, lay.height)))
+        gx, gy = CH_X0 + wpx, CH_Y0 + y_at(dense, wpx)
+        for r, a in ((30, 40), (20, 80)):
+            d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=col + (a,))
+        d.ellipse([gx - 11, gy - 11, gx + 11, gy + 11], fill=(255, 255, 255, 255))
+
     # --- облачность по ярусам
     def s_sky(self, img, d, tl, p):
         D = self.data
@@ -490,8 +536,8 @@ class Scene:
             self.cache["L"] = L
         wpx = max(2, int(w * p))
         for lay in self.cache["L"]:
-            c = lay.crop((0, 0, wpx, h))
-            img.paste(c, (CH_X0, CH_Y0), c)
+            c = lay.crop((0, 0, wpx, lay.height))
+            img.paste(c, (CH_X0, CH_Y0 - LPAD), c)
         if both:   # легенда ярусов в строке подзаголовка (внизу она накладывалась на подписи часов)
             x = 250
             for txt, col in (("низкая и средняя", (245, 248, 255)), ("верхняя", (120, 170, 255))):
@@ -892,6 +938,7 @@ def make_fade_mask():
 
 # ---------------------------------------------------------------- сценарий (темы по предложениям)
 KEYS = [("hum", r"влажност"),
+        ("wave", r"волн|море почти гладк|рябь"),
         ("rain", r"дожд|осадк|снег|ливен|морос|гроз|зонт|мокр|сухо|без осадков"),
         ("wind", r"ветер|ветр|порыв|м/с|шторм|штиль|сквозняк"),
         ("press", r"давлен|гпа|фронт|барометр|ложбин|циклон|антициклон"),
@@ -919,13 +966,24 @@ def sea_facts(paras):
     txt = "\n\n".join(paras)
     sp = next((p for p in paras if SEA_HDR.match(p)), "")
     out = {}
-    for s in split_sentences(txt):
-        if "волн" in s.lower():
-            m = re.search(r"(\d+(?:[.,]\d+)?)\s*(сантиметр\w*|см\b|метр\w*|м\b(?!/))", s)
+    WV = re.compile(r"(\d+(?:[.,]\d+)?)\s*(сантиметр\w*|см\b|метр\w*|м\b(?!/))")
+
+    def _cm(m):
+        v = float(m.group(1).replace(",", "."))
+        return v * (100 if m.group(2).startswith(("метр", "м")) and not m.group(2).startswith("мм") else 1)
+    for s_ in split_sentences(sp):   # абзац «На море»: «высота около 1,2 метра», «волны около 40 сантиметров»
+        if re.search(r"волн|высот", s_.lower()):
+            m = WV.search(s_)
             if m:
-                v = float(m.group(1).replace(",", "."))
-                out["wave_cm"] = v * (100 if m.group(2).startswith(("метр", "м")) and not m.group(2).startswith("мм") else 1)
+                out["wave_cm"] = _cm(m)
                 break
+    if "wave_cm" not in out:
+        for s_ in split_sentences(txt):
+            if "волн" in s_.lower() and not re.search(r"останутся|поднимутся|уменьшатся|усилятся|ослабнут", s_.lower()):
+                m = WV.search(s_)
+                if m:
+                    out["wave_cm"] = _cm(m)
+                    break
     m = re.search(r"воды\s*[—–-]\s*([+\-−–]?\d+(?:[.,]\d+)?)\s*°", txt)
     if m:
         out["sst"] = float(m.group(1).replace(",", ".").replace("−", "-").replace("–", "-"))
@@ -934,7 +992,7 @@ def sea_facts(paras):
         out["wind"] = float(m.group(1).replace(",", "."))
     spl = sp.lower()
     pos = {"wind": sp.find("м/с"), "sst": spl.find("воды")}
-    wp = min([i for i in (spl.find("волн"), spl.find("гладк")) if i >= 0] or [-1])
+    wp = min([i for i in (spl.find("волн"), spl.find("высот"), spl.find("гладк")) if i >= 0] or [-1])
     if wp < 0:   # «Море почти гладкое» и т. п.: между ветром и водой, как в тексте
         a_, b_ = pos["wind"], pos["sst"]
         wp = (a_ + b_) / 2.0 if a_ >= 0 and b_ >= 0 else (a_ + 0.5 if a_ >= 0 else (b_ - 0.5 if b_ >= 0 else 0))
@@ -1093,7 +1151,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
     # слишком короткие сцены (меньше 2 с) присоединяем к предыдущей
     merged = []
     for sc in scenes:
-        if merged and sc["t1"] - sc["t0"] < (1.5 if sc["topic"] == "hum" else 2.0) and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
+        if merged and sc["t1"] - sc["t0"] < (1.5 if sc["topic"] in ("hum", "wave") else 2.0) and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
             merged[-1]["t1"] = sc["t1"]
         else:
             merged.append(sc)
@@ -1163,6 +1221,35 @@ def snap_now_marks(voice, scenes, objs, log=print):
         o.marks = new
 
 
+def snap_scene_bounds(voice, scenes, ptimes, objs, log=print):
+    """Границы сцен внутри абзаца считались по числу знаков, и на коротких предложениях («Давление будет слабо падать.», «Влажность …»)
+    картинка уходила от слов на секунду и больше: слышно про влажность, на экране давление (19.12). Теперь каждую такую границу
+    прикрепляем к ближайшей паузе озвучки (не дальше 1,6 с); нет подходящей паузы — остаётся оценка по знакам."""
+    r = subprocess.run(["ffmpeg", "-i", voice, "-af", "silencedetect=noise=-30dB:d=0.1", "-f", "null", "-"], capture_output=True, text=True)
+    st = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", r.stderr)]
+    en = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    sils = [(max(a, 0.0), b) for a, b in zip(st, en) if b - max(a, 0.0) >= 0.1]
+    pb = [a for a, _ in ptimes] + [b for _, b in ptimes]
+    moved = []
+    for k in range(1, len(scenes)):
+        a, b = scenes[k - 1], scenes[k]
+        t = b["t0"]
+        if any(abs(t - x) < 0.05 for x in pb) or "now" in (a["topic"], b["topic"]):
+            continue
+        cand = [(abs(e - 0.08 - t) - 1.0 * min(e - s0, 0.5), e - 0.08) for s0, e in sils if abs(e - 0.08 - t) <= 1.6]
+        if not cand:
+            continue
+        nt = min(cand)[1]
+        if nt - a["t0"] < 0.9 or b["t1"] - nt < 0.9:
+            continue
+        moved.append("%s %.1f→%.1f" % (b["topic"], t, nt))
+        a["t1"] = b["t0"] = nt
+    for o_, s_ in zip(objs, scenes):
+        o_.dur = s_["t1"] - s_["t0"]
+    if moved:
+        log("видео: границы сцен по паузам озвучки: %s" % ", ".join(moved))
+
+
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
@@ -1174,6 +1261,8 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         skip.append("sea")   # в тексте нет морских чисел: морскую сцену не показываем
     if "hum" not in skip and not all(dd.get("rh") for dd in [data] + list(data.get("alts") or [])):
         skip.append("hum")   # нет ряда влажности: график не рисуем
+    if "wave" not in skip and not all(len(dd.get("wave_series") or []) >= 3 for dd in [data] + list(data.get("alts") or [])):
+        skip.append("wave")   # нет часового ряда волн: график не рисуем (фраза про волны остаётся на соседнем графике)
     scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
     alts = data.get("alts") or []
@@ -1205,6 +1294,14 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     open(lst, "w").write("".join("file '%s'\n" % f for f in audio_files))
     voice = os.path.join(tmpd, "voice.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "44100", "-ac", "2", voice], check=True)
+    try:
+        snap_scene_bounds(voice, scenes, ptimes, objs, log)
+        starts[:] = [s_["t0"] for s_ in scenes]
+        seen.clear()
+        for s_ in scenes:
+            seen.setdefault(s_.get("day", 0), {}).setdefault(s_["topic"], s_["t0"])
+    except Exception as e:
+        log("видео: границы сцен по паузам не привязаны (%s)" % e)
     try:
         snap_now_marks(voice, scenes, objs, log)
     except Exception as e:
@@ -1240,7 +1337,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         if sc["topic"] == "now":   # пока читают «сейчас», прогноза на экране нет
             pass
         elif sc["topic"] != "intro" or t > scenes[0]["t1"]:
-            draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], "press" if sc["topic"] == "hum" else sc["topic"])
+            draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], "press" if sc["topic"] == "hum" else "wind" if sc["topic"] == "wave" else sc["topic"])
         frame = base.copy()
         frame.paste(stage, (0, STAGE_Y))
         # --- текст
@@ -1559,6 +1656,15 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
             raise RuntimeError("мало часов прогноза для графиков (%d)" % len(hday))
         data = facts_from(hday, extra, d, head, dstr)
         data["label"] = "СВОДКА"
+        try:   # часовой ряд высоты волн на то же окно, что и остальные графики: сцена для фразы «Волны останутся / поднимутся …»
+            marine = ol.fetch_marine(log)
+            ws = [(marine.get(h["dt"].strftime("%Y-%m-%dT%H")) or (None,))[0] for h in hday]
+            if ws and all(x is not None for x in ws):
+                data["wave_series"] = [float(x) for x in ws]
+                hm = max(x for x, h in zip(ws, hday) if h["dt"] < b)
+                data["wave_shown_cm"] = float(max(5, int(round(hm * 100 / 5.0)) * 5)) if hm < 1.0 else round(hm, 1) * 100.0   # как в тексте (wave_cm)
+        except Exception as e:
+            log("видео: ряд волн недоступен (%s)" % type(e).__name__)
     else:
         a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
         b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
