@@ -9,6 +9,7 @@
   python3 weather_tg_video.py --demo файл.mp4                                # синтетика и тишина (проверка вёрстки)
 """
 import bisect
+import difflib
 import glob
 import html as _html
 import math
@@ -427,6 +428,14 @@ class Scene:
         slot = max(1.2, getattr(self, "dur", 9.0) / n)
         idx = min(n - 1, int(tl / slot))
         ph = tl - idx * slot
+        mk = getattr(self, "marks", None)
+        if mk and n > 1:   # величины меняются в момент, когда диктор начинает про них говорить
+            dm = dict(mk)
+            if all(k in dm for k in items):
+                items.sort(key=lambda k: dm[k])
+                tms = [0.0] + [dm[k] * max(0.5, getattr(self, "dur", 9.0)) for k in items[1:]]
+                idx = max(q for q in range(n) if tl >= tms[q] - 1e-6)
+                ph = tl - tms[idx]
         wsub = "ветер у моря"
 
         def draw_item(k, fill_p, alpha):
@@ -900,21 +909,33 @@ def line_img(draw_ref, line, bright, accent=(255, 214, 120)):
 class TextTrack:
     def __init__(self, paragraphs):
         dummy = ImageDraw.Draw(Image.new("RGB", (10, 10)))
-        self.lines, self.paras = [], []
+        self.lines, self.paras, self.pw = [], [], []
         y = 0
         for para in paragraphs:
             ls = []
             for sub_ in para.split("\n"):
                 ls += wrap(dummy, sub_, F(FONT_PX), TX1 - TX0)
             top = y
+            wp = []   # по словам абзаца: (y строки, номер слова в строке, слов в строке)
             for ln in ls:
                 self.lines.append((y, ln))
+                nw = len(ln.split())
+                wp += [(y, j, nw) for j in range(nw)]
                 y += LINE_H
+            self.pw.append(wp)
             self.paras.append((top, y, len(ls)))
             y += 44
         self.total = y
         self.dim = {}
         self.bri = {}
+
+    def word_y(self, ip, idx, frac):
+        """y читаемой точки внутри строки слова idx (frac — доля слова): непрерывно по тексту, строка с подсветкой совпадает со строкой слова."""
+        wp = self.pw[ip]
+        if not wp:
+            return self.anchor(ip, 0.0)
+        y, j, n = wp[max(0, min(idx, len(wp) - 1))]
+        return y + LINE_H * min(0.98, (j + max(0.0, min(1.0, frac))) / float(n))
 
     def anchor(self, ip, frac):
         top, bot, _ = self.paras[ip]
@@ -1111,8 +1132,210 @@ def now_facts(paras):
     return N if len(N["items"]) >= 3 else None
 
 
-def now_marks(sp):
-    """Доли абзаца (по знакам озвучки), с которых читается каждая величина: [(ключ, доля)]. Метка — на начале предложения/фразы, где названа величина."""
+
+# ---------------------------------------------------------------- синхронизация с озвучкой (по паузам и слогам, не по знакам)
+_VOWELS = set("аеёиоуыэюяАЕЁИОУЫЭЮЯ")
+_STRONG = set(".!?:\n")
+_SP_SPLIT = re.compile(r"[^.,;:!?—–\n]+(?:[.,;:!?—–\n]+[ \t]*)?")
+
+
+def _syl(x):
+    return sum(1 for c in x if c in _VOWELS)
+
+
+def detect_silences(voice, noise="-32dB", d=0.09):
+    r = subprocess.run(["ffmpeg", "-i", voice, "-af", "silencedetect=noise=%s:d=%s" % (noise, d), "-f", "null", "-"], capture_output=True, text=True)
+    st = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", r.stderr)]
+    en = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    return [(max(a, 0.0), en[k] if k < len(en) else 1e9) for k, a in enumerate(st)]
+
+
+def _spoken_clauses(sp):
+    out = []
+    for m in _SP_SPLIT.finditer(sp):
+        t = m.group(0)
+        if not re.search(r"[A-Za-zА-Яа-яЁё0-9]", t):
+            continue
+        strong = any(ch in _STRONG for ch in t if not ch.isalnum() and ch != " ")
+        out.append((m.start(), m.end(), t.strip(), strong))
+    return out
+
+
+def _para_clause_times(sp, t0, t1, sils):
+    """Начало и конец речи каждой клаузы озвучки (между знаками препинания) внутри абзаца [t0, t1] -> [(cs, ce, ts, te)].
+    Модель: время ~ число слогов (цифры в озвучке уже словами) + условная пауза после знака; границы клауз прикрепляются
+    к реальным паузам звука (динамическое программирование, монотонно), остальные интерполируются между якорями."""
+    cl = _spoken_clauses(sp)
+    if not cl:
+        return None
+    inner = [(a, b) for a, b in sils if b > t0 and a < t1]
+    lead, tail = t0, t1
+    for a, b in inner:
+        if a <= t0 + 0.08 and b < t1:
+            lead = max(lead, b)
+        if b >= t1 - 0.08 and a > t0:
+            tail = min(tail, a)
+    if tail - lead < 0.5:
+        lead, tail = t0, t1
+    n = len(cl)
+    w = [max(1.0, float(_syl(c[2]))) for c in cl]
+    pw = [(2.0 if cl[k][3] else 0.7) for k in range(n - 1)]
+    tot = sum(w) + sum(pw)
+    acc, T = 0.0, []
+    for k in range(n - 1):
+        acc += w[k] + pw[k]
+        T.append(lead + acc / tot * (tail - lead))
+    cand = [(a, b) for a, b in inner if a > lead + 0.25 and b < tail - 0.1 and b - a >= 0.09]
+    m = len(cand)
+    best = {-1: (0.0, [])}
+    for k in range(n - 1):
+        strong = cl[k][3]
+        cu = 1.6 if strong else 0.35
+        new = {}
+        for last, (cst, asg) in best.items():
+            v = cst + cu
+            if last not in new or v < new[last][0]:
+                new[last] = (v, asg + [None])
+            for j in range(last + 1, m):
+                a, b = cand[j]
+                dev = abs((a + b) / 2 - T[k])
+                if dev > 2.2:
+                    continue
+                v = cst + dev * 0.55 - (0.6 if strong else 0.25) * min(b - a, 0.6) / 0.6
+                if j not in new or v < new[j][0]:
+                    new[j] = (v, asg + [j])
+        best = new
+    asg = min(best.values(), key=lambda x: x[0])[1]
+    cw = [0.0]
+    for k in range(n):
+        cw.append(cw[-1] + w[k] + (pw[k] if k < n - 1 else 0.0))
+    anchors = [(0.0, lead)]
+    be, bs = [None] * (n - 1), [None] * (n - 1)
+    for k, j in enumerate(asg):
+        if j is not None:
+            be[k], bs[k] = cand[j][0], cand[j][1]
+            anchors.append((cw[k + 1] - pw[k], be[k]))
+            anchors.append((cw[k + 1], bs[k]))
+    anchors.append((cw[n], tail))
+    anchors.sort()
+    xs = [a for a, _ in anchors]
+
+    def tw(x):
+        i = max(0, min(bisect.bisect_right(xs, x) - 1, len(anchors) - 2))
+        (x0, y0), (x1, y1) = anchors[i], anchors[i + 1]
+        return y0 + (y1 - y0) * ((x - x0) / ((x1 - x0) or 1e-9))
+    out = []
+    for k in range(n):
+        ts = bs[k - 1] if k > 0 and bs[k - 1] is not None else tw(cw[k])
+        te = be[k] if k < n - 1 and be[k] is not None else tw(cw[k] + w[k])
+        out.append((cl[k][0], cl[k][1], ts, max(te, ts + 0.05)))
+    return out
+
+
+def _wkey(w):
+    return re.sub(r"[^а-яёa-z]", "", w.lower()).replace("ё", "е")
+
+
+class Speech:
+    """Время слов озвучки по абзацам: t_char(i, позиция в озвучке) и times_shown(i, показанный текст) -> время начала каждого показанного слова."""
+
+    def __init__(self, voice, ptimes, spoken, log=print):
+        self.sils = detect_silences(voice)
+        self.words = []   # по абзацам: [(char_start, key, t_start, t_end)]
+        for i, sp in enumerate(spoken):
+            a, b = ptimes[i]
+            tl = _para_clause_times(sp, a, b, self.sils)
+            ws = []
+            if tl:
+                for cs, ce, ts, te in tl:
+                    toks = [(m.start() + cs, m.group(0)) for m in re.finditer(r"\S+", sp[cs:ce])]
+                    wt = [max(1.0, float(_syl(t))) for _, t in toks]
+                    tt, acc = sum(wt) or 1.0, 0.0
+                    for (p, t), x in zip(toks, wt):
+                        ws.append([p, _wkey(t), ts + (te - ts) * acc / tt, ts + (te - ts) * (acc + x) / tt])
+                        acc += x
+            self.words.append(ws)
+        log("видео: озвучка: %d пауз, слов по абзацам: %s" % (len(self.sils), ", ".join(str(len(x)) for x in self.words)))
+
+    def t_char(self, i, pos, default=None):
+        ws = self.words[i] if i < len(self.words) else []
+        if not ws:
+            return default
+        k = bisect.bisect_left([x[0] for x in ws], pos)
+        return ws[min(k, len(ws) - 1)][2]
+
+    def times_shown(self, i, shown):
+        """Время начала каждого слова показанного абзаца (shown.split()) или None, если сопоставить не удалось."""
+        ws = self.words[i] if i < len(self.words) else []
+        sw = shown.replace("\n", " ").split()
+        if not ws or not sw:
+            return None
+        A = [("#%d" % k) if (re.search(r"\d", w) or not _wkey(w)) else _wkey(w) for k, w in enumerate(sw)]
+        B = [x[1] for x in ws]
+        sm = difflib.SequenceMatcher(None, A, B, autojunk=False)
+        u = [None] * len(sw)
+        for bl in sm.get_matching_blocks():
+            if bl.size == 1 and len(A[bl.a]) <= 2:
+                continue
+            for q in range(bl.size):
+                u[bl.a + q] = float(bl.b + q)
+        # непривязанные участки (числа, единицы, тире): пропорционально по длине слов между соседними якорями
+        i0 = 0
+        while i0 < len(sw):
+            if u[i0] is not None:
+                i0 += 1
+                continue
+            i1 = i0
+            while i1 < len(sw) and u[i1] is None:
+                i1 += 1
+            j0 = int(u[i0 - 1]) + 1 if i0 > 0 else 0
+            j1 = int(u[i1]) if i1 < len(sw) else len(ws)
+            j1 = max(j1, j0)
+            wts = [0.05 if sw[q] in ("—", "–", "-", "|") else float(max(1, len(sw[q]))) for q in range(i0, i1)]
+            tot, acc = sum(wts), 0.0
+            for q, x in zip(range(i0, i1), wts):
+                u[q] = j0 + (acc / tot) * (j1 - j0)
+                acc += x
+            i0 = i1
+        out = []
+        for x in u:
+            k = int(x)
+            fr = x - k
+            if k >= len(ws):
+                out.append(ws[-1][3])
+            else:
+                nxt = ws[k + 1][2] if k + 1 < len(ws) else ws[k][3]
+                out.append(ws[k][2] + fr * (nxt - ws[k][2]))
+        for q in range(1, len(out)):   # монотонность
+            out[q] = max(out[q], out[q - 1])
+        return out
+
+
+def _sent_offsets(sp, sents):
+    offs, p = [], 0
+    for x in sents:
+        q = sp.find(x, p)
+        q = p if q < 0 else q
+        offs.append(q)
+        p = q + len(x)
+    return offs
+
+
+def _marks_by_speech(sp, keys_pos, t0, dur, speech, i):
+    """[(ключ, доля абзаца)] по времени начала клаузы озвучки; keys_pos [(ключ, позиция в озвучке)]."""
+    out = []
+    for k, pos in keys_pos:
+        t = speech.t_char(i, pos)
+        fr = (pos / float(len(sp) or 1)) if t is None else max(0.0, (t - t0) / dur)
+        out.append((k, min(fr, 0.97)))
+    if out:
+        out[0] = (out[0][0], 0.0)
+    return out
+
+
+def now_marks(sp, as_pos=False):
+    """Доли абзаца (по знакам озвучки), с которых читается каждая величина: [(ключ, доля)]. Метка — на начале предложения/фразы, где названа величина.
+    as_pos=True: вместо долей позиции в тексте озвучки."""
     low = sp.lower()
     pos = [("sky", 0)]
     for k, pat in (("temp", r"термометр|температур"), ("wind", r"ветер|ветра"), ("press", r"давлен"), ("hum", r"влажност"), ("vis", r"видимост")):
@@ -1121,10 +1344,30 @@ def now_marks(sp):
             j = max(low.rfind(c, 0, m.start()) for c in ".,;:!?")
             pos.append((k, j + 1 if j >= 0 else m.start()))
     pos.sort(key=lambda x: x[1])
+    if as_pos:
+        return pos
     return [(k, v / float(len(sp) or 1)) for k, v in pos]
 
 
-def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=(), day_paras=None):
+def sea_marks_pos(sp):
+    """Позиции в озвучке морского абзаца, где начинается каждая величина: ветер, волны, вода."""
+    low = sp.lower()
+    out = []
+    m = re.search(r"ветер|ветра", low)
+    if m:
+        out.append(("wind", max(low.rfind(c, 0, m.start()) for c in ".,;:!?\n") + 1))
+    m = re.search(r"волн|высот|гладк", low)
+    if m:
+        j = max(low.rfind(c, 0, m.start()) for c in ".!?\n")   # волны начинаются с предложения («Шторм, высота …»)
+        out.append(("wave", j + 1))
+    m = re.search(r"температур\w*\s+(морской\s+)?вод|вод\w+\s+(\w+\s+)?градус|температур", low)
+    if m:
+        out.append(("sst", max(low.rfind(c, 0, m.start()) for c in ".,;:!?\n") + 1))
+    out.sort(key=lambda x: x[1])
+    return out
+
+
+def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=(), day_paras=None, speech=None):
     """-> (scenes[{t0,t1,topic,day}], para_times[(t0,t1)]).
     day_pats: [regex для дня 1, regex для дня 2, ...]; предложение с совпадением переключает данные панели на этот день
     (до конца абзаца), на новом абзаце день сбрасывается и определяется по его первому предложению."""
@@ -1141,16 +1384,31 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
             sents = split_sentences(sp) or [sp]
             tot = sum(len(s) for s in sents) or 1
             tt = t
+            sst = None   # начала предложений по озвучке (иначе по числу знаков)
+            if speech:
+                try:
+                    offs = _sent_offsets(sp, sents)
+                    sst = [t] + [max(t, min(t + dur, (speech.t_char(i, o, t + dur * o / float(len(sp) or 1)) or t) - 0.08)) for o in offs[1:]]
+                    sst.append(t + dur)
+                except Exception:
+                    sst = None
             base = (day_paras or {}).get(i, 0)   # день абзаца целиком (например, прогноз после факта)
             day = base
             if NOW_HDR.match(sp) and not (skip and "now" in skip):   # абзац «Сейчас за окном» целиком: окно с приборами, величины по очереди синхронно с текстом
-                scenes.append({"t0": t, "t1": t + dur, "topic": "now", "day": 0, "marks": now_marks(sp)})
+                mk = now_marks(sp)
+                if speech:
+                    try:
+                        mk = _marks_by_speech(sp, now_marks(sp, True), t, dur, speech, i)
+                    except Exception:
+                        pass
+                scenes.append({"t0": t, "t1": t + dur, "topic": "now", "day": 0, "marks": mk, "synced": bool(speech)})
                 prev = "now"
                 t += dur
                 continue
             sea_para = bool(SEA_HDR.match(sp)) and not (skip and "sea" in skip)   # абзац «На море / На побережье» целиком показывает морскую сцену
-            for s in sents:
-                dt = dur * len(s) / tot
+            for si_, s in enumerate(sents):
+                dt = (sst[si_ + 1] - sst[si_]) if sst else dur * len(s) / tot
+                tt = sst[si_] if sst else tt
                 if i in sentence_only:   # общий абзац (про несколько дней): день действует только для предложения, где он назван
                     day = base
                 for k, pt in enumerate(pats):
@@ -1163,6 +1421,12 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                     scenes[-1]["t1"] = tt + dt
                 else:
                     scenes.append({"t0": tt, "t1": tt + dt, "topic": tp, "day": day})
+                if tp == "sea" and speech and "marks" not in scenes[-1] and (len(scenes) < 2 or scenes[-2].get("topic") != "sea"):
+                    try:
+                        scenes[-1]["marks"] = _marks_by_speech(sp, sea_marks_pos(sp), t, dur, speech, i)
+                        scenes[-1]["marks_base"] = t
+                    except Exception:
+                        pass
                 prev = tp
                 tt += dt
         t += dur
@@ -1281,7 +1545,22 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         skip.append("hum")   # нет ряда влажности: график не рисуем
     if "wave" not in skip and not all(len(dd.get("wave_series") or []) >= 3 for dd in [data] + list(data.get("alts") or [])):
         skip.append("wave")   # нет часового ряда волн: график не рисуем (фраза про волны остаётся на соседнем графике)
-    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"))
+    # аудио: склейка абзацев (нужна и для синхронизации сцен и текста с озвучкой)
+    tmpd = tempfile.mkdtemp(prefix="wtgvid_")
+    lst = os.path.join(tmpd, "l.txt")
+    open(lst, "w").write("".join("file '%s'\n" % f for f in audio_files))
+    voice = os.path.join(tmpd, "voice.wav")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "44100", "-ac", "2", voice], check=True)
+    speech = None
+    try:
+        pt0, acc_ = [], 0.0
+        for d_ in durs:
+            pt0.append((acc_, acc_ + d_))
+            acc_ += d_
+        speech = Speech(voice, pt0, paras_spoken, log)
+    except Exception as e:
+        log("видео: синхронизация по озвучке недоступна (%s), оценка по знакам" % e)
+    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"), speech)
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
     alts = data.get("alts") or []
     sea = sea_facts(paras_display)
@@ -1306,24 +1585,30 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     fade = make_fade_mask()
     win_bg = base.crop((0, TEXT_TOP, W, TEXT_BOT))
 
-    # аудио: склейка абзацев, музыка тихо подложкой, плавное затухание в конце
-    tmpd = tempfile.mkdtemp(prefix="wtgvid_")
-    lst = os.path.join(tmpd, "l.txt")
-    open(lst, "w").write("".join("file '%s'\n" % f for f in audio_files))
-    voice = os.path.join(tmpd, "voice.wav")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "44100", "-ac", "2", voice], check=True)
-    try:
-        snap_scene_bounds(voice, scenes, ptimes, objs, log)
-        starts[:] = [s_["t0"] for s_ in scenes]
-        seen.clear()
-        for s_ in scenes:
-            seen.setdefault(s_.get("day", 0), {}).setdefault(s_["topic"], s_["t0"])
-    except Exception as e:
-        log("видео: границы сцен по паузам не привязаны (%s)" % e)
-    try:
-        snap_now_marks(voice, scenes, objs, log)
-    except Exception as e:
-        log("видео: пауза для «сейчас» не найдена (%s), оставляю оценку по знакам" % e)
+    if not speech:
+        try:
+            snap_scene_bounds(voice, scenes, ptimes, objs, log)
+            starts[:] = [s_["t0"] for s_ in scenes]
+            seen.clear()
+            for s_ in scenes:
+                seen.setdefault(s_.get("day", 0), {}).setdefault(s_["topic"], s_["t0"])
+        except Exception as e:
+            log("видео: границы сцен по паузам не привязаны (%s)" % e)
+        try:
+            snap_now_marks(voice, scenes, objs, log)
+        except Exception as e:
+            log("видео: пауза для «сейчас» не найдена (%s), оставляю оценку по знакам" % e)
+    # время показанных слов (подсветка и прокрутка текста)
+    wtimes = {}
+    if speech:
+        for i_, para_ in enumerate(paras_display):
+            try:
+                wt_ = speech.times_shown(i_, para_)
+                if wt_ and len(wt_) == len(track.pw[i_]):
+                    wtimes[i_] = wt_
+            except Exception as e:
+                log("видео: слова абзаца %d не сопоставлены (%s)" % (i_, e))
+        log("видео: подсветка по словам озвучки: абзацы %s" % (sorted(wtimes) or "нет"))
     music = pick_music(log)
     tail = 1.6
     vid_len = total + tail
@@ -1365,7 +1650,16 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
                 ip = k
         a, b = ptimes[ip]
         frac = (t - a) / ((b - a) or 1)
-        cur_y = track.anchor(ip, min(frac, 0.999))
+        wt_ = wtimes.get(ip)
+        if wt_:
+            wi = bisect.bisect_right(wt_, t) - 1
+            if wi < 0:
+                cur_y = track.word_y(ip, 0, 0.0)
+            else:
+                nxt_ = wt_[wi + 1] if wi + 1 < len(wt_) else wt_[wi] + 0.5
+                cur_y = track.word_y(ip, wi, (t - wt_[wi]) / ((nxt_ - wt_[wi]) or 1.0))
+        else:
+            cur_y = track.anchor(ip, min(frac, 0.999))
         scroll = cur_y if scroll is None else scroll + (cur_y - scroll) * 0.16
         win = win_bg.copy().convert("RGBA")
         track.render(win, scroll, cur_y)
