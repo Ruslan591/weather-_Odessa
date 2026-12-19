@@ -1,43 +1,52 @@
 {
-  "timestamp": "2026-12-19T16:47:06Z",
+  "timestamp": "2026-12-19T17:07:20Z",
   "current_state": "no_precip",
   "target_type": "precip_mass",
-  "distance_km_now": 117.8,
-  "bearing_deg": 220.0,
+  "distance_km_now": 108.5,
+  "bearing_deg": 218.0,
   "compass": "ЮЗ",
-  "speed_kmh": 18.0,
+  "speed_kmh": 18.1,
   "direction_compass": "СВ",
-  "cpa_km": 10.0,
-  "eta_min": 390.0,
-  "blob_area_km2": 2035.0,
+  "cpa_km": 12.8,
+  "eta_min": 356.0,
+  "blob_area_km2": 19108.0,
   "verdict": "приближается",
   "approaching": true,
   "frame_pairs_used": 3,
-  "probability_percent": 87,
+  "probability_percent": 85,
   "probability_note": "эвристика (близость точки сближения + размер поля + уверенность в скорости), не физическая модель осадков",
   "method_note": "Скорость усреднена по 4 кадрам msg_fes:h60b (шаг 15 мин, phase correlation). Presence = непрозрачный пиксель. Край ищется только среди связных областей >= 40px (~53км²). Линейная экстраполяция, годится на ~1 час.",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура 180_-90), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 1,
+    "target_area_km2": 169.5,
+    "roi_precip_fraction": 0.0,
+    "verdict": "Осадков из этой конкретной массы не наблюдается (сухое облако либо осадки не достигают земли)"
   },
   "system_analysis": {
     "available": true,
     "target_id": 0,
-    "area_km2": 208854.9,
-    "roi_precip_fraction": 0.136,
+    "area_km2": 207922.2,
+    "roi_precip_fraction": 0.141,
     "has_precip": true
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_precip_fraction": 0.136,
+      "roi_precip_fraction": 0.141,
       "has_precip": true
     }
   ],
   "local_analysis_all": [
     {
       "target_id": 1,
+      "available": true,
+      "roi_precip_fraction": 0.0,
+      "has_precip": false
+    },
+    {
+      "target_id": 2,
       "available": true,
       "roi_precip_fraction": 0.0,
       "has_precip": false

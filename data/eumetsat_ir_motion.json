@@ -17,7 +17,7 @@
   "bearing_deg": 41.1,
   "frame_pairs_used": 5,
   "acceleration_kmh": 3.1,
-  "turning_deg": -1.0,
+  "turning_deg": -0.9,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
@@ -28,11 +28,11 @@
     },
     "60min": {
       "distance_km": 55.5,
-      "bearing_deg": 39.0,
+      "bearing_deg": 40.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 118.6,
+      "distance_km": 118.7,
       "bearing_deg": 39.0,
       "compass": "СВ"
     }
@@ -42,10 +42,10 @@
     0.316,
     0.303,
     0.343,
-    0.349,
-    0.394
+    0.346,
+    0.397
   ],
-  "area_trend_delta": 0.095,
+  "area_trend_delta": 0.098,
   "area_trend_verdict": "без существенных изменений",
   "mean_brightness_over_time": [
     94.2,
@@ -61,12 +61,15 @@
   "cloud_mass_distance_km": 93.2,
   "cloud_mass_bearing_deg": 216.0,
   "cloud_mass_compass": "ЮЗ",
-  "cloud_mass_area_km2": 1707,
+  "cloud_mass_area_km2": 1691,
   "cloud_mass_contrast_sigma": 1.67,
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура 180_-90), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 1,
+    "target_area_km2": 169.5,
+    "roi_contrast_sigma": -1.2,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
@@ -80,13 +83,13 @@
     {
       "target_id": 1,
       "available": true,
-      "roi_contrast_sigma": -1.21,
+      "roi_contrast_sigma": -1.2,
       "confirmed": false
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_contrast_sigma": -1.78,
+      "roi_contrast_sigma": -1.79,
       "confirmed": false
     }
   ],
