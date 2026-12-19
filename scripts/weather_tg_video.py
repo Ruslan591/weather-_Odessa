@@ -129,7 +129,7 @@ def rounded(draw, box, r, fill=None, outline=None, width=2):
 
 
 # ---------------------------------------------------------------- графики
-def _catmull(pts, k=8):
+def _mono(pts, k=8):
     """Гладкая кривая через точки без выбросов за пределы данных (монотонная кубическая интерполяция Фритча-Карлсона).
     Раньше был Catmull-Rom: он «перелетал» за 100 % и за 0, и линию обрезало краем слоя (19.12)."""
     n = len(pts)
@@ -153,16 +153,34 @@ def _catmull(pts, k=8):
     return out
 
 
+def _catmull(pts, k=8):
+    """Catmull-Rom: самая плавная линия (кривизна без скачков), но может чуть выходить за соседние точки; для температуры и давления,
+    у которых по оси есть запас. Результат всё равно зажимается в область графика в line_layer."""
+    if len(pts) < 3:
+        return pts
+    out = []
+    P = [pts[0]] + pts + [pts[-1]]
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for j in range(k):
+            t = j / k
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3) for c in (0, 1)))
+    out.append(pts[-1])
+    return out
+
+
 LPAD = 10   # поле слоя линии сверху и снизу, чтобы линия и точки на краях шкалы не обрезались
 
 
-def line_layer(vals, vmin, vmax, w, h, color, fill_alpha=120, ss=2):
+def line_layer(vals, vmin, vmax, w, h, color, fill_alpha=120, ss=2, mono=False):
     """Слой линии с заливкой под ней. -> (RGBA w×(h+2·LPAD), плотные точки линии в координатах области графика: y от 0 до h).
     Слой вставлять в (CH_X0, CH_Y0 − LPAD)."""
     n = len(vals)
     span = (vmax - vmin) or 1.0
     pts = [(i / (n - 1) * w, h - min(max((v - vmin) / span, 0.0), 1.0) * h) for i, v in enumerate(vals)]
-    dense = _catmull(pts)
+    dense = (_mono if mono else _catmull)(pts)
+    dense = [(x, min(max(y, 0.0), float(h))) for x, y in dense]
     H2 = h + 2 * LPAD
     big = Image.new("RGBA", (w * ss, H2 * ss), (0, 0, 0, 0))
     if fill_alpha:
@@ -386,7 +404,7 @@ class Scene:
             lo, hi = lo - (hi - 100), 100
         vmin, vmax = max(0, lo), hi
         if "layer" not in self.cache:
-            self.cache["layer"], self.cache["dense"] = line_layer(rh, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, col)
+            self.cache["layer"], self.cache["dense"] = line_layer(rh, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, col, mono=True)
         lay, dense = self.cache["layer"], self.cache["dense"]
         dr = rh[-1] - rh[0]
         trend = "почти без изменений" if abs(dr) < 5 else ("растёт" if dr > 0 else "снижается")
@@ -491,7 +509,7 @@ class Scene:
         top = max(50.0, math.ceil(mx * 1.15 / 50.0) * 50)
         vmin, vmax = 0.0, float(top)
         if "layer" not in self.cache:
-            self.cache["layer"], self.cache["dense"] = line_layer(cms, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, col)
+            self.cache["layer"], self.cache["dense"] = line_layer(cms, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, col, mono=True)
         lay, dense = self.cache["layer"], self.cache["dense"]
         big = fnum(lerp(0, scm, p)) if unit_cm else fnum(lerp(0, scm / 100.0, p), 1)
         pk = D["hours"][cms.index(max(cms))] if len(D["hours"]) == len(cms) else None
@@ -528,11 +546,11 @@ class Scene:
         if "L" not in self.cache:
             L = []
             if hi is not None:
-                L.append(line_layer(hi, 0, 100, w, h, (120, 170, 255), fill_alpha=90)[0])
+                L.append(line_layer(hi, 0, 100, w, h, (120, 170, 255), fill_alpha=90, mono=True)[0])
             if lm is not None:
-                L.append(line_layer(lm, 0, 100, w, h, (245, 248, 255), fill_alpha=150)[0])
+                L.append(line_layer(lm, 0, 100, w, h, (245, 248, 255), fill_alpha=150, mono=True)[0])
             if hi is None and lm is None:
-                L.append(line_layer(tot, 0, 100, w, h, (245, 248, 255), fill_alpha=150)[0])
+                L.append(line_layer(tot, 0, 100, w, h, (245, 248, 255), fill_alpha=150, mono=True)[0])
             self.cache["L"] = L
         wpx = max(2, int(w * p))
         for lay in self.cache["L"]:
@@ -612,7 +630,7 @@ class Scene:
                 self.cache["bld"].append((x, w_, rg.randint(40, 150), rg.random()))
                 x += w_ + rg.randint(0, 14)
             self.cache["parts"] = [(rg.uniform(0, bw), rg.uniform(0, bh), rg.uniform(0.7, 1.3), rg.uniform(0.6, 1.0), rg.uniform(0, 6.28)) for _ in range(90)]
-        reg = self.cache["grad"].convert("RGBA")
+        reg = self.cache["grad"].copy()   # RGB: ImageDraw в режиме RGBA смешивает прозрачные фигуры (дымка, облака) только на RGB-основе; на RGBA они затирали пикселы плоским цветом
         rd = ImageDraw.Draw(reg, "RGBA")
         if night and cover < 0.6:
             for sx, sy, sr in self.cache["stars"]:
@@ -661,7 +679,7 @@ class Scene:
             rd.rectangle([0, 0, bw, bh], fill=(200, 210, 224, int(255 * min(0.8, hz))))
         # приборная панель справа
         px0, py0, px1, py1 = bw - 360, 20, bw - 20, bh - 20
-        rd.rounded_rectangle([px0, py0, px1, py1], 28, fill=(8, 16, 38, 175), outline=col + (150,), width=3)
+        rd.rounded_rectangle([px0, py0, px1, py1], 28, fill=(8, 16, 38, 238), outline=col + (150,), width=3)
         cx, cy = (px0 + px1) / 2, (py0 + py1) / 2 + 6
         self.instrument(reg, rd, key, N, cx, cy, q, tl, col)
         # рамка, переплёт и подоконник
@@ -1151,7 +1169,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
     # слишком короткие сцены (меньше 2 с) присоединяем к предыдущей
     merged = []
     for sc in scenes:
-        if merged and sc["t1"] - sc["t0"] < (1.5 if sc["topic"] in ("hum", "wave") else 2.0) and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
+        if merged and sc["t1"] - sc["t0"] < (1.2 if sc["topic"] in ("press", "hum", "wave") else 2.0) and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
             merged[-1]["t1"] = sc["t1"]
         else:
             merged.append(sc)
