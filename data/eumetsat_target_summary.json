@@ -1,12 +1,17 @@
 {
-  "timestamp": "2026-12-19T15:37:35Z",
-  "status": "ok",
+  "timestamp": "2026-12-19T15:42:46Z",
+  "status": "suppressed_known_false_positive",
   "cloud_forecast_timestamp": "2026-12-19T15:15:00.000Z",
-  "target_id": 1,
-  "target_area_km2": 61.4,
-  "target_distance_km": 277.1,
-  "target_bearing_deg": 140.0,
-  "target_compass": "ЮВ",
+  "suppressed_target": {
+    "signature": "180_-210",
+    "area_km2": 61.4,
+    "distance_km": 277.1,
+    "bearing_deg": 140.0,
+    "compass": "ЮВ",
+    "not_confirmed_streak": 4,
+    "total_not_confirmed": 4,
+    "excluded_since": "2026-12-19T15:37:35Z"
+  },
   "system": {
     "target_id": 0,
     "area_km2": 207831.5,
@@ -27,39 +32,6 @@
   "local_suppressed_count": 1,
   "system_candidates": [],
   "system_suppressed_count": 1,
-  "frontal_tracks": [],
-  "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.0
-  },
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-19T15:10:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-19T15:10:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2026-12-19T15:32:06Z"
-      }
-    },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-19T15:32:37Z"
-    },
-    "lightning_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-19T15:32:40Z"
-    }
-  },
-  "verdict": "CLM отметил цель в 277км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (207832км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
+  "verdict": "Известный шумовой объект в 277км ЮВ (~61км²) — подавлено (не подтверждался 4 раз подряд). Отдельно: система синоптического масштаба (207832км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки).",
+  "frontal_tracks": []
 }
