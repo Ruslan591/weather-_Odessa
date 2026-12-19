@@ -1532,6 +1532,77 @@ def snap_scene_bounds(voice, scenes, ptimes, objs, log=print):
         log("видео: границы сцен по паузам озвучки: %s" % ", ".join(moved))
 
 
+def declick_voice(path, log=print):
+    """Gemini TTS оставляет одиночные щелчки на краях фрагмента: короткий (около 1 мс) выброс в самом начале озвучки (до слова)
+    и всплеск перед тишиной в конце. Они слышны как «кнопка микрофона». Ищем изолированные выбросы там, где рядом тихо с обеих сторон
+    (начало речи и конец, а также края цифровых пауз между фрагментами), и вырезаем их; края дорожки гасим за 6 мс. Файл перезаписывается."""
+    import numpy as np
+    from scipy.io import wavfile
+    sr, x = wavfile.read(path)
+    if x.dtype != np.int16:
+        return 0
+    f = x.astype(np.float32) / 32768.0
+    mono = np.abs(f).max(axis=1) if f.ndim == 2 else np.abs(f)
+    n = len(mono)
+    w = max(1, sr // 1000)
+    m = n // w
+    pk = mono[:m * w].reshape(m, w).max(axis=1)          # пик по миллисекундам
+    quiet = np.abs(mono) < 1e-4
+    # края цифровой тишины длиннее 0,3 с: после неё начало фрагмента, перед ней конец
+    zs = []
+    lim = int(0.3 * sr)
+    i = 0
+    qs = np.flatnonzero(np.diff(np.r_[0, quiet.astype(np.int8), 0]))
+    for a, b in zip(qs[0::2], qs[1::2]):
+        if b - a >= lim:
+            zs.append((a, b))
+    zones = [(0, 300)]                                  # мс: начало файла
+    for a, b in zs:
+        zones.append((b // w, b // w + 300))              # начало фрагмента после паузы
+        zones.append((max(0, a // w - 700), a // w))      # конец фрагмента перед паузой
+    zones.append((max(0, m - 700), m))                    # конец файла
+    bad = []
+    for lo, hi in zones:
+        for k in range(max(lo, 1), min(hi, m - 1)):
+            before = pk[max(0, k - 25):max(0, k - 2)]
+            after = pk[k + 3:k + 26]
+            if len(before) < 5 and len(after) < 5:
+                continue
+            ref = max(np.median(before) if len(before) >= 5 else 0.0, np.median(after) if len(after) >= 5 else 0.0)
+            if pk[k] > 0.025 and pk[k] > 9.0 * max(ref, 0.0015):
+                bad.append(k)
+    if bad:
+        bad = sorted(set(bad))
+        clusters, cur = [], [bad[0], bad[0]]
+        for k in bad[1:]:
+            if k - cur[1] <= 4:
+                cur[1] = k
+            else:
+                clusters.append(cur)
+                cur = [k, k]
+        clusters.append(cur)
+        clusters = [c for c in clusters if c[1] - c[0] <= 14][:8]   # настоящие щелчки короткие; длинное — это речь
+        for a, b in clusters:
+            i0, i1 = max(0, (a - 2) * w), min(n, (b + 3) * w)
+            f[i0:i1] = 0.0
+            if f.ndim == 2:
+                f[i0:i1, :] = 0.0
+        if clusters:
+            log("видео: убраны щелчки озвучки (мс от начала): %s" % ", ".join("%d–%d" % ((a - 2) * w * 1000.0 / sr, (b + 3) * w * 1000.0 / sr) for a, b in clusters))
+    # края дорожки: плавное включение и выключение голоса
+    ff = int(0.006 * sr)
+    if n > 4 * ff:
+        ramp = np.linspace(0.0, 1.0, ff, dtype=np.float32)
+        if f.ndim == 2:
+            f[:ff] *= ramp[:, None]
+            f[-ff:] *= ramp[::-1, None]
+        else:
+            f[:ff] *= ramp
+            f[-ff:] *= ramp[::-1]
+    wavfile.write(path, sr, np.clip(np.round(f * 32768.0), -32768, 32767).astype(np.int16))
+    return len(bad)
+
+
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
@@ -1551,6 +1622,10 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     open(lst, "w").write("".join("file '%s'\n" % f for f in audio_files))
     voice = os.path.join(tmpd, "voice.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "44100", "-ac", "2", voice], check=True)
+    try:
+        declick_voice(voice, log)
+    except Exception as e:
+        log("видео: щелчки озвучки не обработаны (%s)" % e)
     speech = None
     try:
         pt0, acc_ = [], 0.0
