@@ -1,1 +1,1 @@
-{"task_id": "ec5491a8e6b", "cmd": "{ python3 -c \"import json;print(len(json.load(open('/opt/trading-bot/positions_regr/pairs.json'))['pairs']))\" 2>&1; sleep 100; grep -c '^sig' /tmp/skcv.log; tail -3 /tmp/skcv.log; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "9ed24683699", "cmd": "{ grep -v '^sig' /tmp/skcv.log; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
