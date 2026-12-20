@@ -1,7 +1,7 @@
 {
-  "task_id": "c2e59331004",
+  "task_id": "5163aae69f2",
   "returncode": 0,
-  "stdout": "/ 200 35619\n/live 200 35619\n/live/ 200 35619\nactive\nactive\n",
+  "stdout": "174 /opt/trading-bot/fx/sk_strat.py\n10:K = 5            # окно пивота (свечей с каждой стороны), подтверждается через K свечей\n11:MIN_STOP_PIPS = 6.0\n12:PLAN_R = (1.5, 4.0)   # допустимое отношение цель(структурная)/риск для сигнала\n13:CD = 6           # пауза между сигналами одной пары и сценария, свечей\n16:def pip_of(sym): return 0.01 if \"JPY\" in sym else 0.0001\n19:def atr14(h, l, c, n=14):\n28:def pivots(x, k, low=True, lo_i=None):\n36:def clusters(prices, tol, minc, a):\n55:def _line_pts(S, j1, j2):\n61:def sig_at(sym, S, at, i, tfms, W):\n138:def signals(sym, t, o, h, l, c, tfms, i=None, W=900):\n155:def draw_state(sym, t, o, h, l, c, tfms, W=900):\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-20T09:45:05Z"
+  "completed_at_utc": "2026-12-20T14:16:02Z"
 }
