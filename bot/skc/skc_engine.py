@@ -18,7 +18,8 @@ PAIRS_F = os.environ.get("SKC_PAIRS", "/opt/trading-bot/positions_regr/pairs.jso
 TF = "30m"; TM = 1800000
 DEF = {"start": 25.0, "stake": 6.0, "lev": 5, "slot_eq": 2.0, "min_slots": 3, "max_side": 2, "one_sym": True, "grow": True, "rcap": 1.0, "min_buf": 1.1,
        "tp_r": 2.0, "be_r": 1.0, "lock_r": 0.7, "trail_atr": 1.5, "hold_bars": 96, "min_risk_pct": 0.5,
-       "fee_in": 0.02, "fee_tp": 0.02, "fee_sl": 0.05, "slip": 0.02, "lag_ms": 5000, "skip_syms": ["BTC", "LINK", "LTC"], "id0": 700000}
+       "fee_in": 0.02, "fee_tp": 0.02, "fee_sl": 0.05, "slip": 0.02, "lag_ms": 5000, "skip_syms": ["BTC", "LINK", "LTC"], "id0": 700000,
+       "stop_mode": "lvl", "stop_atr": 1.0, "tp_mode": "near", "tp_floor_r": 0.5}
 
 
 def cfg():
@@ -105,6 +106,25 @@ def snapshot(sym, t, o, h, l, c, sg):
     return {"sc": sg["sc"], "kind": sg["kind"], "t_ev": sg["t_ev"], "lvl": sg["lvl"], "tgt": sg["tgt"], "line": d.get("line"), "t_sig": sg["t_sig"], "ds": ds}
 
 
+def plan(sg, ds, C):
+    """Стоп и цель сделки (одинаково для лонга и шорта, d=+1/-1).
+    Стоп: за линией/уровнем сигнала (sg[lvl]) на stop_atr ATR: лонг ниже, шорт выше. stop_mode=sk вернёт стоп стратегии (экстремум +0.5 ATR).
+    Цель: ближайшее из tp_r*R, ориентира стратегии (tgt) и ближайшего горизонтального уровня по ходу сделки (ближний край зоны, не ближе tp_floor_r*R). tp_mode=r даёт просто tp_r*R.
+    Возвращает (стоп, цель) или None."""
+    en = sg["entry"]; d = sg["dir"]; a = sg["atr"]; st = sg["stop"]
+    if C.get("stop_mode", "lvl") == "lvl" and sg.get("lvl") is not None and a > 0: st = sg["lvl"] - d * C.get("stop_atr", 1.0) * a
+    if (d > 0 and st >= en) or (d < 0 and st <= en): return None
+    risk = abs(en - st); dist = C["tp_r"] * risk
+    if C.get("tp_mode", "near") == "near":
+        if sg.get("tgt") is not None: dist = min(dist, abs(sg["tgt"] - en))
+        best = None
+        for V in (ds or {}).get("levels", []):
+            dd = d * ((V["lo"] if d > 0 else V["hi"]) - en)
+            if dd >= C.get("tp_floor_r", 0.5) * risk and (best is None or dd < best): best = dd
+        if best is not None: dist = min(dist, best)
+    return float(st), float(en + d * dist)
+
+
 def step(S, C, sym, now):
     cs = S["coins"].setdefault(sym, {"last": 0, "pend": [], "open": [], "seen": {}})
     exp_ = (now - C["lag_ms"]) // TM * TM - TM
@@ -122,11 +142,14 @@ def step(S, C, sym, now):
     for sg in sgs:
         if sg["key"] in cs["seen"]: continue
         cs["seen"][sg["key"]] = int(t[i])
-        if abs(sg["entry"] - sg["stop"]) / sg["entry"] * 100.0 < C["min_risk_pct"]: continue
+        snap = snapshot(sym, t, o, h, l, c, sg)
+        pl = plan(sg, snap.get("ds"), C)
+        if pl is None: continue
+        st, tp = pl
+        if abs(sg["entry"] - st) / sg["entry"] * 100.0 < C["min_risk_pct"]: continue
         S["seq"] += 1
-        tp = sg["entry"] + sg["dir"] * C["tp_r"] * abs(sg["entry"] - sg["stop"])
-        cs["pend"].append({"id": C["id0"] + S["seq"], "key": sg["key"], "sym": sym, "sc": sg["sc"], "dir": sg["dir"], "entry": sg["entry"], "stop": sg["stop"], "tp": tp, "tgt": sg["tgt"],
-                           "atr": sg["atr"], "planR": sg["planR"], "t_sig": int(t[i]), "status": "pend", "sk": snapshot(sym, t, o, h, l, c, sg)})
+        cs["pend"].append({"id": C["id0"] + S["seq"], "key": sg["key"], "sym": sym, "sc": sg["sc"], "dir": sg["dir"], "entry": sg["entry"], "stop": st, "tp": tp, "tgt": sg["tgt"],
+                           "atr": sg["atr"], "planR": sg["planR"], "t_sig": int(t[i]), "status": "pend", "sk": snap})
     if len(cs["seen"]) > 800:
         for kk in sorted(cs["seen"], key=cs["seen"].get)[:300]: cs["seen"].pop(kk, None)
     cs["last"] = int(t[i]); return True
