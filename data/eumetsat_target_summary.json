@@ -1,20 +1,20 @@
 {
-  "timestamp": "2026-12-20T23:32:33Z",
+  "timestamp": "2026-12-20T23:37:59Z",
   "status": "ok",
-  "cloud_forecast_timestamp": "2026-12-20T23:00:00.000Z",
-  "target_id": 5,
-  "target_area_km2": 277.5,
-  "target_distance_km": 142.1,
-  "target_bearing_deg": 125.0,
+  "cloud_forecast_timestamp": "2026-12-20T23:15:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 68.0,
+  "target_distance_km": 55.5,
+  "target_bearing_deg": 130.0,
   "target_compass": "ЮВ",
   "system": {
     "target_id": 0,
-    "area_km2": 154408.9,
-    "distance_km": 1.6,
-    "bearing_deg": 64.0,
-    "compass": "СВ",
-    "elongation_aspect_ratio": 1.64,
-    "elongation_axis_deg": 21.0,
+    "area_km2": 156343.6,
+    "distance_km": 0.8,
+    "bearing_deg": 326.0,
+    "compass": "СЗ",
+    "elongation_aspect_ratio": 1.69,
+    "elongation_axis_deg": 20.0,
     "elongation_axis_compass": "С-Ю",
     "frontlike": false,
     "window_spanning": true,
@@ -25,31 +25,14 @@
   },
   "local_candidates": [
     {
-      "target_id": 8,
-      "area_km2": 56.0,
+      "target_id": 9,
+      "area_km2": 128.1,
       "distance_km": 183.1,
       "bearing_deg": 86.0,
       "compass": "В",
-      "elongation_aspect_ratio": 1.63,
-      "elongation_axis_deg": 121.0,
-      "elongation_axis_compass": "ЮВ-СЗ",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
-    {
-      "target_id": 9,
-      "area_km2": 92.1,
-      "distance_km": 186.3,
-      "bearing_deg": 146.0,
-      "compass": "ЮВ",
-      "elongation_aspect_ratio": 1.48,
-      "elongation_axis_deg": 76.0,
-      "elongation_axis_compass": "В-З",
+      "elongation_aspect_ratio": 1.77,
+      "elongation_axis_deg": 179.0,
+      "elongation_axis_compass": "Ю-С",
       "frontlike": false,
       "phase_label": null,
       "type_label": null,
@@ -59,19 +42,72 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 15,
+  "local_suppressed_count": 12,
   "system_candidates": [],
-  "system_suppressed_count": 6,
-  "frontal_tracks": [],
-  "also_suppressed_nearby": {
-    "signature": "45_-90",
-    "area_km2": 56.0
-  },
+  "system_suppressed_count": 8,
+  "frontal_tracks": [
+    {
+      "track_id": 4644,
+      "first_seen": "2026-12-20T21:45:00.000Z",
+      "last_seen": "2026-12-20T23:15:00.000Z",
+      "points_count": 3,
+      "age_minutes": 90.0,
+      "distance_from_odessa_km": 109.9,
+      "dx_km": 100.2,
+      "dy_km": -45.22,
+      "area_km2": 452.3,
+      "axis_deg": 98.0,
+      "aspect_ratio": 2.38,
+      "velocity_kmh": 15.2,
+      "movement_bearing_deg": 75.8,
+      "movement_bearing_compass": "В",
+      "axis_rotation_deg": 52.0,
+      "tile": "near",
+      "ahead_station": {
+        "name": "KHERSON",
+        "ctry": "UP",
+        "lat": 46.633,
+        "lon": 32.567,
+        "elev_m": "+0054.0",
+        "dist_km_from_odessa": 139.1,
+        "wmo_synop_id": "33902",
+        "icao": null,
+        "usaf_raw": "339020",
+        "source": "synop",
+        "along_km": 52.8,
+        "perp_km": 55.4,
+        "dist_km": 76.5
+      },
+      "behind_station": {
+        "name": "ODESA INTL",
+        "ctry": "UP",
+        "lat": 46.427,
+        "lon": 30.676,
+        "elev_m": "+0052.4",
+        "dist_km_from_odessa": 7.4,
+        "wmo_synop_id": "33837",
+        "icao": "UKOO",
+        "usaf_raw": "338370",
+        "source": "synop+metar",
+        "along_km": -93.4,
+        "perp_km": 68.7,
+        "dist_km": 116.0
+      },
+      "direction_compass": "ЮВ",
+      "current_target_id": 4,
+      "has_precip": null,
+      "has_lightning": null,
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-20T23:10:00.000Z"
+        "timestamp": "2026-12-20T23:20:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
@@ -93,8 +129,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-20T23:32:11Z"
+      "timestamp": "2026-12-20T23:37:42Z"
     }
   },
-  "verdict": "CLM отметил цель в 142км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (154409км²) в 2км СВ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "CLM отметил цель в 56км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (156344км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
