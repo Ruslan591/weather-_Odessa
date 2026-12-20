@@ -1,12 +1,17 @@
 {
-  "timestamp": "2026-12-20T20:42:51Z",
-  "status": "ok",
+  "timestamp": "2026-12-20T20:47:32Z",
+  "status": "suppressed_known_false_positive",
   "cloud_forecast_timestamp": "2026-12-20T20:15:00.000Z",
-  "target_id": 2,
-  "target_area_km2": 65.4,
-  "target_distance_km": 224.0,
-  "target_bearing_deg": 196.0,
-  "target_compass": "Ю",
+  "suppressed_target": {
+    "signature": "-30_-15",
+    "area_km2": 65.4,
+    "distance_km": 35.0,
+    "bearing_deg": 243.0,
+    "compass": "ЮЗ",
+    "not_confirmed_streak": 4,
+    "total_not_confirmed": 37,
+    "excluded_since": "2026-12-20T20:22:48Z"
+  },
   "system": {
     "target_id": 0,
     "area_km2": 196388.5,
@@ -27,39 +32,6 @@
   "local_suppressed_count": 2,
   "system_candidates": [],
   "system_suppressed_count": 1,
-  "frontal_tracks": [],
-  "also_suppressed_nearby": {
-    "signature": "-30_-15",
-    "area_km2": 65.4
-  },
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-20T20:20:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-20T20:20:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-20T16:52:27Z"
-      }
-    },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 2,
-    "consensus": "not_confirmed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-20T20:32:16Z"
-    },
-    "lightning_forecast": {
-      "confirmed": false,
-      "timestamp": "2026-12-20T20:32:18Z"
-    }
-  },
-  "verdict": "CLM отметил цель в 224км Ю, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (196388км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "Известный шумовой объект в 35км ЮЗ (~65км²) — подавлено (не подтверждался 4 раз подряд). Отдельно: система синоптического масштаба (196388км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора).",
+  "frontal_tracks": []
 }
