@@ -42,6 +42,7 @@ assert r0 > 0 and r1 > r0
 draw = draw[:r0] + draw[r1:]
 draw = must(draw, "👻 Теневая позиция ещё идёт", "Позиция SK идёт")
 draw = draw.replace("обновится при повторном открытии", "")
+draw = must(draw, "'уровень ×'+V.n", "'уровень · '+V.n+' '+(V.n%10>=2&&V.n%10<=4&&(V.n<10||V.n>20)?'касания':'касаний')")
 
 mine = r"""
 const S={items:[],card:null,px:{},t:0,off:0,q:0};
@@ -114,7 +115,7 @@ function row(x){
   const c2=h('div');c2.style.cssText='display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;flex:1';
   const t=h('div');t.style.cssText='display:flex;gap:6px;align-items:center';t.append(h('b',null,x.sym),side(x.side));
   const sub=h('span','mut small',scLabel(x)+' · '+lab);c2.append(t,sub);
-  if(!x.taken&&x.status!=='gate'){const w=h('span','a small','вне карточки: правила (слоты, 1 на монету, не больше 2 в сторону)');c2.append(w);r.style.opacity='.72'}
+  if(!x.taken&&x.status!=='gate'){const w=h('span','a small',((S.card&&x.t_in&&x.t_in<S.card.t0)?'вне карточки: вошла до старта карточки':'вне карточки: правила (слоты, 1 на монету, не больше 2 в сторону)'));c2.append(w);r.style.opacity='.72'}
   const c3=h('div');c3.style.cssText='display:flex;flex-direction:column;align-items:flex-end;line-height:1.15';
   c3.append(h('b',cls(val),val==null?'—':sg(val,2)+' R'));
   let usdv=null;if(x.status==='closed'&&x.usd!=null)usdv=x.usd;else if(open&&x.taken&&x.n&&cur!=null)usdv=x.n*(((cur/x.entry-1)*s*100)-FEE_NOW)/100;
