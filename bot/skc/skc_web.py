@@ -64,7 +64,7 @@ async def on_stop(app): await app["sess"].close()
 
 
 def make_app():
-    app = web.Application(); app.router.add_get("/", index); app.router.add_get("/api/state", state); app.router.add_get("/api/candles", candles)
+    app = web.Application(); app.router.add_get("/", index); app.router.add_get("/live", index); app.router.add_get("/live/", index); app.router.add_get("/api/state", state); app.router.add_get("/api/candles", candles)
     app.on_startup.append(on_start); app.on_cleanup.append(on_stop); return app
 
 
