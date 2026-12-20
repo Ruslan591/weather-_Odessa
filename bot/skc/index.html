@@ -151,7 +151,7 @@ function drawChart(){
     const TRD=CH.ch.src==='trend';c.lineWidth=TRD?2.2:1.5;c.strokeStyle=col;for(const L of (TRD?[CH.ch.type==='channel_down'?u:l]:[u,l])){c.beginPath();c.moveTo(0,Y(chanAt(L,t0)));c.lineTo(pw,Y(chanAt(L,t1)));c.stroke()}
     if(!TRD){c.setLineDash([5,4]);c.strokeStyle=col+'aa';c.beginPath();c.moveTo(0,Y((chanAt(u,t0)+chanAt(l,t0))/2));c.lineTo(pw,Y((chanAt(u,t1)+chanAt(l,t1))/2));c.stroke();c.setLineDash([])}}
   if(CH.sk&&CH.sk.d){try{const D=CH.sk.d;c.save();c.font='10px -apple-system,Segoe UI,sans-serif';
-  for(const V of (D.levels||[])){if(V.p<lo||V.p>hi)continue;c.fillStyle='rgba(150,165,200,.10)';const y1=Y(V.hi),y2=Y(V.lo);c.fillRect(0,Math.min(y1,y2),pw,Math.max(2,Math.abs(y2-y1)));c.setLineDash([3,4]);c.strokeStyle='rgba(170,185,215,.6)';c.lineWidth=1;c.beginPath();c.moveTo(0,Y(V.p));c.lineTo(pw,Y(V.p));c.stroke();c.setLineDash([]);c.fillStyle='rgba(190,200,225,.85)';c.fillText('уровень ×'+V.n,4,Y(V.p)-3)}
+  for(const V of (D.levels||[])){if(V.p<lo||V.p>hi)continue;c.fillStyle='rgba(150,165,200,.10)';const y1=Y(V.hi),y2=Y(V.lo);c.fillRect(0,Math.min(y1,y2),pw,Math.max(2,Math.abs(y2-y1)));c.setLineDash([3,4]);c.strokeStyle='rgba(170,185,215,.6)';c.lineWidth=1;c.beginPath();c.moveTo(0,Y(V.p));c.lineTo(pw,Y(V.p));c.stroke();c.setLineDash([]);c.fillStyle='rgba(190,200,225,.85)';c.fillText('уровень · '+V.n+' '+(V.n%10>=2&&V.n%10<=4&&(V.n<10||V.n>20)?'касания':'касаний'),4,Y(V.p)-3)}
   c.lineWidth=1.5;for(const L of (D.lines||[])){const ta=Math.max(t0,L.t1),tb=t1+4*iv;if(tb<=ta)continue;const ya=L.p1+L.s*(ta-L.t1),yb=L.p1+L.s*(tb-L.t1);c.strokeStyle=L.k==='supp'?(L.new?'#43a047':'rgba(67,160,71,.5)'):(L.new?'#e53935':'rgba(229,57,53,.5)');c.beginPath();c.moveTo(X(ta),Y(ya));c.lineTo(X(tb),Y(yb));c.stroke()}
   for(const P of (D.piv||[])){if(P[0]<t0||P[0]>t1)continue;c.fillStyle=P[2]==='L'?'#ffd54f':'#ff9800';c.beginPath();c.arc(X(Math.floor(P[0]/iv)*iv)+bw/2,Y(P[1]),3,0,6.3);c.fill()}
   for(const G of (CH.sk.sigs||[])){const col=G.dir>0?'#43a047':'#e53935';c.lineWidth=2.4;if(G.line){const L=G.line,ta=Math.max(t0,L.t1),tb=t1+4*iv;c.strokeStyle=col;c.beginPath();c.moveTo(X(ta),Y(L.p1+L.s*(ta-L.t1)));c.lineTo(X(tb),Y(L.p1+L.s*(tb-L.t1)));c.stroke()}
@@ -270,7 +270,7 @@ function row(x){
   const c2=h('div');c2.style.cssText='display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;flex:1';
   const t=h('div');t.style.cssText='display:flex;gap:6px;align-items:center';t.append(h('b',null,x.sym),side(x.side));
   const sub=h('span','mut small',scLabel(x)+' · '+lab);c2.append(t,sub);
-  if(!x.taken&&x.status!=='gate'){const w=h('span','a small','вне карточки: правила (слоты, 1 на монету, не больше 2 в сторону)');c2.append(w);r.style.opacity='.72'}
+  if(!x.taken&&x.status!=='gate'){const w=h('span','a small',((S.card&&x.t_in&&x.t_in<S.card.t0)?'вне карточки: вошла до старта карточки':'вне карточки: правила (слоты, 1 на монету, не больше 2 в сторону)'));c2.append(w);r.style.opacity='.72'}
   const c3=h('div');c3.style.cssText='display:flex;flex-direction:column;align-items:flex-end;line-height:1.15';
   c3.append(h('b',cls(val),val==null?'—':sg(val,2)+' R'));
   let usdv=null;if(x.status==='closed'&&x.usd!=null)usdv=x.usd;else if(open&&x.taken&&x.n&&cur!=null)usdv=x.n*(((cur/x.entry-1)*s*100)-FEE_NOW)/100;
