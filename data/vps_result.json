@@ -1,7 +1,7 @@
 {
-  "task_id": "fbfe2ea223c",
+  "task_id": "81a048939f5",
   "returncode": 0,
-  "stdout": "1\n1\nactive\nactive\n",
+  "stdout": "def draw_state(sym, t, o, h, l, c, tfms, W=900):\n    \"\"\"Данные для отрисовки на графике: линии через соседние минимумы/максимумы, горизонтальные уровни, пивоты.\"\"\"\n    t = np.asarray(t); h = np.asarray(h, float); l = np.asarray(l, float); c = np.asarray(c, float); M = len(c)\n    at = atr14(h, l, c); a = float(at[-1]) if M else 0.0\n    lo_i = max(0, M - W)\n    pl = [j for j in pivots(l, K, True, lo_i)]; ph = [j for j in pivots(h, K, False, lo_i)]\n    lines = []\n    for pv, arr, kind in ((pl, l, \"supp\"), (ph, h, \"res\")):\n        last = pv[-4:]\n        for q in range(len(last) - 1):\n            j1, j2 = last[q], last[q + 1]\n            if j2 - j1 < 4: continue\n            t1, t2 = int(t[j1]), int(t[j2]); p1, p2 = float(arr[j1]), float(arr[j2])\n            lines.append({\"t1\": t1, \"p1\": p1, \"t2\": t2, \"p2\": p2, \"s\": (p2 - p1) / max(t2 - t1, 1), \"k\": kind, \"new\": q == len(last) - 2})\n    levs = []\n    if a > 0 and len(pl) >= 2:\n        allp = np.concatenate([l[[j for j in pl if j >= M - W]], h[[j for j in ph if j >= M - W]]]) if ph else l[pl]\n        for v in clusters(allp, 0.3 * a, 3, a): levs.append({\"p\": v[0], \"lo\": v[1], \"hi\": v[2], \"n\": v[3]})\n    piv = [[int(t[j]), float(l[j]), \"L\"] for j in pl[-6:]] + [[int(t[j]), float(h[j]), \"H\"] for j in ph[-6:]]\n    return {\"t\": int(t[-1]) if M else 0, \"lines\": lines, \"levels\": levs, \"piv\": piv, \"atr\": a}\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-20T14:26:05Z"
+  "completed_at_utc": "2026-12-20T15:13:02Z"
 }
