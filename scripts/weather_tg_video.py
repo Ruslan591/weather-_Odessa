@@ -103,6 +103,15 @@ def hhmm(dt):
     return getattr(dt, "label", None) or dt.strftime("%H:%M")
 
 
+_WD_IN = {"Пн": "в понедельник", "Вт": "во вторник", "Ср": "в среду", "Чт": "в четверг", "Пт": "в пятницу", "Сб": "в субботу", "Вс": "в воскресенье"}
+
+
+def when(dt):
+    """Момент пика для подписи: «в 12:00» для часа, «в пятницу» для точки графика по дням."""
+    lab = getattr(dt, "label", None)
+    return _WD_IN.get(lab) or ("в " + (lab or dt.strftime("%H:%M")))
+
+
 # ---------------------------------------------------------------- фон
 def make_base():
     img = Image.new("RGB", (W, H))
@@ -261,6 +270,26 @@ class Scene:
         d.text((54 + bw + 16, 166), unit, font=F(54, True), fill=color, anchor="lm")
         d.text((56, 232), sub, font=F(36), fill=(200, 215, 240), anchor="lm")
 
+    def bands(self, d, n, bars, tl):
+        """Полосы за днями, которые сейчас называет диктор («в понедельник порывы…», «Пятница самая дождливая»)."""
+        hls = getattr(self, "hls", None)
+        if not hls or n < 2:
+            return
+        cur = []
+        for t0_, hl_ in hls:
+            if tl >= t0_ - 1e-6:
+                cur = hl_ or []
+        W = CH_X1 - CH_X0
+        for i in cur:
+            if i >= n:
+                continue
+            if bars:
+                x0, x1 = CH_X0 + W * i / n, CH_X0 + W * (i + 1) / n
+            else:
+                c, hw = CH_X0 + W * i / max(1, n - 1), W / (2.0 * max(1, n - 1))
+                x0, x1 = max(CH_X0, c - hw), min(CH_X1, c + hw)
+            d.rectangle([x0, CH_Y0 - 8, x1, CH_Y1], fill=(255, 255, 255, 34))
+
     def draw(self, img, tl, p):
         d = ImageDraw.Draw(img, "RGBA")
         getattr(self, "s_" + self.topic)(img, d, tl, p)
@@ -277,6 +306,7 @@ class Scene:
         big = lerp(ts[0], max(ts), p)
         self.head(d, TOPIC_LABEL["temp"], ftemp(big), "°", D.get("tsub", "максимум днём · минимум %s°") % ftemp(D.get("tmin_all", min(ts))), C_TEMP, p)
         axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
+        self.bands(d, len(ts), False, tl)
         wpx = max(2, int(lay.width * p))
         img.paste(lay.crop((0, 0, wpx, lay.height)), (CH_X0, CH_Y0 - LPAD), lay.crop((0, 0, wpx, lay.height)))
         x = wpx
@@ -303,10 +333,11 @@ class Scene:
         vmax = max(10, math.ceil(max(g) / 5.0) * 5)
         gm = max(g)
         gshow = D.get("gust_all", gm)   # максимум порыва суток по тексту/станциям (в часовых максимумах он может быть ниже)
-        gat = D.get("gust_at") or hhmm(D["hours"][g.index(gm)])
+        gat = ("в " + D["gust_at"]) if D.get("gust_at") else when(D["hours"][g.index(gm)])
         vmax = max(vmax, math.ceil(gshow / 5.0) * 5)
-        self.head(d, TOPIC_LABEL["wind"], fnum(lerp(0, gshow, p)), "м/с", "порывы до %s м/с · пик в %s" % (fnum(gshow), gat), C_WIND, p)
+        self.head(d, TOPIC_LABEL["wind"], fnum(lerp(0, gshow, p)), "м/с", "порывы до %s м/с · пик %s" % (fnum(gshow), gat), C_WIND, p)
         axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_WIND, bars=True)
+        self.bands(d, len(g), True, tl)
         n = len(g)
         bw = (CH_X1 - CH_X0) / n
         for i, v in enumerate(g):
@@ -396,10 +427,16 @@ class Scene:
             self.head(d, TOPIC_LABEL["rain"], "<0,5", "мм", "осадки идут · за ближайшие %d ч" % len(r), C_RAIN, p)
             self.precip(d, tl, now_kind)
             return
+        daily = bool(getattr(D["hours"][0], "label", None)) and D.get("per") == "период"   # обзоры по дням: столбик = сутки, значение = максимум по прогнозам («до 11 мм»)
+        if wet and daily:
+            mx = max(r)
+            self.head(d, TOPIC_LABEL["rain"], "до " + fnum(lerp(0, mx, p), 0), "мм", "за сутки · больше всего %s" % when(D["hours"][r.index(mx)]).replace("в ", "в ", 1), C_RAIN, p)
+        elif wet:
+            self.head(d, TOPIC_LABEL["rain"], fnum(lerp(0, tot, p), 1 if tot < 10 else 0), "мм", ("осадки за " + D.get("per", "день") + (" · максимум %s" if not D.get("past") else " · пик %s")) % when(D["hours"][r.index(max(r))]), C_RAIN, p)
         if wet:
-            self.head(d, TOPIC_LABEL["rain"], fnum(lerp(0, tot, p), 1 if tot < 10 else 0), "мм", ("осадки за " + D.get("per", "день") + (" · максимум в %s" if not D.get("past") else " · пик в %s")) % hhmm(D["hours"][r.index(max(r))]), C_RAIN, p)
             vmax = max(2, int(math.ceil(max(r) / 2.0)) * 2)
             axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_RAIN, ticks=2 if vmax <= 4 else 4, bars=True)
+            self.bands(d, len(r), True, tl)
             self.precip(d, tl, D.get("precip_kind", "rain"))
             n = len(r)
             bw = (CH_X1 - CH_X0) / n
@@ -571,7 +608,7 @@ class Scene:
         lay, dense = self.cache["layer"], self.cache["dense"]
         big = fnum(lerp(0, scm, p)) if unit_cm else fnum(lerp(0, scm / 100.0, p), 1)
         pk = D["hours"][cms.index(max(cms))] if len(D["hours"]) == len(cms) else None
-        sub = "высота волн, см · максимум" + ((" в %s" % hhmm(pk)) if pk else "")
+        sub = "высота волн, см · максимум" + ((" " + when(pk)) if pk else "")
         self.head(d, TOPIC_LABEL["wave"], big, "см" if unit_cm else "м", sub, col, p)
         axes(d, D["hours"], vmin, vmax, lambda v: fnum(v), col)
         if vmax > 100:   # порог шторма
@@ -1393,6 +1430,57 @@ def _marks_by_speech(sp, keys_pos, t0, dur, speech, i):
     return out
 
 
+_CL_RAIN = re.compile(r"осадк|дожд|снег|\bсух|ливн|зонт|гроз|мокр")
+_CL_TEMP = re.compile(r"температур|градус|\bднём\b|\bднем\b|\bночью\b|тепл|холод|мороз|заморозк|прохладн|жар")
+_CL_WIND = re.compile(r"ветер|ветра|ветр|порыв|штормов")
+_DAY_PATS = [r"понедельник", r"вторник", r"\bсред[ауеы]\b", r"четверг", r"пятниц", r"суббот", r"воскресень"]
+
+
+def _clause_segments(s, default):
+    """Фразы предложения (по запятым, точкам с запятой, двоеточиям и тире) с темой по первому названному явлению: осадки, температура, ветер.
+    Фраза без своего слова продолжает прежнюю тему. -> [(тема, позиция начала)] с объединёнными соседями или None, если тема одна."""
+    low = s.lower()
+    out = []
+    for m in re.finditer(r"[^,;:—]+", low):
+        txt = m.group(0)
+        if not txt.strip():
+            continue
+        hits = [(x.start(), t) for t, pat in (("rain", _CL_RAIN), ("temp", _CL_TEMP), ("wind", _CL_WIND)) for x in [pat.search(txt)] if x]
+        tp = min(hits)[1] if hits else None
+        out.append([tp, m.start() + (len(txt) - len(txt.lstrip()))])
+    prev = None
+    for o in out:
+        if o[0] is None:
+            o[0] = prev
+        prev = o[0]
+    first = next((o[0] for o in out if o[0]), default)
+    for o in out:
+        if o[0] is None:
+            o[0] = first
+    merged = []
+    for tp, pos in out:
+        if not merged or merged[-1][0] != tp:
+            merged.append((tp, pos))
+    if len(merged) < 2:
+        return None
+    merged[0] = (merged[0][0], 0)
+    return merged
+
+
+def make_hl_fn(labels):
+    """Функция «текст -> индексы дней недели на графике» для обзоров по дням (подписи Пн, Вт...). «с понедельника по среду» даёт диапазон."""
+    idx = {l_: i for i, l_ in enumerate(labels)}
+    def fn(text):
+        low = text.lower()
+        found = sorted((m.start(), k) for k, pat in enumerate(_DAY_PATS) for m in re.finditer(pat, low))
+        days = set(k for _, k in found)
+        for (p1, k1), (p2, k2) in zip(found, found[1:]):
+            if k1 <= k2 and re.search(r"\bпо\b", low[p1:p2]):
+                days.update(range(k1, k2 + 1))
+        return sorted(idx[_WD[k]] for k in days if _WD[k] in idx)
+    return fn
+
+
 def _temp_wind_cut(s):
     """Предложение, где названы и температура, и ветер: (первая тема, вторая тема, позиция начала второй фразы) или None."""
     low = s.lower()
@@ -1443,7 +1531,7 @@ def sea_marks_pos(sp):
     return out
 
 
-def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=(), day_paras=None, speech=None, days_ok=False, day0_skip=()):
+def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=(), day_paras=None, speech=None, days_ok=False, day0_skip=(), clause_split=False, hl_fn=None):
     """-> (scenes[{t0,t1,topic,day}], para_times[(t0,t1)]).
     day_pats: [regex для дня 1, regex для дня 2, ...]; предложение с совпадением переключает данные панели на этот день
     (до конца абзаца), на новом абзаце день сбрасывается и определяется по его первому предложению."""
@@ -1494,19 +1582,36 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                 tp = "sea" if sea_para else topic_of(s, prev if prev != "intro" else "temp")
                 if days_ok and i in sentence_only and MULTI_DAY.search(s):   # фраза про несколько дней сразу: обзор по дням, а не график одного дня
                     tp, day = "days", 0
-                segs = [(tp, tt, dt)]
-                cut = None if tp not in ("temp", "wind") or sea_para else _temp_wind_cut(s)
-                if cut:   # в одном предложении названы и температура, и ветер («Температура +4…+6°C, ветер лёгкий, 3 м/с»): сцены меняются на границе фраз
-                    c1, c2, pos = cut
-                    tc = None
-                    if sst and offs:
-                        tc = speech.t_char(i, offs[si_] + pos)
-                        tc = None if tc is None else tc - 0.08
-                    if tc is None:
-                        tc = tt + dt * pos / float(len(s) or 1)
-                    if tc - tt >= 1.0 and tt + dt - tc >= 1.0:
-                        segs = [(c1, tt, tc - tt), (c2, tc, tt + dt - tc)]
-                for tp, tt, dt in segs:
+                segs = [(tp, tt, dt, s)]
+                parts = None
+                if not sea_para:
+                    if clause_split:   # обзоры по дням: фраза «осадки … , днём от +9» — сцены по смыслу каждой фразы
+                        parts = _clause_segments(s, tp)
+                    elif tp in ("temp", "wind"):
+                        cut = _temp_wind_cut(s)
+                        if cut:   # в одном предложении названы и температура, и ветер: сцены меняются на границе фразы
+                            parts = [(cut[0], 0), (cut[1], cut[2])]
+                if parts and len(parts) >= 2:
+                    bnd = []
+                    for k_, (tp_k, pos_k) in enumerate(parts):
+                        if k_ == 0:
+                            bnd.append((tp_k, tt, pos_k))
+                            continue
+                        tc = None
+                        if sst and offs:
+                            tc = speech.t_char(i, offs[si_] + pos_k)
+                            tc = None if tc is None else tc - 0.08
+                        if tc is None:
+                            tc = tt + dt * pos_k / float(len(s) or 1)
+                        if tc - bnd[-1][1] >= 1.0 and tt + dt - tc >= 1.0:
+                            bnd.append((tp_k, tc, pos_k))
+                    if len(bnd) >= 2:
+                        segs = []
+                        for k_, (tp_k, t_k, pos_k) in enumerate(bnd):
+                            t_e = bnd[k_ + 1][1] if k_ + 1 < len(bnd) else tt + dt
+                            p_e = bnd[k_ + 1][2] if k_ + 1 < len(bnd) else len(s)
+                            segs.append((tp_k, t_k, t_e - t_k, s[pos_k:p_e]))
+                for tp, tt, dt, stxt in segs:
                     if skip and tp in skip:   # для этого вида данных панели такой темы нет (например, давление в обзоре по дням)
                         tp = prev if prev not in skip and prev != "intro" else "temp"
                     if day == 0 and tp in day0_skip:   # факт дня: облачности по наблюдениям нет, график модели противоречил бы тексту
@@ -1515,6 +1620,8 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                         scenes[-1]["t1"] = tt + dt
                     else:
                         scenes.append({"t0": tt, "t1": tt + dt, "topic": tp, "day": day})
+                    if hl_fn:   # дни недели, названные в этой фразе, подсвечиваются на графике
+                        scenes[-1].setdefault("hls", []).append((max(0.0, tt - scenes[-1]["t0"]), hl_fn(stxt.split("\n")[-1])))
                     if tp == "sea" and speech and sea_para and "marks" not in scenes[-1] and (len(scenes) < 2 or scenes[-2].get("topic") != "sea"):
                         try:
                             scenes[-1]["marks"] = _marks_by_speech(sp, sea_marks_pos(sp), t, dur, speech, i)
@@ -1735,7 +1842,9 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         speech = Speech(voice, pt0, paras_spoken, log)
     except Exception as e:
         log("видео: синхронизация по озвучке недоступна (%s), оценка по знакам" % e)
-    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"), speech, days_ok=(len(data.get("alts") or []) >= 2 and "days" not in skip), day0_skip=(("sky",) if data.get("past") else ()))
+    scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"), speech, days_ok=(len(data.get("alts") or []) >= 2 and "days" not in skip), day0_skip=(("sky",) if data.get("past") else ()),
+                                  clause_split=bool(data.get("clause_split")),
+                                  hl_fn=(make_hl_fn([getattr(h_, "label", None) for h_ in data["hours"]]) if all(getattr(h_, "label", None) for h_ in data["hours"]) else None))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
     alts = data.get("alts") or []
     sea = sea_facts(paras_display)
@@ -1768,6 +1877,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     for o_, s_ in zip(objs, scenes):
         o_.dur = s_["t1"] - s_["t0"]
         o_.marks = s_.get("marks")
+        o_.hls = s_.get("hls")
     starts = [s["t0"] for s in scenes]
     seen = {}   # день -> {тема: время первого показа}
     for s in scenes:
@@ -1942,9 +2052,20 @@ def demo(out):
 
 
 # ---------------------------------------------------------------- подготовка выпуска и отправка
+_WD = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+
+
 class DayPt(datetime):
-    """Точка графика «по дням»: полдень дня с подписью (Пн, Вт...)."""
-    label = None
+    """Точка графика «по дням»: полдень дня с подписью (Пн, Вт...). Подпись по умолчанию из дня недели (pickle её не хранит)."""
+    _label = None
+
+    @property
+    def label(self):
+        return self._label or _WD[self.weekday()]
+
+    @label.setter
+    def label(self, v):
+        self._label = v
 
 
 REVIEW_TITLES = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз", "afternoon": "прогноз на вечер и ночь"}
@@ -1993,7 +2114,7 @@ def review_data(kind, headline, now, hours, extra, log, st=None):
         alt = facts_from(hu, extra, du, headline, "")
         both = facts_from(hs + hu, extra, None, headline, "")
         data["tiles"] = both["tiles"]
-        data.update({"label": REVIEW_LABELS[kind], "span": _day_label("СУББОТА", hs[0]["dt"], hs[-1]["dt"]), "alts": [alt], "day_pats": [r"воскресен"], "sentence_only": {1}})
+        data.update({"label": REVIEW_LABELS[kind], "span": _day_label("СУББОТА", hs[0]["dt"], hs[-1]["dt"]), "alts": [alt], "day_pats": [r"воскресен"], "sentence_only": {1}, "clause_split": True})
         alt["span"] = _day_label("ВОСКРЕСЕНЬЕ", hu[0]["dt"], hu[-1]["dt"])
         return data
     if kind == "afternoon":   # факт дня по станциям (до сейчас) и прогноз до завтрашних 12:00; абзацы после факта показывают прогноз
@@ -2060,7 +2181,7 @@ def review_data(kind, headline, now, hours, extra, log, st=None):
         st_ = rv.day_stat(rec)
         dt = DayPt(d.year, d.month, d.day, 12, tzinfo=rv.KYIV)
         dt.label = rv.WD[d.weekday()]
-        pr = sum(rec["pr"]) / len(rec["pr"]) if rec["pr"] else 0.0
+        pr = st_["pm"] if st_["wet"] else 0.0   # как в тексте: «осадки, до N мм» (максимум по прогнозам), а не среднее
         pts.append({"dt": dt, "T": st_["hi"], "P": 1013.0, "W": 0.0, "G": st_["gust"], "R": pr})
         lows.append(st_["lo"])
     if len(pts) < 2:
@@ -2068,9 +2189,12 @@ def review_data(kind, headline, now, hours, extra, log, st=None):
     data = facts_from(pts, {}, {"sky": None}, headline, "")
     tmin = min(lows)
     data["tiles"][3] = ("МИН. ТЕМПЕРАТУРА", ftemp(tmin), "°", C_TEMP)
+    rmax = max(p_["R"] for p_ in pts)
+    data["tiles"][2] = ("ОСАДКИ В ДЕНЬ ДО", int(round(rmax)), "мм", C_RAIN) if rmax >= 0.5 else ("ОСАДКИ", "нет", "", C_RAIN)
+    data["chips"][2] = ("rain", "Осадки", ("до %d мм" % round(rmax)) if rmax >= 0.5 else "нет")
     data["chips"][3] = ("temp", "Минимум", ftemp(tmin) + "°")
     f0, f1 = pts[0]["dt"], pts[-1]["dt"]
-    data.update({"label": REVIEW_LABELS[kind], "per": "период", "tmin_all": tmin, "tsub": "максимум по дням · минимум %s°", "skip": {"press", "sky"},
+    data.update({"label": REVIEW_LABELS[kind], "per": "период", "tmin_all": tmin, "tsub": "максимум по дням · минимум %s°", "skip": {"press", "sky"}, "clause_split": True,
                  "span": "%s %02d.%02d – %s %02d.%02d" % (f0.label.upper(), f0.day, f0.month, f1.label.upper(), f1.day, f1.month)})
     return data
 
@@ -2409,6 +2533,8 @@ def replay(name, send):
     d = os.path.join(FIX_DIR, name)
     fx = pickle.load(open(os.path.join(d, "fixture.pkl"), "rb"))
     shown, spoken, data = fx["shown"], fx["spoken"], fx["data"]
+    if fx.get("kind") in ("week", "rest", "weekend"):
+        data.setdefault("clause_split", True)
     if fx.get("kind") == "afternoon" and len(data.get("alts") or []) == 1 and data["alts"][0].get("span", "").startswith("ДАЛЕЕ"):
         try:
             al = data["alts"][0]
