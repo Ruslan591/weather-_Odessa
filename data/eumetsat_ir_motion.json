@@ -12,35 +12,35 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 57.4,
+  "speed_kmh": 56.3,
   "direction_compass": "СВ",
-  "bearing_deg": 62.3,
+  "bearing_deg": 61.7,
   "frame_pairs_used": 5,
-  "acceleration_kmh": 0.1,
-  "turning_deg": -2.4,
+  "acceleration_kmh": 2.0,
+  "turning_deg": -1.5,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 28.8,
-      "bearing_deg": 59.0,
+      "distance_km": 29.3,
+      "bearing_deg": 60.0,
       "compass": "СВ"
     },
     "60min": {
-      "distance_km": 57.8,
-      "bearing_deg": 58.0,
+      "distance_km": 59.9,
+      "bearing_deg": 59.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 116.4,
-      "bearing_deg": 55.0,
+      "distance_km": 124.7,
+      "bearing_deg": 58.0,
       "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
     0.382,
     0.458,
-    0.533,
+    0.528,
     0.581,
     0.664,
     0.751
@@ -49,8 +49,8 @@
   "area_trend_verdict": "растёт",
   "mean_brightness_over_time": [
     66.2,
-    68.1,
-    69.7,
+    68.0,
+    69.6,
     70.8,
     71.4,
     71.5
@@ -63,107 +63,131 @@
   "cloud_mass_verdict": "значимой облачной массы в поле зрения нет (кадр однородный)",
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": false,
-    "target_id": 4,
-    "target_area_km2": 89.4,
-    "roi_contrast_sigma": -0.87,
-    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
+    "confirmed": true,
+    "target_id": 1,
+    "target_area_km2": 109.4,
+    "roi_contrast_sigma": 1.76,
+    "verdict": "ИК подтверждает: в ROI CLM-цели повышенная яркость (облако)"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": 0.1,
-      "confirmed": false
-    },
-    {
-      "target_id": 1,
-      "available": true,
-      "roi_contrast_sigma": 0.33,
-      "confirmed": false
-    },
-    {
-      "target_id": 5,
-      "available": true,
-      "roi_contrast_sigma": 0.34,
-      "confirmed": false
-    },
-    {
-      "target_id": 10,
-      "available": true,
-      "roi_contrast_sigma": -0.22,
-      "confirmed": false
-    },
-    {
-      "target_id": 12,
-      "available": true,
-      "roi_contrast_sigma": -0.68,
-      "confirmed": false
-    },
-    {
-      "target_id": 13,
-      "available": true,
-      "roi_contrast_sigma": -0.02,
-      "confirmed": false
-    },
-    {
-      "target_id": 16,
-      "available": true,
-      "roi_contrast_sigma": 0.39,
-      "confirmed": false
-    },
-    {
-      "target_id": 18,
-      "available": true,
-      "roi_contrast_sigma": -0.08,
-      "confirmed": false
-    }
-  ],
-  "local_analysis_all": [
-    {
-      "target_id": 2,
-      "available": true,
-      "roi_contrast_sigma": 0.71,
-      "confirmed": false
-    },
-    {
-      "target_id": 3,
-      "available": true,
-      "roi_contrast_sigma": -0.68,
-      "confirmed": false
-    },
-    {
-      "target_id": 4,
-      "available": true,
-      "roi_contrast_sigma": -0.87,
-      "confirmed": false
-    },
-    {
-      "target_id": 6,
-      "available": true,
-      "roi_contrast_sigma": -0.64,
+      "roi_contrast_sigma": 0.05,
       "confirmed": false
     },
     {
       "target_id": 7,
       "available": true,
-      "roi_contrast_sigma": -0.67,
+      "roi_contrast_sigma": 0.31,
+      "confirmed": false
+    },
+    {
+      "target_id": 10,
+      "available": true,
+      "roi_contrast_sigma": 0.72,
+      "confirmed": false
+    },
+    {
+      "target_id": 13,
+      "available": true,
+      "roi_contrast_sigma": -0.03,
+      "confirmed": false
+    },
+    {
+      "target_id": 16,
+      "available": true,
+      "roi_contrast_sigma": -0.12,
+      "confirmed": false
+    },
+    {
+      "target_id": 19,
+      "available": true,
+      "roi_contrast_sigma": 0.39,
+      "confirmed": false
+    },
+    {
+      "target_id": 20,
+      "available": true,
+      "roi_contrast_sigma": 0.43,
+      "confirmed": false
+    },
+    {
+      "target_id": 22,
+      "available": true,
+      "roi_contrast_sigma": -0.08,
+      "confirmed": false
+    },
+    {
+      "target_id": 23,
+      "available": true,
+      "roi_contrast_sigma": 0.8,
+      "confirmed": true
+    },
+    {
+      "target_id": 24,
+      "available": true,
+      "roi_contrast_sigma": 0.19,
+      "confirmed": false
+    }
+  ],
+  "local_analysis_all": [
+    {
+      "target_id": 1,
+      "available": true,
+      "roi_contrast_sigma": 1.76,
+      "confirmed": true
+    },
+    {
+      "target_id": 2,
+      "available": true,
+      "roi_contrast_sigma": 0.75,
+      "confirmed": false
+    },
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_contrast_sigma": 1.14,
+      "confirmed": true
+    },
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_contrast_sigma": -0.2,
+      "confirmed": false
+    },
+    {
+      "target_id": 5,
+      "available": true,
+      "roi_contrast_sigma": -0.04,
+      "confirmed": false
+    },
+    {
+      "target_id": 6,
+      "available": true,
+      "roi_contrast_sigma": 0.46,
       "confirmed": false
     },
     {
       "target_id": 8,
       "available": true,
-      "roi_contrast_sigma": -0.76,
+      "roi_contrast_sigma": -0.63,
       "confirmed": false
     },
     {
       "target_id": 9,
       "available": true,
-      "roi_contrast_sigma": 1.19,
-      "confirmed": true
+      "roi_contrast_sigma": -0.28,
+      "confirmed": false
     },
     {
       "target_id": 11,
+      "available": true,
+      "roi_contrast_sigma": -0.68,
+      "confirmed": false
+    },
+    {
+      "target_id": 12,
       "available": true,
       "roi_contrast_sigma": 0.19,
       "confirmed": false
@@ -171,37 +195,55 @@
     {
       "target_id": 14,
       "available": true,
-      "roi_contrast_sigma": -0.69,
+      "roi_contrast_sigma": 0.34,
       "confirmed": false
     },
     {
       "target_id": 15,
       "available": true,
-      "roi_contrast_sigma": 0.38,
+      "roi_contrast_sigma": -0.98,
       "confirmed": false
     },
     {
       "target_id": 17,
       "available": true,
-      "roi_contrast_sigma": -1.41,
+      "roi_contrast_sigma": 0.4,
       "confirmed": false
     },
     {
-      "target_id": 19,
+      "target_id": 18,
       "available": true,
-      "roi_contrast_sigma": -0.16,
-      "confirmed": false
-    },
-    {
-      "target_id": 20,
-      "available": true,
-      "roi_contrast_sigma": 0.63,
+      "roi_contrast_sigma": 0.4,
       "confirmed": false
     },
     {
       "target_id": 21,
       "available": true,
-      "roi_contrast_sigma": -1.33,
+      "roi_contrast_sigma": 0.32,
+      "confirmed": false
+    },
+    {
+      "target_id": 25,
+      "available": true,
+      "roi_contrast_sigma": 0.6,
+      "confirmed": false
+    },
+    {
+      "target_id": 26,
+      "available": true,
+      "roi_contrast_sigma": -0.16,
+      "confirmed": false
+    },
+    {
+      "target_id": 27,
+      "available": true,
+      "roi_contrast_sigma": -1.36,
+      "confirmed": false
+    },
+    {
+      "target_id": 28,
+      "available": true,
+      "roi_contrast_sigma": -1.26,
       "confirmed": false
     }
   ],
