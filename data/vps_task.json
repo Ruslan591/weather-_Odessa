@@ -1,1 +1,1 @@
-{"task_id": "165279070e6", "cmd": "{ cd /opt/trading-bot/skc && N=$(/opt/trading-bot/venv/bin/python -c \"import skc_engine as e;print(' '.join(e.pairs(e.cfg())))\" 2>/dev/null | tail -1); (SKC_DIR=/tmp/skct2 nohup /opt/trading-bot/venv/bin/python replay_test.py $N > /tmp/skcr.log 2>&1 &); sleep 5; echo started; echo $N | wc -w; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "d96a8b4847d", "cmd": "{ tail -2 /tmp/skcr.log; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
