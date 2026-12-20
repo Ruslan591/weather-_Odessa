@@ -1,1 +1,1 @@
-{"task_id": "cff24df41cf", "cmd": "base64 -w0 /opt/trading-bot/live/index.html > /tmp/pull.b64; wc -c < /tmp/pull.b64 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "c9a3dcdb52f", "cmd": "tail -c +1 /tmp/pull.b64 | head -c 45000 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
