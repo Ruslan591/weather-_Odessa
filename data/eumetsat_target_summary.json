@@ -1,25 +1,20 @@
 {
-  "timestamp": "2026-12-20T20:47:32Z",
-  "status": "suppressed_known_false_positive",
-  "cloud_forecast_timestamp": "2026-12-20T20:15:00.000Z",
-  "suppressed_target": {
-    "signature": "-30_-15",
-    "area_km2": 65.4,
-    "distance_km": 35.0,
-    "bearing_deg": 243.0,
-    "compass": "ЮЗ",
-    "not_confirmed_streak": 4,
-    "total_not_confirmed": 37,
-    "excluded_since": "2026-12-20T20:22:48Z"
-  },
+  "timestamp": "2026-12-20T20:52:39Z",
+  "status": "ok",
+  "cloud_forecast_timestamp": "2026-12-20T20:30:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 73.4,
+  "target_distance_km": 31.4,
+  "target_bearing_deg": 330.0,
+  "target_compass": "СЗ",
   "system": {
     "target_id": 0,
-    "area_km2": 196388.5,
+    "area_km2": 192799.3,
     "distance_km": 0.8,
     "bearing_deg": 326.0,
     "compass": "СЗ",
-    "elongation_aspect_ratio": 1.44,
-    "elongation_axis_deg": 179.0,
+    "elongation_aspect_ratio": 1.43,
+    "elongation_axis_deg": 180.0,
     "elongation_axis_compass": "Ю-С",
     "frontlike": false,
     "window_spanning": true,
@@ -28,10 +23,57 @@
     "has_precip": false,
     "has_lightning": false
   },
-  "local_candidates": [],
-  "local_suppressed_count": 2,
+  "local_candidates": [
+    {
+      "target_id": 1,
+      "area_km2": 73.4,
+      "distance_km": 31.4,
+      "bearing_deg": 330.0,
+      "compass": "СЗ",
+      "elongation_aspect_ratio": 2.13,
+      "elongation_axis_deg": 40.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
+      "frontlike": false,
+      "phase_label": null,
+      "type_label": null,
+      "has_precip": false,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    }
+  ],
+  "local_suppressed_count": 1,
   "system_candidates": [],
   "system_suppressed_count": 1,
-  "verdict": "Известный шумовой объект в 35км ЮЗ (~65км²) — подавлено (не подтверждался 4 раз подряд). Отдельно: система синоптического масштаба (196388км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора).",
-  "frontal_tracks": []
+  "frontal_tracks": [],
+  "existence": {
+    "modules": {
+      "ir_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-20T20:30:00.000Z"
+      },
+      "geocolour_motion": {
+        "confirmed": true,
+        "timestamp": "2026-12-20T20:30:00.000Z"
+      },
+      "cloud_phase_type": {
+        "confirmed": null,
+        "timestamp": "2026-12-20T16:52:27Z"
+      }
+    },
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 1,
+    "consensus": "disputed"
+  },
+  "phenomena": {
+    "precip_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-20T20:52:21Z"
+    },
+    "lightning_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-20T20:52:24Z"
+    }
+  },
+  "verdict": "Цель в 31км СЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (192799км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
