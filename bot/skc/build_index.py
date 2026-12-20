@@ -42,6 +42,7 @@ assert r0 > 0 and r1 > r0
 draw = draw[:r0] + draw[r1:]
 draw = must(draw, "👻 Теневая позиция ещё идёт", "Позиция SK идёт")
 draw = draw.replace("обновится при повторном открытии", "")
+draw = must(draw, "[G.tp,'цель 2R','#26a69a']", "[G.tp,'цель '+(Math.abs(G.tp-G.entry)/Math.max(1e-12,Math.abs(G.entry-G.stop))).toFixed(1)+'R','#26a69a']")
 draw = must(draw, "'уровень ×'+V.n", "'уровень · '+V.n+' '+(V.n%10>=2&&V.n%10<=4&&(V.n<10||V.n>20)?'касания':'касаний')")
 
 mine = r"""
