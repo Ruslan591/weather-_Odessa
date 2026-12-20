@@ -1,1 +1,1 @@
-{"task_id": "7c7658cd3fe", "cmd": "{ sed -n 1,15p /opt/trading-bot/fx/sk_strat.py; sed -n 28,154p /opt/trading-bot/fx/sk_strat.py; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "f5d04d3f0be", "cmd": "{ curl -fsS https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/skc_variants_a.py -o /tmp/skc_variants_a.py && cd /opt/trading-bot/skc && (SKC_DIR=/tmp/skct nohup /opt/trading-bot/venv/bin/python /tmp/skc_variants_a.py > /tmp/skcv.log 2>&1 &) ; sleep 20; cat /tmp/skcv.log | head; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
