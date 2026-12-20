@@ -18,10 +18,13 @@ for sym in coins:
         for sg in E.sk.signals(sym, t[:i + 1], o[:i + 1], h[:i + 1], l[:i + 1], c[:i + 1], E.TM, i=i):
             if sg["key"] in cs["seen"]: continue
             cs["seen"][sg["key"]] = int(t[i])
-            if abs(sg["entry"] - sg["stop"]) / sg["entry"] * 100.0 < C["min_risk_pct"]: continue
+            snap = E.snapshot(sym, t[:i + 1], o[:i + 1], h[:i + 1], l[:i + 1], c[:i + 1], sg)
+            pl = E.plan(sg, snap.get("ds"), C)
+            if pl is None: continue
+            st, tp = pl
+            if abs(sg["entry"] - st) / sg["entry"] * 100.0 < C["min_risk_pct"]: continue
             S["seq"] += 1; n += 1
-            tp = sg["entry"] + sg["dir"] * C["tp_r"] * abs(sg["entry"] - sg["stop"])
-            cs["pend"].append({"id": S["seq"], "key": sg["key"], "sym": sym, "sc": sg["sc"], "dir": sg["dir"], "entry": sg["entry"], "stop": sg["stop"], "tp": tp, "tgt": sg["tgt"], "atr": sg["atr"], "planR": sg["planR"], "t_sig": int(t[i]), "status": "pend", "sk": E.snapshot(sym, t[:i + 1], o[:i + 1], h[:i + 1], l[:i + 1], c[:i + 1], sg)})
+            cs["pend"].append({"id": S["seq"], "key": sg["key"], "sym": sym, "sc": sg["sc"], "dir": sg["dir"], "entry": sg["entry"], "stop": st, "tp": tp, "tgt": sg["tgt"], "atr": sg["atr"], "planR": sg["planR"], "t_sig": int(t[i]), "status": "pend", "sk": snap})
     print(sym, "bars", M, "signals", n, flush=True); tot += n
 cl = S["closed"]; w = [x for x in cl if x["net_pct"] > 0]
 print("TOTAL signals", tot, "closed", len(cl), "wins", len(w), "sumR %.2f" % sum(x["r_mult"] for x in cl), "avgR %.3f" % (sum(x["r_mult"] for x in cl) / max(1, len(cl))))
