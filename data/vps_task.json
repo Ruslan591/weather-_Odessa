@@ -1,1 +1,1 @@
-{"task_id": "c233207e23e", "cmd": "tail -c +90001 /tmp/pull.b64 | head -c 45000 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 60}
+{"task_id": "cac186f53af", "cmd": "cd /opt/trading-bot; cat positions_fx/sk_cfg.json; echo; sed -n 14,40p positions/pos.py | cut -c1-220; echo ----; grep -rn 'shadow_ledger' --include=*.py positions live | grep -v '.bak' | cut -c1-170 | head; echo ----; systemctl cat tg-shadow-scan.service; systemctl cat live-web.service | head -30 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 120}
