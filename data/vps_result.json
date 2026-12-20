@@ -1,7 +1,7 @@
 {
-  "task_id": "c52bc5fbeed",
+  "task_id": "c1306e29d02",
   "returncode": 0,
-  "stdout": " 33905 live_web.py\n 68918 index.html\n102823 total\n3:: POS_DIR (orders.json, tg_watch.json, decisions.jsonl, tg_*.json), acct-api (GET /api/claude),  Binance ( , ).\n20:SNAP = \"http://127.0.0.1:%s/api/claude\" % os.environ.get(\"ACCT_PORT\", \"18102\")\n22:REST = \"https://data-api.binance.vision/api/v3/ticker/price\"\n23:KL = \"https://data-api.binance.vision/api/v3/klines\"\n28:def _env():\n47:def log(m): print(\"%s %s\" % (time.strftime(\"%m-%d %H:%M:%S\", time.gmtime()), m), flush=True)\n51:def check_init(init):\n63:def check_tok(t): return bool(TOK) and hmac.compare_digest(str(t), TOK)\n66:def n_fails(ip):\n71:def jl(name):\n86:def ev(t, k, x, s=\"\", new=True):\n91:def fmt_dec(d):\n100:def tail_decisions():\n129:def _dump_bal(bl):    # BALFILE_V1:    (ids,  , )  tg_chron (  Telegram)\n139:def _evc(ev):\n150:def _cf_ev(c):\n165:def _add_base(ev, c):\n184:def _real_ev(p):\n197:def build_shadow():\n238:def derive(snap):\n271:def build_arch(snap):\n278:async def bcast(msg):\n287:async def state_loop(app):\n340:async def px_loop(app):\n350:async def binance_loop(app):\n376:async def index(req):\n383:async def ws_handler(req):\n418:def reg_channel(rows, per):\n444:async def _reg_one(sess, sym, iv):\n454:async def reg_all(sess, sym):\n460:async def handle_candles(sess, ws, q):\n487:async def handle_act(sess, ws, q, ip):\n490:    async def ack(ok, err=None, **kw): await ws.send_str(json.dumps(dict({\"t\": \"ack\", \"rid\": rid, \"ok\": ok, \"err\": err}, **kw), ensure_ascii=False))\n522:async def on_start(app):\n527:async def on_stop(app):\n532:def make_app():\n539:async def main():\n",
+  "stdout": "45208\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-20T00:27:02Z"
+  "completed_at_utc": "2026-12-20T00:28:01Z"
 }
