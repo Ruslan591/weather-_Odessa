@@ -1,7 +1,10 @@
 """Радио-выпуск ГМЦ («радиоэфир»): текст собирается кодом из SYNOP, станций города, моря и прогноза; случайны только формулировки.
 Решения пользователя 05.12.2026, шкалы и шаблон: docs/topics/weather_tg_channel.md.
-UTCI: многочлен из pythermalcomfort (MIT, Bröde et al.), вшит без numpy, Tmrt = Ta (без солнца)."""
+UTCI: многочлен из pythermalcomfort (MIT, Bröde et al.), вшит без numpy. Tmrt = Ta (в тени) или из измеренной температуры чёрного шара (SYNOP 555 / BUFR, ISO 7726).
+PET (Matzarakis-Mayer): таблица weather_tg_petgrid.json (Walther & Goestchel 2018), многолинейная интерполяция. Шкала ощущений 21.12.2026: docs/topics/weather_tg_channel.md."""
+import json
 import math
+import os
 import random
 import re
 
@@ -367,8 +370,8 @@ def _utci_poly(tdb, v, delta_t_tr, pa):
     )
 
 
-def utci(t, v, rh):
-    """UTCI, °C. t воздух °C, v ветер на 10 м, м/с, rh %. Вне области модели значения ограничиваются (ветер 0,5…17 м/с)."""
+def utci(t, v, rh, dtr=0.0):
+    """UTCI, °C. t воздух °C, v ветер на 10 м, м/с, rh %, dtr = Tmrt − Ta (0 в тени). Вне области модели значения ограничиваются (ветер 0,5…17 м/с, dtr −30…+70)."""
     if t is None or rh is None:
         return None
     v = min(max(v if v is not None else 0.5, 0.5), 17.0)
@@ -380,7 +383,7 @@ def utci(t, v, rh):
         es += c * tk ** (n - 2)
     es = math.exp(es) * 0.01            # гПа
     pa = es * (rh / 100.0) / 10.0       # кПа
-    return _utci_poly(t, v, 0.0, pa)
+    return _utci_poly(t, v, min(max(dtr or 0.0, -30.0), 70.0), pa)
 
 
 # ---------------------------------------------------------------- слова и числа
@@ -427,25 +430,139 @@ def compass(deg):
     return names[int((deg + 22.5) // 45) % 8]
 
 
-FEEL = [(46, "нестерпимая жара"), (38, "изнуряющая жара"), (32, "очень жарко"), (26, "жарко"), (20, "тепло"),
-        (13, "комфортно"), (9, "свежо"), (5, "прохладно"), (0, "холодновато"), (-8, "холодно"),
-        (-13, "очень холодно"), (-27, "сильный холод")]
+# Шкала ощущений (решение пользователя 21.12.2026). Вне зоны «без нагрузки» UTCI (+9…+26) берём официальные ступени UTCI
+# (Bröde 2012, COST 730), слово «стресс» заменено мягкими формулировками. Внутри зоны +9…+26 UTCI одной ступенью, поэтому там PET (Matzarakis-Mayer 1996).
+FEEL_UTCI = [(46, "нестерпимая жара"), (38, "сильная жара"), (32, "очень жарко"), (26, "жарко"), (9, None),
+             (0, "прохладно"), (-13, "холодно"), (-27, "очень холодно"), (-40, "сильный мороз")]
+FEEL_PET = [(29, "жарко"), (23, "тепло"), (18, "комфортно"), (13, "свежо")]   # ниже 13: «прохладно»
+FEEL_OLD = [(20, "тепло"), (13, "комфортно"), (9, "свежо")]                     # запасной вариант без таблицы PET
 
 
-def feel_key(u):
-    """Ступень шкалы ощущений (UTCI): ключ-слово."""
-    for lim, w in FEEL:
+def feel_word(u, pet=None):
+    """Ступень ощущений: ключ-слово по UTCI (вне +9…+26) или по PET (внутри)."""
+    for lim, w in FEEL_UTCI:
         if u >= lim:
+            if w:
+                return w
+            break
+    else:
+        return "лютый мороз"
+    if pet is None:
+        for lim, w in FEEL_OLD:
+            if u >= lim:
+                return w
+        return "прохладно"
+    for lim, w in FEEL_PET:
+        if pet >= lim:
             return w
-    return "опасный мороз"
+    return "прохладно"
 
 
-def feel_phrase(u, rh):
-    """«холодно и промозгло»: промозгло при UTCI от −8 до +5 и влажности от 85%."""
-    w = feel_key(u)
-    if -8 <= u <= 5 and rh is not None and rh >= 85:
-        return w + " и промозгло"
-    return w
+_PET = None
+
+
+def _pet_grid():
+    global _PET
+    if _PET is None:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "weather_tg_petgrid.json"), encoding="utf-8") as f_:
+                _PET = json.load(f_)
+        except Exception:
+            _PET = False
+    return _PET or None
+
+
+def _axis(vals, x):
+    """Индекс слева и доля между соседними узлами оси (вне оси значение прижимается к краю)."""
+    if x <= vals[0]:
+        return 0, 0.0
+    if x >= vals[-1]:
+        return len(vals) - 2, 1.0
+    for i in range(len(vals) - 1):
+        if vals[i] <= x <= vals[i + 1]:
+            return i, (x - vals[i]) / float(vals[i + 1] - vals[i])
+    return 0, 0.0
+
+
+def pet(t, v, rh, dtr=0.0):
+    """PET, °C (стандартный человек, 80 Вт работы, 0,9 clo) по таблице; None, если таблицы нет."""
+    g = _pet_grid()
+    if not g or t is None or rh is None:
+        return None
+    Ts = [g["T0"] + g["Tstep"] * k for k in range(g["nT"])]
+    ax = [_axis(Ts, t), _axis(g["V"], min(max(v if v is not None else 1.0, 0.5), 17.0)), _axis(g["RH"], rh), _axis(g["D"], min(max(dtr or 0.0, 0.0), 70.0))]
+    nV, nR, nD = len(g["V"]), len(g["RH"]), len(g["D"])
+    tot = 0.0
+    for corner in range(16):
+        w, idx = 1.0, []
+        for k, (i0, f) in enumerate(ax):
+            hi = (corner >> k) & 1
+            w *= f if hi else (1.0 - f)
+            idx.append(i0 + hi)
+        if w == 0.0:
+            continue
+        tot += w * g["pet"][((idx[0] * nV + idx[1]) * nR + idx[2]) * nD + idx[3]]
+    return tot
+
+
+def tmrt_globe(tg, ta, eps=0.95, d=0.15):
+    """Средняя радиационная температура из температуры чёрного шара (ISO 7726, шар 150 мм), естественная конвекция.
+    Шар на станции стоит в защищённом месте, ветер у него мал (проверка по данным 2026: при вынужденной конвекции с ветром SYNOP Tmrt получался до +120 °C)."""
+    if tg is None or ta is None:
+        return None
+    dt = tg - ta
+    h = 0.25e8 / eps * (abs(dt) / d) ** 0.25
+    x = (tg + 273.15) ** 4 + h * dt
+    return x ** 0.25 - 273.15 if x > 0 else None
+
+
+def feel_calc(t, v, rh, tg=None):
+    """Ощущения в тени и (если измеренный шар заметно горячее воздуха) на солнце: {shade: {u, pet, word}, sun: {...}|None, tg}."""
+    if t is None or rh is None:
+        return None
+    v = v if v is not None else 1.0
+    out = {"tg": tg}
+    for key, dtr in (("shade", 0.0), ("sun", None)):
+        if key == "sun":
+            tm = tmrt_globe(tg, t) if (tg is not None and tg - t >= 4) else None
+            if tm is None:
+                out["sun"] = None
+                continue
+            dtr = min(tm - t, 70.0)
+        u = utci(t, v, rh, dtr)
+        pt = pet(t, v, rh, dtr) if 9 <= u <= 26 else None
+        out[key] = {"u": u, "pet": pt, "word": feel_word(u, pt), "dtr": dtr}
+    if out["sun"] and out["sun"]["u"] - out["shade"]["u"] < 3:
+        out["sun"] = None   # солнце почти не меняет ощущение (тонкая дымка, облака): отдельно не пишем
+    return out
+
+
+FEEL_LEADS = ["Ощущается как", "Воспринимается как", "Эквивалентная температура по ощущениям"]
+FEEL_LEADS_SHADE = ["В тени ощущается как", "В тени воспринимается как", "В тени эквивалентная температура по ощущениям"]
+
+
+def feel_paragraph(fc, advice, rng):
+    """Первое предложение абзаца «💡»: значение и слово, затем совет и (при сильном нагреве шара) строка про поверхности."""
+    sh, sun = fc["shade"], fc.get("sun")
+    if sun:
+        lead = rng.choice(FEEL_LEADS_SHADE)
+        if sh["word"] == sun["word"]:
+            s1 = "%s %s, на солнце как %s, в обоих случаях %s" % (lead, tdeg(sh["u"]), tdeg(sun["u"]), sh["word"])
+        elif lead.endswith("ощущениям"):
+            s1 = "%s %s, %s, а на солнце %s, %s" % (lead, tdeg(sh["u"]), sh["word"], tdeg(sun["u"]), sun["word"])
+        else:
+            s1 = "%s %s, %s, а на солнце как %s, %s" % (lead, tdeg(sh["u"]), sh["word"], tdeg(sun["u"]), sun["word"])
+    else:
+        s1 = "%s %s, %s" % (rng.choice(FEEL_LEADS), tdeg(sh["u"]), sh["word"])
+    sep = ". " if ":" in advice.split(".")[0] else ": "
+    txt = s1 + sep + (advice if sep == ". " else advice[:1].lower() + advice[1:])
+    tg = fc.get("tg")
+    t_air = fc.get("t")
+    if tg is not None and t_air is not None and tg >= 40 and tg - t_air >= 10:
+        txt += " На открытом солнце тёмные поверхности нагреваются до %s." % tdeg(tg)
+        if tg >= 50:
+            txt += " Металл, тёмный пластик и салон машины раскалены, обжечься можно за секунды."
+    return txt
 
 
 def wind_adj(v):
@@ -619,6 +736,59 @@ def between_phrase(b, term_hour):
     return "%s %s %s%s." % (cap(part_of_day(term_hour)), verb, what, amount)
 
 
+def _snowy(sy):
+    wt = (sy.get("ww_text") or "").lower()
+    return "снег" in wt or "снеж" in wt or any(w == 7 for w in (sy.get("w1"), sy.get("w2")))
+
+
+def _hours_txt(h):
+    return "последний час" if h == 1 else "последние %d %s" % (h, plural(h, ("час", "часа", "часов")))
+
+
+def precip_amount_phrase(sy, rng):
+    """Сумма осадков за период SYNOP (группа 6RRRtR): «За последние 6 часов выпало 4,2 мм осадков». Без периода или без осадков фразы нет."""
+    p, h = sy.get("precip"), sy.get("precip_h")
+    if p is None or not h:
+        return None
+    word = rng.choice(["последние", "прошедшие"]) if h > 1 else "последний"
+    per = ("%s %d %s" % (word, h, plural(h, ("час", "часа", "часов")))) if h > 1 else "последний час"
+    if p > 0:
+        tail = " (в пересчёте на воду)" if _snowy(sy) else ""
+        return "За %s выпало %s мм осадков%s." % (per, num(p, 1), tail)
+    if sy.get("precip_trace"):
+        return "За %s выпали лишь следы осадков." % per
+    return None
+
+
+def snow_phrase(sy, term, rng):
+    """Высота снежного покрова (SYNOP 4E'sss в 333, измеряется утром). Старое измерение показываем, пока температура не ушла в плюс."""
+    sc = sy.get("snow_cm")
+    if sc is None:
+        return None
+    t = sy.get("temp")
+    st = sy.get("snow_time")
+    old = st is not None and sy.get("time") is not None and st != sy["time"]
+    if old and (t is None or t > 3.0):
+        return None
+    if sc <= 0:
+        return "Снежный покров тонкий, менее сантиметра."
+    n = int(round(sc))
+    if old:
+        return "По измерению в %s высота снежного покрова — %d см." % (hhmm(st.astimezone(term.tzinfo)), n)
+    return rng.choice(["Высота снежного покрова — %d см.", "Снежный покров — %d см."]) % n
+
+
+def pws_phrase(note, rng):
+    """Частные станции против SYNOP: note = {kind: more|liquid, names: [«на Таирова»], mm}. Решение 21.12: только жидкая фаза, подтверждение по сводкам станции."""
+    if not note or not note.get("names"):
+        return None
+    where = " и ".join(note["names"][:2])
+    if note.get("kind") == "liquid":
+        return "Частные станции, которые фиксируют только жидкие осадки, отметили дождь %s — до %s мм." % (where, num(note["mm"], 1))
+    return rng.choice(["По данным частных станций, больше всего осадков выпало %s — до %s мм.",
+                       "Частные станции показывают больше: %s до %s мм."]) % (where, num(note["mm"], 1))
+
+
 def now_precip(sy):
     """Фраза про осадки в момент срока (ww) или None. 'dry' если явных осадков нет."""
     ww = sy.get("ww")
@@ -659,6 +829,10 @@ ADVICE = {
                       "Нужны пуховик, шапка, шарф и тёплая обувь, а на улице лучше долго не задерживаться."],
     "опасный мороз": ["Без нужды лучше не выходить, а если придётся, закрывайте лицо, уши и руки."],
 }
+ADVICE["прохладно"] = ADVICE["прохладно"] + ADVICE.pop("холодновато")
+ADVICE["сильный мороз"] = ADVICE.pop("сильный холод")
+ADVICE["лютый мороз"] = ADVICE.pop("опасный мороз")
+ADVICE["сильная жара"] = ADVICE.pop("изнуряющая жара")
 RAIN_ADD = ["Возьмите зонт и обувь, которая не промокает.", "Пригодятся зонт и непромокаемая обувь.", "Зонт сегодня лишним не будет."]
 DRIZZLE_ADD = ["Пригодится куртка с капюшоном: морось промочит быстрее, чем кажется.", "От мороси спасёт капюшон или небольшой зонт."]
 SNOW_ADD = ["Обувь лучше выбрать непромокаемую.", "Пригодится непромокаемая обувь с рифлёной подошвой."]
@@ -684,9 +858,9 @@ def wet_kind(kind, ptxt, fc):
     return None
 
 
-def advice_text(u, wind, gust, temp, vis, wet, rng):
+def advice_text(word, u, wind, gust, temp, vis, wet, rng):
     """Совет: одежда по ступени ощущений, затем до двух уточнений (осадки, скользко, ветер, туман)."""
-    out = [rng.choice(ADVICE[feel_key(u)])]
+    out = [rng.choice(ADVICE[word])]
     extra = []
     if wet == "rain":
         extra.append(rng.choice(RAIN_ADD))
@@ -864,6 +1038,15 @@ def bulletin(c):
     bp = between_phrase(b, (term.hour - 2) % 24)
     if bp:
         now_parts.append(bp)
+    pa_ = precip_amount_phrase(sy, rng)
+    if pa_:
+        now_parts.append(pa_)
+        pw_ = pws_phrase(c.get("pws"), rng)
+        if pw_:
+            now_parts.append(pw_)
+    sn_ = snow_phrase(sy, term, rng)
+    if sn_:
+        now_parts.append(sn_)
     t = sy.get("temp")
     if t is not None:
         now_parts.append("%s %s." % (rng.choice(["Столбики термометров показывают", "Термометры показывают", "Температура воздуха"]), tdeg(t, 1)))
@@ -916,12 +1099,18 @@ def bulletin(c):
             out.append(txt)
         out.append("")
     # --- совет
-    u = None
+    fc_ = None
     if t is not None and sy.get("rh") is not None:
-        u = utci(t, sy.get("wind") if sy.get("wind") is not None else 1.0, sy["rh"])
-    if u is not None:
+        fc_ = feel_calc(t, sy.get("wind") if sy.get("wind") is not None else 1.0, sy["rh"], sy.get("globe"))
+    if fc_:
+        fc_["t"] = t
         wet = wet_kind(kind, ptxt, fc)
-        out.append("💡 По ощущениям %s. %s" % (feel_phrase(u, sy.get("rh")), advice_text(u, sy.get("wind"), sy.get("gust"), t, sy.get("vis"), wet, rng)))
+        sh_, sn2 = fc_["shade"], fc_.get("sun")
+        pick = sh_
+        if sn2 and abs(sn2["u"] - 17.5) > abs(sh_["u"] - 17.5):
+            pick = sn2   # совет по более суровому из двух значений
+        adv = advice_text(pick["word"], pick["u"], sy.get("wind"), sy.get("gust"), t, sy.get("vis"), wet, rng)
+        out.append("💡 " + feel_paragraph(fc_, adv, rng))
     if c.get("alerts"):
         out += ["", "⚠️ Обратите внимание:"] + list(c["alerts"])
     return "\n".join(out).strip()
@@ -1019,6 +1208,7 @@ _UNIT = {
     "км/ч": ("километр", "километра", "километров", "километра", " в час"),
     "км": ("километр", "километра", "километров", "километра", ""),
     "м": ("метр", "метра", "метров", "метра", ""),
+    "см": ("сантиметр", "сантиметра", "сантиметров", "сантиметра", ""),
 }
 _ABBR = [(r"\bна пос\.\s", "на посёлке "), (r"\bв пос\.\s", "в посёлке "), (r"\bпос\.\s", "посёлок "),
          (r"\bул\.\s", "улица "), (r"\bг\.\s", "город "), (r"\bр-н\b", "район"), (r"\bобл\.", "область")]
@@ -1190,7 +1380,7 @@ def tts_text(text):
             out += " " + unit
         return out
 
-    t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?(?:\s?(?P<u>°C|м/с|км/ч|гПа|%|мм|км(?![\w/])|м(?![\w/])|сантиметр\w*|метр\w*|километр\w*))?", num_sub, t)
+    t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?(?:\s?(?P<u>°C|м/с|км/ч|гПа|%|мм|км(?![\w/])|см(?![\w/])|м(?![\w/])|сантиметр\w*|метр\w*|километр\w*))?", num_sub, t)
     t = _units_pass(t)
     t = re.sub(r"\b([сС]|от) ([а-яё]+(?: [а-яё]+)?) час(?:ов|а) (до|по) ([а-яё]+(?: [а-яё]+)?) (час(?:ов|а))\b", r"\1 \2 \3 \4 \5", t)
     t = re.sub(r"(^|\n)([а-яё])", lambda m: m.group(1) + m.group(2).upper(), t)
