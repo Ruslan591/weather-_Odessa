@@ -482,7 +482,7 @@ function renderObs(obsRaw) {
                     ? obs.pressure_tendency_txt.split(',')[0]
                     : ''} ${tendTxt}</span>`) : ''}
             ${obs.visibility !== null ? rowHtml('\u0412\u0438\u0434\u0438\u043c\u043e\u0441\u0442\u044c',         visTxt) : ''}
-            ${obs.ground_temp !== null ? rowHtml('\u0422\u0435\u043c\u043f. \u043f\u043e\u0447\u0432\u044b',       `${obs.ground_temp.toFixed(1)}°C`) : ''}
+            ${obs.ground_temp !== null ? rowHtml('\u0422\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440\u0430 \u0448\u0430\u0440\u0430 (Tg)',       `${obs.ground_temp.toFixed(1)}°C`) : ''}
         </div>
 
         <!-- Облачность -->
