@@ -1,26 +1,21 @@
 {
-  "timestamp": "2026-12-21T02:17:41Z",
-  "status": "suppressed_known_false_positive",
-  "cloud_forecast_timestamp": "2026-12-21T01:45:00.000Z",
-  "suppressed_target": {
-    "signature": "170_-135",
-    "area_km2": 158.8,
-    "distance_km": 218.5,
-    "bearing_deg": 129.0,
-    "compass": "ЮВ",
-    "not_confirmed_streak": 5,
-    "total_not_confirmed": 5,
-    "excluded_since": "2026-12-21T02:02:28Z"
-  },
+  "timestamp": "2026-12-21T02:22:42Z",
+  "status": "ok",
+  "cloud_forecast_timestamp": "2026-12-21T02:00:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 105.4,
+  "target_distance_km": 317.4,
+  "target_bearing_deg": 215.0,
+  "target_compass": "ЮЗ",
   "system": {
     "target_id": 0,
-    "area_km2": 202954.6,
+    "area_km2": 205250.9,
     "distance_km": 0.8,
     "bearing_deg": 326.0,
     "compass": "СЗ",
-    "elongation_aspect_ratio": 1.5,
-    "elongation_axis_deg": 1.0,
-    "elongation_axis_compass": "С-Ю",
+    "elongation_aspect_ratio": 1.48,
+    "elongation_axis_deg": 180.0,
+    "elongation_axis_compass": "Ю-С",
     "frontlike": false,
     "window_spanning": true,
     "phase_label": "безоблачно",
@@ -32,6 +27,35 @@
   "local_suppressed_count": 2,
   "system_candidates": [],
   "system_suppressed_count": 1,
-  "verdict": "Известный шумовой объект в 218км ЮВ (~159км²) — подавлено (не подтверждался 5 раз подряд). Отдельно: система синоптического масштаба (202955км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора).",
-  "frontal_tracks": []
+  "frontal_tracks": [],
+  "existence": {
+    "modules": {
+      "ir_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-21T02:00:00.000Z"
+      },
+      "geocolour_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-21T02:00:00.000Z"
+      },
+      "cloud_phase_type": {
+        "confirmed": null,
+        "timestamp": "2026-12-21T02:17:05Z"
+      }
+    },
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 2,
+    "consensus": "not_confirmed"
+  },
+  "phenomena": {
+    "precip_forecast": {
+      "confirmed": null,
+      "timestamp": "2026-12-21T02:12:06Z"
+    },
+    "lightning_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-21T02:22:26Z"
+    }
+  },
+  "verdict": "CLM отметил цель в 317км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (205251км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
