@@ -4,7 +4,9 @@
 Источник: data/synop_<год>.txt в репозитории (CSV: станция,год,мес,день,час,мин,телеграмма),
 новый срок раз в 3 часа. Разбор групп повторяет synop.js.
 """
+import json
 import math
+import re
 import urllib.request
 from datetime import datetime, timezone
 
@@ -13,6 +15,7 @@ URL = "https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/data/syn
 
 BASE_M = {"0": "ниже 50 м", "1": "50–100 м", "2": "100–200 м", "3": "200–300 м", "4": "300–600 м",
           "5": "600–1000 м", "6": "1000–1500 м", "7": "1500–2000 м", "8": "2000–2500 м", "9": None}
+BUFR_URL = "https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/data/bufr_%d.json"
 PRECIP_HOURS = {"1": 6, "2": 12, "3": 18, "4": 24, "5": 1, "6": 2, "7": 3, "8": 9, "9": 15}
 
 
@@ -119,6 +122,18 @@ def humidity(t, td):
     return max(0.0, min(100.0, 100.0 * es(td) / es(t)))
 
 
+def snow_depth(s333):
+    """Высота снежного покрова из 4E'sss секции 333 (измерение в 06 UTC): см; 997 = менее 0,5 см (0.0, trace); 998/999 и «нет» = None."""
+    for g in s333:
+        if re.match(r"^4[0-9/]\d{3}$", g):
+            sss = int(g[2:5])
+            if sss == 997:
+                return 0.0, True
+            if sss <= 996:
+                return float(sss), False
+    return None, False
+
+
 def parse(line):
     parts = line.strip().split()
     i = parts.index("AAXX")
@@ -149,7 +164,7 @@ def parse(line):
          "wind_dir": None, "wind": None, "gust": None, "vis": None, "ww": None,
          "precip": None, "precip_h": None, "precip_trace": False, "daily": None,
          "tmin": None, "tmax": None, "n_total": None, "base_m": None, "w1": None, "w2": None,
-         "n_low": None, "ch_type": None}
+         "n_low": None, "ch_type": None, "globe": None, "globe_src": None, "snow_cm": None, "snow_time": None}
     if len(wg) == 5 and wg[0].isdigit():
         d["n_total"] = int(wg[0])   # общая облачность, окты (9 = небо не видно)
     if len(irixhvv) == 5 and irixhvv[2].isdigit():
@@ -204,6 +219,22 @@ def parse(line):
         if re.match(r"^6\d{4}$", g):
             amt = int(g[1:4])
             d["daily"] = float(amt) if amt <= 988 else None
+    for g in s555:
+        # 1EsnTgTg: температура чёрного шара, целые °C; E может быть «/», sn: 0 плюс, 1 минус (21.12.2026: на сайте группа 1/snTT читалась без знака)
+        if re.match(r"^1[0-9/][01]\d{2}$", g):
+            d["globe"] = float(g[3:5]) * (-1 if g[2] == "1" else 1)
+    if d["precip"] is None:
+        for g in s555:
+            if re.match(r"^6\d{4}$", g) and PRECIP_HOURS.get(g[4]):
+                rrr = int(g[1:4])
+                if rrr == 990:
+                    d["precip"], d["precip_trace"], d["precip_h"] = 0.0, True, PRECIP_HOURS[g[4]]
+                elif 991 <= rrr <= 999:
+                    d["precip"], d["precip_h"] = (rrr - 990) / 10.0, PRECIP_HOURS[g[4]]
+                elif rrr <= 988:
+                    d["precip"], d["precip_h"] = float(rrr), PRECIP_HOURS[g[4]]
+                break
+    d["snow_cm"], d["snow_trace"] = snow_depth(s333)
     if d["ww"] is None and len(irixhvv) == 5 and irixhvv[1] == "2":
         d["ww"] = "00"   # ix=2: группа погоды опущена, значимых явлений нет
     d["ww_text"] = ww_text(d["ww"]) if d["ww"] is not None else None
@@ -222,6 +253,7 @@ def fetch_latest(now_utc, log=print):
             log("SYNOP %d: %s" % (year, type(e).__name__))
             continue
         best, best_t = None, None
+        morning = []
         for raw in text.split("\n"):
             l = raw.strip()
             if not l.startswith(STATION + ","):
@@ -235,6 +267,8 @@ def fetch_latest(now_utc, log=print):
                 continue
             if best_t is None or ts > best_t:
                 best_t, best = ts, ",".join(p[6:]).strip()
+            if ts.hour == 6 and ts.minute == 0:
+                morning.append((ts, ",".join(p[6:]).strip()))
         if best:
             try:
                 d = parse(best)
@@ -242,5 +276,41 @@ def fetch_latest(now_utc, log=print):
                 log("SYNOP parse: %s" % type(e).__name__)
                 return None
             d["time"] = best_t
+            if d.get("snow_cm") is not None:
+                d["snow_time"] = best_t
+            else:
+                # высота снега измеряется один раз в сутки (06 UTC): берём последнее измерение не старше 26 часов
+                for ts, tele in sorted(morning, reverse=True):
+                    if ts <= best_t and (best_t - ts).total_seconds() <= 26 * 3600:
+                        try:
+                            q = parse(tele)
+                        except Exception:
+                            continue
+                        if q.get("snow_cm") is not None:
+                            d["snow_cm"], d["snow_trace"], d["snow_time"] = q["snow_cm"], q.get("snow_trace", False), ts
+                        break
             return d
     return None
+
+
+def fill_from_bufr(d, log=print):
+    """Телеграмма BUFR заменяет SYNOP там, где SYNOP пуст: температура шара (дескриптор 012120, поле ground_temp).
+    BUFR приходит в 03, 09, 15, 21 UTC, а температура шара в SYNOP есть не во всех таких сроках (проверка 2026: 28% против 80% в 00/06/12/18).
+    Осадки и снежный покров из BUFR сейчас не берём: в data/bufr_2026.json эти поля пусты (21.12.2026)."""
+    if not d or d.get("globe") is not None or not d.get("time") or d["time"].hour not in (3, 9, 15, 21):
+        return d
+    t = d["time"]
+    try:
+        req = urllib.request.Request(BUFR_URL % t.year, headers={"User-Agent": "weather-tg/1.0"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            recs = json.loads(r.read().decode("utf-8", "replace"))
+    except Exception as e:
+        log("BUFR: %s" % type(e).__name__)
+        return d
+    key = t.strftime("%Y-%m-%dT%H:00")
+    for r_ in reversed(recs):
+        if str(r_.get("dt", ""))[:16] == key and r_.get("ground_temp") is not None:
+            d["globe"], d["globe_src"] = float(r_["ground_temp"]), "BUFR"
+            log("температура шара из BUFR: %.1f" % d["globe"])
+            break
+    return d
