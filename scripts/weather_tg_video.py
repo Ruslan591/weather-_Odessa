@@ -334,8 +334,9 @@ class Scene:
         gm = max(g)
         gshow = D.get("gust_all", gm)   # максимум порыва суток по тексту/станциям (в часовых максимумах он может быть ниже)
         gat = ("в " + D["gust_at"]) if D.get("gust_at") else when(D["hours"][g.index(gm)])
+        peak_known = bool(D.get("gust_at")) or gshow <= gm + 0.5   # порыв из текста выше часовых максимумов: момента пика на графике нет
         vmax = max(vmax, math.ceil(gshow / 5.0) * 5)
-        self.head(d, TOPIC_LABEL["wind"], fnum(lerp(0, gshow, p)), "м/с", "порывы до %s м/с · пик %s" % (fnum(gshow), gat), C_WIND, p)
+        self.head(d, TOPIC_LABEL["wind"], fnum(lerp(0, gshow, p)), "м/с", ("порывы до %s м/с · пик %s" % (fnum(gshow), gat)) if peak_known else ("порывы до %s м/с" % fnum(gshow)), C_WIND, p)
         axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_WIND, bars=True)
         self.bands(d, len(g), True, tl)
         n = len(g)
@@ -1341,6 +1342,7 @@ class Speech:
         self.words = []   # по абзацам: [(char_start, key, t_start, t_end)]
         for i, sp in enumerate(spoken):
             a, b = ptimes[i]
+            sp = re.sub(r"\.{2,}|…", lambda m_: " " * len(m_.group(0)), sp)   # «плюс пять...плюс шесть»: диапазон читается без паузы, это не граница предложения (позиции знаков те же)
             tl = _para_clause_times(sp, a, b, self.sils)
             ws = []
             if tl:
@@ -1619,7 +1621,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                     if scenes and scenes[-1]["topic"] == tp and scenes[-1].get("day", 0) == day:
                         scenes[-1]["t1"] = tt + dt
                     else:
-                        scenes.append({"t0": tt, "t1": tt + dt, "topic": tp, "day": day})
+                        scenes.append({"t0": tt, "t1": tt + dt, "topic": tp, "day": day, "short_ok": len(segs) > 1})   # фраза из разделённого предложения: от 1,2 с
                     if hl_fn:   # дни недели, названные в этой фразе, подсвечиваются на графике
                         scenes[-1].setdefault("hls", []).append((max(0.0, tt - scenes[-1]["t0"]), hl_fn(stxt.split("\n")[-1])))
                     if tp == "sea" and speech and sea_para and "marks" not in scenes[-1] and (len(scenes) < 2 or scenes[-2].get("topic") != "sea"):
@@ -1638,7 +1640,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
     # слишком короткие сцены (меньше 2 с) присоединяем к предыдущей
     merged = []
     for sc in scenes:
-        if merged and sc["t1"] - sc["t0"] < (1.2 if sc["topic"] in ("press", "hum", "wave") else 2.0) and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
+        if merged and sc["t1"] - sc["t0"] < (1.2 if sc["topic"] in ("press", "hum", "wave") or sc.get("short_ok") else 2.0) and sc["topic"] not in ("intro", "now") and merged[-1]["topic"] != "now":
             merged[-1]["t1"] = sc["t1"]
         else:
             merged.append(sc)
@@ -1857,7 +1859,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         return data if k == 0 or k > len(alts) else alts[k - 1]
     if data.get("past"):   # факт дня: порыв и время пика из текста («Порывы ветра до 15 м/с, самый сильный в 12:59»)
         for para_ in paras_display[1:]:
-            m_ = re.search(r"[Пп]орывы(?: ветра)?\s+до\s+(\d+(?:[.,]\d+)?)\s*м/с(?:[^.]*?\bв\s+(\d{1,2}:\d{2}))?", para_)
+            m_ = re.search(r"[Пп]орывы(?: ветра)?\s+(?:до|не выше|не более|достигали|достигали до)\s+(\d+(?:[.,]\d+)?)\s*м/с(?:[^.]*?\bв\s+(\d{1,2}:\d{2}))?", para_)
             if m_:
                 data["gust_all"] = float(m_.group(1).replace(",", "."))
                 if m_.group(2):
