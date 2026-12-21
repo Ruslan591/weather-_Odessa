@@ -660,7 +660,7 @@ class Scene:
                 x += 32 + int(d.textlength(txt, font=F(30))) + 36
 
     # --- «Сейчас за окном»: окно с видом на небо и по очереди приборы (термометр, роза ветров, барометр, капля, видимость)
-    NOW_COL = {"sky": C_SKY, "temp": C_TEMP, "wind": C_WIND, "press": C_PRESS, "hum": (120, 190, 255), "vis": (255, 214, 120)}
+    NOW_COL = {"sky": C_SKY, "temp": C_TEMP, "wind": C_WIND, "press": C_PRESS, "hum": (120, 190, 255), "vis": (255, 214, 120), "pmm": C_RAIN, "snow": (225, 236, 255)}
 
     def s_now(self, img, d, tl, p):
         N = self.data["now"]
@@ -697,6 +697,13 @@ class Scene:
                 self.head(ld, "ДАВЛЕНИЕ", fnum(lerp(N["press"] - 6, N["press"], q), 1), "гПа", ((N.get("press_word") or "") + (" · " + N["ptrend"] if N.get("ptrend") else "")).strip(" ·"), col, q, span)
             elif key == "hum":
                 self.head(ld, "ВЛАЖНОСТЬ", fnum(lerp(0, N["rh"], q)), "%", "влажность воздуха", col, q, span)
+            elif key == "pmm":
+                pv = N["pmm"]
+                ph_ = N.get("pmm_h") or 0
+                self.head(ld, "ОСАДКИ", fnum(lerp(0, pv, q), 1 if pv < 10 else 0), "мм", ("за последние %d ч" % ph_) if ph_ > 1 else "за последний час", col, q, span)
+            elif key == "snow":
+                sv = N["snow"]
+                self.head(ld, "СНЕЖНЫЙ ПОКРОВ", fnum(lerp(0, sv, q)) if sv >= 1 else "<1", "см", "высота снега", col, q, span)
             else:
                 v = N["vis"]
                 self.head(ld, "ВИДИМОСТЬ", fnum(lerp(0, v, q), 0 if v >= 10 else 1) if v >= 1 else "%d" % round(v * 1000 * q), "км" if v >= 1 else "м", N.get("vis_word", "видимость"), col, q, span)
@@ -786,11 +793,11 @@ class Scene:
         d.line([(bx0 + (bw - 380) / 2 - 10, by0), (bx0 + (bw - 380) / 2 - 10, by1)], fill=(214, 226, 246, 190), width=8)
         d.rounded_rectangle([bx0 - 18, by1 + 4, bx1 + 18, by1 + 26], 10, fill=(176, 190, 214, 230))
         # плитки уже прочитанных значений
-        names = {"sky": "НЕБО", "temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "press": "ДАВЛЕНИЕ", "hum": "ВЛАЖНОСТЬ", "vis": "ВИДИМОСТЬ"}
-        vals = {"sky": N["sky"][:1].upper() + N["sky"][1:] if "sky" in N else "", "temp": ("%s°" % fsea(N["temp"])) if "temp" in N else "",
+        names = {"sky": "НЕБО", "temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "press": "ДАВЛЕНИЕ", "hum": "ВЛАЖНОСТЬ", "vis": "ВИДИМОСТЬ", "pmm": "ОСАДКИ", "snow": "СНЕГ"}
+        vals = {"pmm": ("%s мм" % fnum(N["pmm"], 1 if N["pmm"] < 10 else 0)) if "pmm" in N else "", "snow": (("%d см" % round(N["snow"])) if N["snow"] >= 1 else "<1 см") if "snow" in N else "", "sky": N["sky"][:1].upper() + N["sky"][1:] if "sky" in N else "", "temp": ("%s°" % fsea(N["temp"])) if "temp" in N else "",
                 "wind": ("%s м/с" % fnum(wsp)) if "wind" in N else "", "press": ("%s гПа" % fnum(N["press"], 0)) if "press" in N else "",
                 "hum": ("%d%%" % round(N["rh"])) if "rh" in N else "", "vis": ("%s км" % fnum(N["vis"], 0 if N["vis"] >= 10 else 1)) if N.get("vis") is not None and N["vis"] >= 1 else (("%d м" % round(N["vis"] * 1000)) if N.get("vis") is not None else "")}
-        order = [k for k in ("sky", "temp", "wind", "press", "hum", "vis") if k in N["items"]]
+        order = [k for k in ("sky", "temp", "wind", "press", "hum", "vis", "pmm", "snow") if k in N["items"]]
         tw, th, gx_, gy_ = 312, 82, 18, 14
         for i, k in enumerate(order):
             t0_ = next((starts[j] for j, m in enumerate(marks) if m[0] == k), None)
@@ -886,6 +893,38 @@ class Scene:
             ImageDraw.Draw(lay).line([(mcx - r * 0.87, mcy - r * 0.5), (mcx, 8), (mcx + r * 0.87, mcy - r * 0.5)], fill=(255, 255, 255, 190), width=4)
             ImageDraw.Draw(lay).arc([mcx - r, mcy - r, mcx + r, mcy + r], -30, 210, fill=(255, 255, 255, 190), width=4)
             reg.paste(lay, (int(cx - m.size[0] / 2), int(cy - m.size[1] / 2)), lay)
+        elif key == "pmm":
+            v = N["pmm"]
+            mx = 5 if v <= 5 else 10 if v <= 10 else 20 if v <= 20 else 50 if v <= 50 else 100
+            top, bot, w_ = cy - 120, cy + 90, 34
+            def ly(fr):
+                return bot - 6 - (bot - top - 14) * fr
+            rd.rounded_rectangle([cx - w_, top, cx + w_, bot], 14, fill=(255, 255, 255, 28), outline=(255, 255, 255, 190), width=5)
+            rd.rounded_rectangle([cx - w_ + 6, ly(min(v / float(mx), 1.0) * q), cx + w_ - 6, bot - 6], 8, fill=col + (235,))
+            for k in range(6):
+                yy = ly(k / 5.0)
+                rd.line([(cx + w_, yy), (cx + w_ + 14, yy)], fill=(255, 255, 255, 170), width=3)
+                rd.text((cx + w_ + 22, yy), fnum(mx * k / 5.0, 0 if mx >= 10 else 1), font=F(22), fill=(210, 224, 246, 210), anchor="lm")
+            rd.text((cx - w_ - 16, top + 6), "мм", font=F(22, True), fill=(210, 224, 246, 220), anchor="rm")
+        elif key == "snow":
+            v = N["snow"]
+            mx = 10 if v <= 10 else 20 if v <= 20 else 50 if v <= 50 else 100
+            base_y, h_ = cy + 90, 200
+            rx = cx + 80
+            rd.line([(rx, base_y), (rx, base_y - h_)], fill=(255, 255, 255, 170), width=4)
+            for k in range(6):
+                yy = base_y - h_ * k / 5.0
+                rd.line([(rx - 14, yy), (rx, yy)], fill=(255, 255, 255, 170), width=3)
+                rd.text((rx + 14, yy), fnum(mx * k / 5.0, 0), font=F(22), fill=(210, 224, 246, 210), anchor="lm")
+            rd.text((rx + 14, base_y - h_ - 30), "см", font=F(22, True), fill=(210, 224, 246, 220), anchor="lm")
+            sh = max(8.0, h_ * min(max(v, 0.5) / float(mx), 1.0) * q)
+            rd.rectangle([cx - 150, base_y, cx + 70, base_y + 14], fill=(120, 100, 80, 230))
+            rd.rounded_rectangle([cx - 140, base_y - sh, cx + 60, base_y], 18, fill=(240, 246, 255, 245))
+            span_ = max(30.0, (base_y - sh - 12) - (cy - 130))
+            for i_ in range(7):
+                fx = cx - 120 + i_ * 30
+                fy = cy - 130 + ((tl * 55 + i_ * 47) % span_)
+                rd.ellipse([fx - 5, fy - 5, fx + 5, fy + 5], fill=(255, 255, 255, 230))
         elif key == "vis":
             v = N["vis"]
             bar_w = 280
@@ -1227,6 +1266,19 @@ def now_facts(paras):
         v = _fl(m.group(2))
         N["vis"], N["vis_word"] = (v if m.group(3) == "км" else v / 1000.0), "видимость " + m.group(1)
         N["items"].append("vis")
+    m = re.search(r"выпало\s+(\d+(?:[.,]\d+)?)\s*мм\s+осадков", txt)
+    if m:
+        N["pmm"] = _fl(m.group(1))
+        mh = re.search(r"за\s+(?:последние|прошедшие)\s+(\d+)\s+час", txt, re.I)
+        N["pmm_h"] = int(mh.group(1)) if mh else 1
+        N["items"].append("pmm")
+    m = re.search(r"снежн\w+\s+покров\w*\s*[—–-]\s*(\d+)\s*см", txt, re.I)
+    if m:
+        N["snow"] = _fl(m.group(1))
+        N["items"].append("snow")
+    elif re.search(r"снежный покров тонкий", txt, re.I):
+        N["snow"] = 0.0
+        N["items"].append("snow")
     return N if len(N["items"]) >= 3 else None
 
 
@@ -1505,7 +1557,8 @@ def now_marks(sp, as_pos=False):
     as_pos=True: вместо долей позиции в тексте озвучки."""
     low = sp.lower()
     pos = [("sky", 0)]
-    for k, pat in (("temp", r"термометр|температур"), ("wind", r"ветер|ветра"), ("press", r"давлен"), ("hum", r"влажност"), ("vis", r"видимост")):
+    for k, pat in (("temp", r"термометр|температур"), ("wind", r"ветер|ветра"), ("press", r"давлен"), ("hum", r"влажност"), ("vis", r"видимост"),
+                 ("pmm", r"выпал\w*[^.]*?миллиметр\w*\s+осадков"), ("snow", r"снежн\w+ покров")):
         m = re.search(pat, low)
         if m:
             j = max(low.rfind(c, 0, m.start()) for c in ".,;:!?")
