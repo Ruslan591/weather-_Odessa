@@ -1102,11 +1102,88 @@ def rain_between(ok, sy, now):
     return b
 
 
+def _sy_snowy(sy):
+    wt = (sy.get("ww_text") or "").lower()
+    return "снег" in wt or "снеж" in wt or any(w == 7 for w in (sy.get("w1"), sy.get("w2")))
+
+
+def pws_period_note(ok, sy):
+    """Сравнение суммы осадков SYNOP за период (6RRRtR) с частными станциями за те же часы (21.12.2026).
+    Датчики PWS считают только жидкие осадки, поэтому: при снеге и минусе сравнения нет; станция учитывается лишь по подтверждению (не меньше двух мокрых сводок подряд),
+    ненадёжный датчик (RAIN_UNRELIABLE) исключён, одиночная станция с интенсивностью от SOLO_HIGH_MMH нужна минимум в трёх подряд сводках или при второй станции.
+    Возвращает {kind: more|liquid, names, mm} или None. more: на станциях заметно больше, чем в SYNOP. liquid: SYNOP снег, а станции видят дождь (интересный случай)."""
+    h, term, base = sy.get("precip_h"), sy.get("time"), sy.get("precip")
+    if not h or term is None or base is None or (base <= 0 and not sy.get("precip_trace")):
+        return None
+    t0 = term - timedelta(hours=h)
+    snowy = _sy_snowy(sy)
+    tair = sy.get("temp")
+    if not snowy and (tair is None or tair < 1.5):
+        return None   # возможен снег или мокрый снег: датчик покажет не то
+    cand = []
+    for s_ in ok:
+        if s_.get("sid") in RAIN_UNRELIABLE:
+            continue
+        obs = [o for o in s_["obs"] if t0 < o["ts"] <= term + timedelta(minutes=10)]
+        if len(obs) < 3 or (obs[0]["ts"] - t0).total_seconds() > 30 * 60:
+            continue   # станция не покрывает период
+        wet = [o.get("rate_ok", 0) >= RAIN_MM_H or o["dp"] >= RAIN_MM_H for o in obs]
+        conf, run, best_run = [], 0, 0
+        for o, w in zip(obs, wet):
+            run = run + 1 if w else 0
+            best_run = max(best_run, run)
+        # подтверждённые сводки: те, что входят в серию мокрых подряд (не короче двух)
+        i = 0
+        while i < len(obs):
+            if wet[i]:
+                j = i
+                while j < len(obs) and wet[j]:
+                    j += 1
+                if j - i >= 2:
+                    conf += obs[i:j]
+                i = j
+            else:
+                i += 1
+        mm = sum(o["dp"] for o in conf)
+        if mm < 0.5:
+            continue
+        cand.append({"name": s_["name"], "sid": s_.get("sid"), "mm": mm, "run": best_run, "mx": max(o["int"] for o in conf), "t": obs[-1].get("temp")})
+    if not cand:
+        return None
+    solo = [c for c in cand if c["mx"] >= SOLO_HIGH_MMH and c["run"] < 3]
+    if solo and len(cand) < 2:
+        return None
+    if snowy:
+        liq = [c for c in cand if c["t"] is not None and c["t"] >= 1.0]
+        if len(liq) < 2:
+            return None
+        liq.sort(key=lambda c: -c["mm"])
+        top = liq[0]["mm"]
+        return {"kind": "liquid", "mm": round(top, 1), "names": [at_station(c["name"]) for c in liq if c["mm"] >= 0.7 * top][:2]}
+    more = [c for c in cand if c["mm"] >= max(base + 1.0, base * 1.5)]
+    if not more:
+        return None
+    more.sort(key=lambda c: -c["mm"])
+    top = more[0]["mm"]
+    return {"kind": "more", "mm": round(top, 1), "names": [at_station(c["name"]) for c in more if c["mm"] >= 0.8 * top][:2]}
+
+
 def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False, wet_ground=False):
     """Выпуск ГМЦ в формате «радиоэфир» (см. weather_tg_radio). Бросает исключение при сбое, вызывающий откатывается на карточку."""
     import weather_tg_radio as radio
     import weather_tg_outlook as outl
     import weather_tg_issue as iss
+    try:
+        synop.fill_from_bufr(sy, log)   # температура шара из BUFR, если в SYNOP её нет
+    except Exception as e:
+        log("радио: BUFR недоступен (%s)" % type(e).__name__)
+    pws = None
+    try:
+        pws = pws_period_note(ok, sy)
+        if pws:
+            log("радио: частные станции %s: %s до %.1f мм" % (pws["kind"], ", ".join(pws["names"]), pws["mm"]))
+    except Exception as e:
+        log("радио: сравнение с частными станциями не удалось (%s)" % type(e).__name__)
     sea = None
     try:
         sea = iss.sea_facts(now)
@@ -1119,7 +1196,7 @@ def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False, wet_gr
         except Exception as e:
             log("радио: прогноз недоступен (%s)" % type(e).__name__)
     return radio.bulletin({"lnow": now.astimezone(KYIV), "term": sy["time"].astimezone(KYIV), "sy": sy, "sea": sea,
-                           "between": rain_between(ok, sy, now), "fc": fc, "melt": melting, "wet_ground": wet_ground,
+                           "between": rain_between(ok, sy, now), "pws": pws, "fc": fc, "melt": melting, "wet_ground": wet_ground,
                            "alerts": forecast_block(hours, ro, fo, raining, now, peak)})
 
 
@@ -1226,7 +1303,7 @@ def main():
         recent = obs[-2:]
         gobs = max(recent, key=lambda o: o["gust"] or 0)
         st[sid] = {
-            "name": name, "ok": True, "age": age, "obs": obs,
+            "name": name, "sid": sid, "ok": True, "age": age, "obs": obs,
             "temp": last["temp"], "hum": last["hum"], "wind": last["wind"],
             "p": (last["p"] + P_OFFSET.get(sid, 0.0)) if last["p"] is not None else None,
             "dir": last["dir"], "gust": gobs["gust"] or 0.0,
