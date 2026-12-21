@@ -211,10 +211,11 @@ function parseSynop(line){
             const val = parseInt(c.slice(3, 5), 10);
             if(Number.isFinite(val)) globeTemp = sn * val;
         }
-        // 1/TTT — температура шара без состояния поверхности
-        else if(/^1\/\d{3}$/.test(c)){
-            const val = parseInt(c.slice(2), 10);
-            if(Number.isFinite(val)) globeTemp = val;
+        // 1/snTgTg — температура шара без состояния поверхности: после косой sn (0 плюс, 1 минус), затем две цифры (21.12.2026: раньше «1/105» читалось как 105 °C, а это −5 °C)
+        else if(/^1\/[01]\d{2}$/.test(c)){
+            const sn  = c[2] === "1" ? -1 : 1;
+            const val = parseInt(c.slice(3, 5), 10);
+            if(Number.isFinite(val)) globeTemp = sn * val;
         }
 
         // 2snTnTnTn — минимальная температура воздуха за ночь (десятые °C)
