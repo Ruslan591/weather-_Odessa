@@ -2353,6 +2353,9 @@ def rain_alt(hours, ln, extra, head, dstr, b):
     sel = [dict(h, dt=h["dt"].astimezone(ln.tzinfo)) for h in hours if wa <= h["dt"] <= wb and h["T"] is not None]
     if len(sel) < 6:
         return None
+    for h in sel:   # сумма на графике та же, что в тексте: только часы эпизода
+        if not ro["start"] < h["dt"] <= ro["end"]:
+            h["R"] = 0.0
     alt = facts_from(sel, extra, None, head, dstr)
     alt.update({"per": "период", "expect": True, "label": "СВОДКА"})
     return alt
