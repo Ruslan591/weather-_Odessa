@@ -36,7 +36,7 @@ BG_TOP, BG_BOT = (10, 22, 48), (18, 40, 78)
 MUSIC_TRACKS = [["/opt/weather-pipeline/repo/data/audio/Paper Cup Afternoon.mp3", "data/audio/Paper Cup Afternoon.mp3"],
                 ["/opt/weather-tg/audio/Clear_Skips.mp3", "/opt/weather-pipeline/repo/data/audio/Clear_Skips.mp3", "data/audio/Clear_Skips.mp3"]]
 MUSIC_GLOB = MUSIC_TRACKS[0]
-MUSIC_VOL = 0.11
+MUSIC_VOL = 0.13
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
 C_SEA = (70, 205, 220)
@@ -2471,7 +2471,7 @@ def tg_send_video(env, chat, path, caption, silent, duration=None):
 WL_SEC = {"intro": 4.5, "temp": 6.0, "wind": 6.0, "rain": 6.0, "sky": 6.0, "press": 6.0, "sea": 9.0}
 WL_ORDER = ["temp", "wind", "rain", "sky", "press", "sea"]
 WL_Y = 330   # верх панели в кадре (под панелью ряд плашек-тем)
-WL_MUSIC_VOL = 0.6
+WL_MUSIC_VOL = 0.7
 
 
 def pick_music(log=print):
