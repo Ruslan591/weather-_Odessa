@@ -833,13 +833,26 @@ def precip_label(ro, hours):
     return "🌧", "Осадки"
 
 
-def rain_text_upcoming(ro, hours=None):
+def rain_text_upcoming(ro, hours=None, now=None):
+    """Ожидаемые осадки простыми фразами (текст идёт и в эфир): когда, насколько сильно и сколько всего; пик только для долгого эпизода."""
     em, nm = precip_label(ro, hours)
-    s = "%s %s: с %s до ~%s" % (em, nm, hhmm(ro["start"]), hhmm(ro["end"]))
+    start = ro["start"].astimezone(KYIV)
+    now = (now or datetime.now(timezone.utc)).astimezone(KYIV)
+    when_ = "Ночью" if start.hour >= 22 or start.hour < 6 else "Сегодня" if start.date() == now.date() else "Завтра"
+    verb = "ожидаются" if nm == "Осадки" else "ожидается"
     if ro["beyond"]:
-        s = "%s %s: с %s, до конца прогнозного периода" % (em, nm, hhmm(ro["start"]))
-    s += "; наибольшая интенсивность ~%s мм/ч (%s–%s); всего ~%s мм." % (
-        f1(ro["peak_rate"]), hhmm(ro["peak_b"]), hhmm(ro["peak_e"]), f1(ro["total"]))
+        s = "%s %s %s %s: начало около %s, окончание пока за пределами прогноза." % (em, when_, verb, nm.lower(), hhmm(ro["start"]))
+    else:
+        s = "%s %s %s %s: примерно с %s до %s." % (em, when_, verb, nm.lower(), hhmm(ro["start"]), hhmm(ro["end"]))
+    rate = ro["peak_rate"]
+    s += " Интенсивность %s" % ("слабая" if rate < 2.5 else "умеренная" if rate < 7.6 else "сильная")
+    s += ", всего около %s мм." % f1(ro["total"]) if ro["total"] >= 0.5 else "."
+    long_ = ro["end"] - ro["start"] >= timedelta(hours=4)
+    if long_ and ro["peak_e"] - ro["peak_b"] < (ro["end"] - ro["start"]) / 2:
+        if ro["peak_b"] == ro["peak_e"]:
+            s += " Пик около %s." % hhmm(ro["peak_b"])
+        else:
+            s += " Пик с %s до %s." % (hhmm(ro["peak_b"]), hhmm(ro["peak_e"]))
     return s
 
 
@@ -1066,7 +1079,7 @@ def forecast_block(hours, ro, fo, raining, now, peak=None):
         elif hours:
             L.append("⏱ По прогнозу значимых осадков в ближайшие часы нет.")
     elif ro and ro["start"] < now + timedelta(hours=12):
-        L.append(rain_text_upcoming(ro, hours))
+        L.append(rain_text_upcoming(ro, hours, now))
     return L
 
 
