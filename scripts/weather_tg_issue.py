@@ -630,7 +630,7 @@ def build_evening(st, hours, now, hist):
     prev = [x for x in hist.get("days", []) if x.get("date") == yd and "obs_tmax" in x]
     dfy = (round(tmx[1], 1) - round(prev[0]["obs_tmax"], 1)) if prev else None
     if prev:
-        lines.append("📈 Вчера максимум был %s°, сегодня %s° (%s)." % (
+        lines.append("📈 По частным станциям города вчера максимум был %s°, сегодня %s° (%s)." % (
             tv(prev[0]["obs_tmax"], 1), tv(tmx[1], 1), "почти так же" if abs(dfy) < 0.5 else "максимум на %s° %s" % (ch.f1(abs(dfy)), "выше" if dfy > 0 else "ниже")))
     if gust and g >= 8:
         lines.append("💨 Самый сильный порыв: %s м/с (%s, %s)." % (ch.f1(g), esc(gust[1]), hhmm(gust[2])))
@@ -668,7 +668,7 @@ def build_evening(st, hours, now, hist):
                 tv(today["pred_tmax"], 1), tv(tmx[1], 1), verdict_(diff, 1.0, 2.0), ch.f1(abs(diff)))
         elif which == "tmin":
             df_ = obs_acc["obs_tmin"] - today["pred_tmin"]
-            body = "Минимум температуры: ожидали %s°, вышло %s° (%s, разница %s°)." % (
+            body = "Минимум с 07:00 по городу: ожидали %s°, вышло %s° (%s, разница %s°)." % (
                 tv(today["pred_tmin"], 1), tv(obs_acc["obs_tmin"], 1), verdict_(df_, 1.0, 2.0), ch.f1(abs(df_)))
         elif which == "pmin":
             df_ = obs_acc["obs_pmin"] - today["pred_pmin"]
