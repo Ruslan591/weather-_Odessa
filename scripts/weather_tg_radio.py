@@ -1283,6 +1283,8 @@ def tts_text(text):
     t = re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", t)
     for pat, rep_ in _ABBR:
         t = re.sub(pat, rep_, t)
+    t = re.sub(r"(?:\b[Оо]коло\s+)?~\s*", "около ", t)   # «~» вслух не читается
+    t = re.sub(r"(?:\b[сС]\s+)?\(?(?<!\d)(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})\)?", r"с \1 до \2", t)
     t = t.replace("|", ",").replace(" — ", ", ").replace("—", ",")
 
     def prev_word(s, pos):
@@ -1382,6 +1384,7 @@ def tts_text(text):
 
     t = re.sub(r"(?P<sign>[+−-])?(?P<w>\d+)(?:,(?P<f>\d+))?(?:\s?(?P<u>°C|м/с|км/ч|гПа|%|мм|км(?![\w/])|см(?![\w/])|м(?![\w/])|сантиметр\w*|метр\w*|километр\w*))?", num_sub, t)
     t = _units_pass(t)
+    t = re.sub(r"(миллиметр\w*)/ч\b", r"\1 в час", t)
     t = re.sub(r"\b([сС]|от) ([а-яё]+(?: [а-яё]+)?) час(?:ов|а) (до|по) ([а-яё]+(?: [а-яё]+)?) (час(?:ов|а))\b", r"\1 \2 \3 \4 \5", t)
     t = re.sub(r"(^|\n)([а-яё])", lambda m: m.group(1) + m.group(2).upper(), t)
     t = re.sub(r"\s+,", ",", t)
