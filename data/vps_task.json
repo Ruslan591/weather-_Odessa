@@ -1,1 +1,1 @@
-{"task_id": "skc-1797925579", "cmd": "cd /tmp/rs && curl -fsS https://raw.githubusercontent.com/ruslan591/weather-_Odessa/1cf0af8e90d6e60e63912230248f8e4f46551f6f/scripts/rs_btc_holdout.py -o hold.py && { nohup nice -n 10 /opt/trading-bot/venv/bin/python -u hold.py > hold.txt 2>&1 & } ; sleep 5; pgrep -fc 'u hold.py'; cat hold.txt", "timeout": 60}
+{"task_id": "skc-1797926465", "cmd": "cat /tmp/rs/hold.txt | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 30}
