@@ -523,11 +523,12 @@ def build_morning(st, hours, now, ist=None):
 def gmc_day(ln):
     """Сутки по метеостанции ГМЦ: ночной минимум (срок 06 UTC), дневной максимум (18 UTC), осадки с 20:00 вчера по 20:00 сегодня
     (две 12-часовые группы 6RRRtR). Чего нет в телеграммах, то None."""
-    res = {"tmin": None, "tmax": None, "rain": None}
+    res = {"tmin": None, "tmax": None, "rain": None, "series": []}
     try:
         import weather_tg_synop as sy
         d0 = datetime(ln.year, ln.month, ln.day, tzinfo=timezone.utc)
         terms = sy.fetch_terms(d0 - timedelta(hours=3), ch.log)
+        res["series"] = sorted((k, v["temp"]) for k, v in terms.items() if v.get("temp") is not None)
         night, day = terms.get(d0 + timedelta(hours=6)), terms.get(d0 + timedelta(hours=18))
         if night:
             res["tmin"] = night.get("tmin")
@@ -727,7 +728,8 @@ def build_evening(st, hours, now, hist):
     parts = {"head": lines[0], "date": lines[1], "facts": "\n".join(lines[3:]), "pro": "\n".join(pro), "tag": "#итоги",
              "headline": re.sub(r"<[^>]+>", "", lines[0])[2:], "days": [ln, ln + timedelta(days=1)],
              "sutki": sutki,
-             "obs": {"tmax": gmc["tmax"] if gmc["tmax"] is not None else tmx[1], "tmin": gmc["tmin"] if gmc["tmin"] is not None else tmn[1],
+             "gmc": gmc,
+             "obs": {"tmax": tmx[1], "tmin": tmn[1],
                      "gust": g, "rain": max(rain_max[1] if had_rain else 0.0, gmc["rain"] or 0.0)}}   # числа для панелей видео
     lines += ["", "<blockquote expandable><b>Подробно</b>\n%s</blockquote>" % esc("\n".join(pro)), "", "#итоги"]
     rec_ = {"date": ln.strftime("%Y-%m-%d"), "obs_tmax": round(tmx[1], 1)}
