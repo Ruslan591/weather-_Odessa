@@ -4,7 +4,7 @@
 лонг 5 лучших, шорт 5 худших, по 10% капитала (суммарно 1x); вход по open понедельника, держим 7 дней.
 Издержки 0.07% на сторону от изменения позиции, фандинг фактический. Период 2020-2024; 2025+ не скачивается (holdout).
 Критерий: плюс после всех издержек и просадка <= 35%. Дни ребаланса кроме понедельника - только проверка устойчивости."""
-import sys, os, io, re, json, time, math, zipfile, random, pickle, urllib.request
+import sys, os, io, re, json, time, math, zipfile, random, pickle, urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import numpy as np
@@ -17,7 +17,7 @@ STABLE = {"USDCUSDT", "BUSDUSDT", "TUSDUSDT", "FDUSDUSDT", "USDPUSDT", "DAIUSDT"
 
 def get(u):
     for n in range(4):
-        try: return urllib.request.urlopen(u, timeout=40).read()
+        try: return urllib.request.urlopen(urllib.parse.quote(u, safe=":/?&=%-_."), timeout=40).read()
         except Exception:
             if n == 3: raise
             time.sleep(2 * (n + 1))
