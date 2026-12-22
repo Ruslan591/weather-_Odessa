@@ -1,1 +1,1 @@
-{"task_id": "skc-1797930592", "cmd": "cat /tmp/xs/out.txt | LC_ALL=C tr -cd '\\11\\12\\40-\\176'; ls /tmp/xs", "timeout": 30}
+{"task_id": "skc-1797930612", "cmd": "cd /tmp/xs && curl -fsS https://raw.githubusercontent.com/ruslan591/weather-_Odessa/ef5ca2c13a736eb2cb7070b00333cb554c019198/scripts/xs_momentum.py -o xs.py && { nohup nice -n 10 /opt/trading-bot/venv/bin/python -u xs.py > out.txt 2>&1 & } ; sleep 5; cat out.txt", "timeout": 60}
