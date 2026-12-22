@@ -1,1 +1,1 @@
-{"task_id": "skc-1797930612", "cmd": "cd /tmp/xs && curl -fsS https://raw.githubusercontent.com/ruslan591/weather-_Odessa/ef5ca2c13a736eb2cb7070b00333cb554c019198/scripts/xs_momentum.py -o xs.py && { nohup nice -n 10 /opt/trading-bot/venv/bin/python -u xs.py > out.txt 2>&1 & } ; sleep 5; cat out.txt", "timeout": 60}
+{"task_id": "tg-sync-1797930775", "cmd": "{ cd /opt/weather-tg; ls *.log *.jsonl video_fixtures | head -60; wc -l run.log; grep -nE '20:0|18:0[0-9]' run.log | tail -30; tail -5 run.log ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
