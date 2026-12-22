@@ -1,1 +1,1 @@
-{"task_id": "skc-1797913171", "cmd": "sed -n '/raw signals/,$p' /tmp/skc_study/out.txt | LC_ALL=C tr -cd '\\11\\12\\40-\\176'; pgrep -f study.py | wc -l", "timeout": 30}
+{"task_id": "skc-1797917300", "cmd": "ls -la /tmp/skc_study_6000.pkl && curl -fsS https://raw.githubusercontent.com/ruslan591/weather-_Odessa/9cacd7e72a51e1298ab293836e3a5d7df7bc555e/scripts/skc_adapt_study.py -o /tmp/skc_study/adapt.py && cd /tmp/skc_study && { nohup nice -n 15 /opt/trading-bot/venv/bin/python -u adapt.py > adapt.txt 2>&1 & } ; sleep 120; cat adapt.txt", "timeout": 180}
