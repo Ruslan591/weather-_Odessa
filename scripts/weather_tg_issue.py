@@ -520,6 +520,66 @@ def build_morning(st, hours, now, ist=None):
 
 
 # ---------- вечерние итоги ----------
+def gmc_day(ln):
+    """Сутки по метеостанции ГМЦ: ночной минимум (срок 06 UTC), дневной максимум (18 UTC), осадки с 20:00 вчера по 20:00 сегодня
+    (две 12-часовые группы 6RRRtR). Чего нет в телеграммах, то None."""
+    res = {"tmin": None, "tmax": None, "rain": None}
+    try:
+        import weather_tg_synop as sy
+        d0 = datetime(ln.year, ln.month, ln.day, tzinfo=timezone.utc)
+        terms = sy.fetch_terms(d0 - timedelta(hours=3), ch.log)
+        night, day = terms.get(d0 + timedelta(hours=6)), terms.get(d0 + timedelta(hours=18))
+        if night:
+            res["tmin"] = night.get("tmin")
+        if day:
+            res["tmax"] = day.get("tmax")
+        if night and day:
+            parts12 = [x.get("precip") for x in (night, day) if x.get("precip_h") == 12]
+            wet = any((x.get("ww") or "00") >= "50" or (x.get("w1") or 0) >= 5 or (x.get("w2") or 0) >= 5 for x in terms.values())
+            if len(parts12) == 2:
+                res["rain"] = sum(v or 0.0 for v in parts12)
+            elif not wet:   # группы нет и явлений с осадками ни в одном сроке не было
+                res["rain"] = 0.0
+            elif parts12 and (day.get("precip_h") == 12) and not ((night.get("w1") or 0) >= 5 or (night.get("w2") or 0) >= 5):
+                res["rain"] = day.get("precip") or 0.0
+    except Exception as e:
+        ch.log("issue: сутки ГМЦ не прочитаны (%s: %s)" % (type(e).__name__, str(e)[:80]))
+    return res
+
+
+def day_block(gmc, city_min, city_max, rd_max):
+    """Текст о суточных экстремумах и осадках. rd_max: (мм, станция) максимум по городу или None."""
+    lo, hi = gmc["tmin"], gmc["tmax"]
+    s = []
+    if lo is not None and hi is not None:
+        s.append("Ночной минимум на метеостанции ГМЦ %s°, дневной максимум %s°." % (tv(lo, 1), tv(hi, 1)))
+    else:
+        lo, hi = city_min, city_max
+        s.append("Ночной минимум по городу %s°, дневной максимум %s°." % (tv(lo, 1), tv(hi, 1)))
+    if hi < lo:
+        s.append("Необычный ход суток: днём было холоднее, чем ночью.")
+    if gmc["tmin"] is not None and gmc["tmax"] is not None:
+        diff = []
+        if city_min is not None and abs(city_min - gmc["tmin"]) >= 1.5:
+            diff.append("ночью %s°" % tv(city_min, 1))
+        if city_max is not None and abs(city_max - gmc["tmax"]) >= 2.0:
+            diff.append("днём %s°" % tv(city_max, 1))
+        if diff:
+            s.append("По частным станциям в городе было иначе: %s." % ", ".join(diff))
+    g, c = gmc["rain"], rd_max
+    if g is None:
+        s.append("Осадки по городу: до %s мм (%s)." % (mm_txt(c[0]), c[1]) if c else "Осадков по городским станциям не было.")
+    elif g >= 0.1:
+        s.append("На метеостанции за сутки выпало %s мм осадков." % mm_txt(g))
+        if c and c[0] >= g + 0.3:
+            s.append("В городе местами больше: до %s мм (%s)." % (mm_txt(c[0]), c[1]))
+    elif c:
+        s.append("На метеостанции заметных осадков не было, а в городе выпало до %s мм (%s)." % (mm_txt(c[0]), c[1]))
+    else:
+        s.append("Осадков за сутки не было.")
+    return " ".join(s)
+
+
 def build_evening(st, hours, now, hist):
     ln = now.astimezone(KYIV)
     rng = random.Random(ln.strftime("%Y-%m-%d") + "e")
@@ -560,12 +620,12 @@ def build_evening(st, hours, now, hist):
     else:
         head = pick(rng, ["Спокойный день: от %s° до %s°" % (tv(tmn[1]), tv(tmx[1])), "Итоги дня: максимум %s°" % tv(tmx[1])])
     lines = ["🌙 <b>%s</b>" % esc(head), "<i>%s · итоги дня</i>" % date_ru(ln), ""]
-    lines.append("🌡 Днём максимум %s° в %s, минимум %s° в %s." % (tv(tmx[1]), hhmm(tmx[0]), tv(tmn[1]), hhmm(tmn[0])))
-    if had_rain:
-        lines.append("🌧 Осадки за сутки: до %s мм (%s), дождь зафиксировали %d станции." % (
-            mm_txt(rain_max[1]), esc(rain_max[0]), rd[1]))
-    else:
-        lines.append("☀️ Осадков за день не было.")
+    gmc = gmc_day(ln)
+    nt = [x[1] for x in ts if x[0] < ln.replace(hour=8, minute=0, second=0, microsecond=0)]
+    dy = [x[1] for x in ts if x[0] >= ln.replace(hour=8, minute=0, second=0, microsecond=0) and x[0] < ln.replace(hour=20, minute=0, second=0, microsecond=0)]
+    cmin, cmax = (min(nt) if nt else tmn[1]), (max(dy) if dy else tmx[1])
+    sutki = "🌡 " + esc(day_block(gmc, cmin, cmax, (rain_max[1], rain_max[0]) if had_rain else None))
+    lines.append(sutki)
     yd = (ln - timedelta(days=1)).strftime("%Y-%m-%d")
     prev = [x for x in hist.get("days", []) if x.get("date") == yd and "obs_tmax" in x]
     dfy = (round(tmx[1], 1) - round(prev[0]["obs_tmax"], 1)) if prev else None
@@ -654,6 +714,8 @@ def build_evening(st, hours, now, hist):
         pmn = min(ps, key=lambda x: x[1])
         pmx = max(ps, key=lambda x: x[1])
         pro.append("Давление за день: %s–%s гПа (минимум в %s, максимум в %s)." % (ch.f1(pmn[1]), ch.f1(pmx[1]), hhmm(pmn[0]), hhmm(pmx[0])))
+    if gmc["tmin"] is not None or gmc["tmax"] is not None:
+        pro.append("ГМЦ: минимум за ночь (20:00–08:00) %s °C, максимум за день (08:00–20:00) %s °C." % (tv(gmc["tmin"], 1), tv(gmc["tmax"], 1)))
     pro.append("Максимум температуры по городу (медиана станций): %s °C в %s." % (tv(tmx[1], 1), hhmm(tmx[0])))
     if gust:
         pro.append("Порыв %s м/с: %s, %s." % (ch.f1(g), gust[1], hhmm(gust[2])))
@@ -664,7 +726,9 @@ def build_evening(st, hours, now, hist):
         pro.append(sp)
     parts = {"head": lines[0], "date": lines[1], "facts": "\n".join(lines[3:]), "pro": "\n".join(pro), "tag": "#итоги",
              "headline": re.sub(r"<[^>]+>", "", lines[0])[2:], "days": [ln, ln + timedelta(days=1)],
-             "obs": {"tmax": tmx[1], "tmin": tmn[1], "gust": g, "rain": rain_max[1] if had_rain else 0.0}}   # числа для панелей видео
+             "sutki": sutki,
+             "obs": {"tmax": gmc["tmax"] if gmc["tmax"] is not None else tmx[1], "tmin": gmc["tmin"] if gmc["tmin"] is not None else tmn[1],
+                     "gust": g, "rain": max(rain_max[1] if had_rain else 0.0, gmc["rain"] or 0.0)}}   # числа для панелей видео
     lines += ["", "<blockquote expandable><b>Подробно</b>\n%s</blockquote>" % esc("\n".join(pro)), "", "#итоги"]
     rec_ = {"date": ln.strftime("%Y-%m-%d"), "obs_tmax": round(tmx[1], 1)}
     rec_.update(obs_acc)
@@ -824,6 +888,13 @@ def ai_text(kind, parts, ist):
     if cl_line:
         facts = "\n".join(l for l in facts.split("\n") if not l.startswith("🧥"))
         facts += "\nСОВЕТ ПО ОДЕЖДЕ: на подходящем месте отдельным абзацем поставь ровно {ОДЕЖДА}; сам совет и предметы одежды не пиши."
+    su_line = parts.get("sutki")
+    if su_line:
+        su_plain = re.sub(r"<[^>]+>", "", su_line)
+        facts = "\n".join(l for l in facts.split("\n") if l != su_plain)
+        facts += ("\nЭКСТРЕМУМЫ И ОСАДКИ СУТОК: первым абзацем поставь ровно {СУТКИ}; сам дневной максимум, ночной минимум и осадки прошедших суток не пиши и не повторяй. "
+                  "Их содержание для справки (для заголовка): " + su_plain +
+                  "\nНе описывай небо прошедшего дня, если о нём нет строки в сводке, и не давай ветру собственных оценок вроде «сбивает с ног».")
     rub = ("Утренний выпуск (выходит в 07:00, пишем про сегодняшний день)" if kind == "morning"
            else "Вечерние итоги (выходят в 21:00: итоги прошедшего дня и коротко про завтра)")
     recent = [x for x in ist.get("headlines", [])[-8:]]
@@ -853,6 +924,8 @@ def ai_text(kind, parts, ist):
                 probs.append("поставь {ОДЕЖДА} отдельным абзацем ровно один раз")
             if re.search(r"куртк|шапк|перчатк|шарф|одеж|оден", bl.replace("{одежда}", "")):
                 probs.append("про одежду не пиши, на её месте только {ОДЕЖДА}")
+        if su_line and art["body"].count("{СУТКИ}") != 1:
+            probs.append("поставь {СУТКИ} первым абзацем ровно один раз")
         if "ещё вечер" in bl or "еще вечер" in bl:
             probs.append("фразу «это ещё вечер» не пиши")
         if not probs:
@@ -861,6 +934,8 @@ def ai_text(kind, parts, ist):
                 body_ = body_.replace("{ОДЕЖДА}", esc(cl_line))
             if day_line:
                 body_ = body_.replace("{ДЕНЬ}", esc(day_line))
+            if su_line:
+                body_ = body_.replace("{СУТКИ}", su_line)
             return {"headline": str(art["headline"]).strip(), "body": body_, "model": model}
         ch.log("issue: Gemini текст отклонён (%s): %s" % (model, "; ".join(probs)))
         prompt = base + "\nПредыдущий вариант отклонён: %s. Исправь и верни только JSON." % "; ".join(probs)
