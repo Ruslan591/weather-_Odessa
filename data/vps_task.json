@@ -1,1 +1,1 @@
-{"task_id": "skc-1797923890", "cmd": "ps -eo pid,etime,time,stat,args | grep '[r]s.py' | LC_ALL=C tr -cd '\\11\\12\\40-\\176'; P=$(pgrep -nf 'venv/bin/python -u rs.py'); ls -l /proc/$P/fd | head; ss -tnp | grep python | head -5; ls -la /tmp/rs", "timeout": 30}
+{"task_id": "skc-1797923953", "cmd": "cat /tmp/rs/out.txt | LC_ALL=C tr -cd '\\11\\12\\40-\\176'; echo ---; ps -eo pid,etime,time,pcpu,rss,stat,args | grep '[r]s.py'; uptime; free -m", "timeout": 60}
