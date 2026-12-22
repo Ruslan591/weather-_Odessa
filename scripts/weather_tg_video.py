@@ -2107,7 +2107,7 @@ def facts_from(hours_day, extra, d, headline, date_str):
     ptrend = "почти без изменений" if abs(dp) < 1.5 else ("падает" if dp < 0 else "растёт")
     gm = max(G)
     wrap_d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
-    hl = wrap(wrap_d, re.sub(r"[^\w\s,.:%°−+–-]", "", headline).strip(), F(70, True), W - 108)[:3]
+    hl = wrap(wrap_d, re.sub(r"[^\w\s,.:%°−+–/-]", "", headline).strip(), F(70, True), W - 108)[:3]
     tiles = [("МАКС. ТЕМПЕРАТУРА", max(T), "°", C_TEMP), ("ПОРЫВЫ ДО", round(gm), "м/с", C_WIND),
              ("ОСАДКИ", round(tot, 1) if tot >= 0.5 else "нет", "мм" if tot >= 0.5 else "", C_RAIN), ("ДАВЛЕНИЕ", round(sum(P) / len(P)), "гПа", C_PRESS)]
     chips = [("temp", "Максимум", ftemp(max(T)) + "°"), ("wind", "Порывы", fnum(gm) + " м/с"),
