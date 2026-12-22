@@ -293,6 +293,30 @@ def fetch_latest(now_utc, log=print):
     return None
 
 
+def fetch_terms(since, log=print):
+    """Все телеграммы 33837 начиная с since (aware UTC): {срок UTC: разобранный dict}."""
+    out = {}
+    for year in sorted({since.year, datetime.now(timezone.utc).year}):
+        try:
+            req = urllib.request.Request(URL % year, headers={"User-Agent": "weather-tg/1.0"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                text = r.read().decode("utf-8", "replace")
+        except Exception as e:
+            log("SYNOP %d: %s" % (year, type(e).__name__))
+            continue
+        for raw in text.split("\n"):
+            p = raw.strip().split(",")
+            if len(p) < 7 or p[0] != STATION:
+                continue
+            try:
+                ts = datetime(int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), tzinfo=timezone.utc)
+                if ts >= since:
+                    out[ts] = parse(",".join(p[6:]).strip())
+            except Exception:
+                continue
+    return out
+
+
 def fill_from_bufr(d, log=print):
     """Телеграмма BUFR заменяет SYNOP там, где SYNOP пуст: температура шара (дескриптор 012120, поле ground_temp).
     BUFR приходит в 03, 09, 15, 21 UTC, а температура шара в SYNOP есть не во всех таких сроках (проверка 2026: 28% против 80% в 00/06/12/18).
