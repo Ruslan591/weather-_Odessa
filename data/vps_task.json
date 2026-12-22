@@ -1,1 +1,1 @@
-{"task_id": "skc-1797931475", "cmd": "cat /tmp/xs/out.txt | tail -40 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'; ls -la /tmp/xs; pgrep -f 'u xs.py' | wc -l", "timeout": 60}
+{"task_id": "tg-sync-1797931512", "cmd": "{ cd /opt/weather-tg; nohup sh -c '/usr/bin/time -v python3 weather_tg_video.py --replay auto_20261221_2020_radio --send' > /tmp/asr_replay.log 2>&1 < /dev/null & sleep 2; cat /tmp/asr_replay.log ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
