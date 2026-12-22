@@ -553,7 +553,7 @@ def day_block(gmc, city_min, city_max, rd_max):
     lo, hi = gmc["tmin"], gmc["tmax"]
     s = []
     if lo is not None and hi is not None:
-        s.append("Ночной минимум на метеостанции ГМЦ %s°, дневной максимум %s°." % (tv(lo, 1), tv(hi, 1)))
+        s.append("Ночной минимум на метеостанции Гидрометцентра %s°, дневной максимум %s°." % (tv(lo, 1), tv(hi, 1)))
     else:
         lo, hi = city_min, city_max
         s.append("Ночной минимум по городу %s°, дневной максимум %s°." % (tv(lo, 1), tv(hi, 1)))
@@ -716,7 +716,7 @@ def build_evening(st, hours, now, hist):
         pmx = max(ps, key=lambda x: x[1])
         pro.append("Давление за день: %s–%s гПа (минимум в %s, максимум в %s)." % (ch.f1(pmn[1]), ch.f1(pmx[1]), hhmm(pmn[0]), hhmm(pmx[0])))
     if gmc["tmin"] is not None or gmc["tmax"] is not None:
-        pro.append("ГМЦ: минимум за ночь (20:00–08:00) %s °C, максимум за день (08:00–20:00) %s °C." % (tv(gmc["tmin"], 1), tv(gmc["tmax"], 1)))
+        pro.append("Метеостанция Гидрометцентра: минимум за ночь (20:00–08:00) %s °C, максимум за день (08:00–20:00) %s °C." % (tv(gmc["tmin"], 1), tv(gmc["tmax"], 1)))
     pro.append("Максимум температуры по городу (медиана станций): %s °C в %s." % (tv(tmx[1], 1), hhmm(tmx[0])))
     if gust:
         pro.append("Порыв %s м/с: %s, %s." % (ch.f1(g), gust[1], hhmm(gust[2])))
