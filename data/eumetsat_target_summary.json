@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-12-22T02:12:20Z",
+  "timestamp": "2026-12-22T02:17:43Z",
   "status": "ok",
-  "cloud_forecast_timestamp": "2026-12-22T01:45:00.000Z",
-  "target_id": 2,
-  "target_area_km2": 109.4,
-  "target_distance_km": 148.1,
-  "target_bearing_deg": 107.0,
+  "cloud_forecast_timestamp": "2026-12-22T02:00:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 69.4,
+  "target_distance_km": 112.7,
+  "target_bearing_deg": 72.0,
   "target_compass": "В",
   "system": {
     "target_id": 0,
-    "area_km2": 190975.3,
-    "distance_km": 0.8,
-    "bearing_deg": 326.0,
-    "compass": "СЗ",
-    "elongation_aspect_ratio": 1.55,
-    "elongation_axis_deg": 180.0,
+    "area_km2": 17914.3,
+    "distance_km": 103.1,
+    "bearing_deg": 90.0,
+    "compass": "В",
+    "elongation_aspect_ratio": 5.76,
+    "elongation_axis_deg": 175.0,
     "elongation_axis_compass": "Ю-С",
-    "frontlike": false,
-    "window_spanning": true,
+    "frontlike": true,
+    "window_spanning": false,
     "phase_label": "безоблачно",
     "cloud_fraction": 0.0,
     "has_precip": true,
@@ -26,12 +26,65 @@
   "local_candidates": [],
   "local_suppressed_count": 5,
   "system_candidates": [],
-  "system_suppressed_count": 1,
-  "frontal_tracks": [],
-  "also_suppressed_nearby": {
-    "signature": "135_55",
-    "area_km2": 96.1
-  },
+  "system_suppressed_count": 2,
+  "frontal_tracks": [
+    {
+      "track_id": 4676,
+      "first_seen": "2026-12-21T17:45:00.000Z",
+      "last_seen": "2026-12-22T02:00:00.000Z",
+      "points_count": 12,
+      "age_minutes": 495.0,
+      "distance_from_odessa_km": 103.1,
+      "dx_km": 103.08,
+      "dy_km": 0.7,
+      "area_km2": 17914.3,
+      "axis_deg": 175.0,
+      "aspect_ratio": 5.76,
+      "velocity_kmh": 13.5,
+      "movement_bearing_deg": 356.1,
+      "movement_bearing_compass": "С",
+      "axis_rotation_deg": 64.0,
+      "tile": "near",
+      "ahead_station": {
+        "name": "KHERSON",
+        "ctry": "UP",
+        "lat": 46.633,
+        "lon": 32.567,
+        "elev_m": "+0054.0",
+        "dist_km_from_odessa": 139.1,
+        "wmo_synop_id": "33902",
+        "icao": null,
+        "usaf_raw": "339020",
+        "source": "synop",
+        "along_km": 18.3,
+        "perp_km": -36.1,
+        "dist_km": 40.5
+      },
+      "behind_station": {
+        "name": "CHORNOMORS'KE",
+        "ctry": "UP",
+        "lat": 45.517,
+        "lon": 32.7,
+        "elev_m": "+0010.0",
+        "dist_km_from_odessa": 181.0,
+        "wmo_synop_id": "33924",
+        "icao": null,
+        "usaf_raw": "339240",
+        "source": "synop",
+        "along_km": -106.3,
+        "perp_km": -37.8,
+        "dist_km": 112.9
+      },
+      "direction_compass": "В",
+      "current_target_id": 0,
+      "has_precip": true,
+      "has_lightning": false,
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
   "target_phase": {
     "label": "безоблачно",
     "cloud_fraction": 0.0
@@ -62,8 +115,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-22T02:12:10Z"
+      "timestamp": "2026-12-22T02:17:27Z"
     }
   },
-  "verdict": "CLM отметил цель в 148км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (190975км²) в 1км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора, осадки)."
+  "verdict": "CLM отметил цель в 113км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (17914км²) в 103км В (вытянута Ю-С (175°), похоже на фронт, осадки)."
 }
