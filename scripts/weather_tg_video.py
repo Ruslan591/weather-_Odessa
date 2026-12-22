@@ -99,6 +99,13 @@ def ftemp(v):
     return "0" if r == 0 else ("%+d" % r).replace("-", "−")
 
 
+def ftemp1(v):
+    """Температура со знаком и десятыми: +9,5 (целые без ,0)."""
+    v = round(v, 1)
+    s = ftemp(v) if v == int(v) else ("%+.1f" % v).replace(".", ",").replace("-", "−")
+    return s
+
+
 def hhmm(dt):
     return getattr(dt, "label", None) or dt.strftime("%H:%M")
 
@@ -298,13 +305,16 @@ class Scene:
     def s_temp(self, img, d, tl, p):
         D = self.data
         ts = D["T"]
-        vmin, vmax = nice_range(min(ts) - 0.5, max(ts) + 0.5)
+        ex = D.get("exact")   # (минимум, максимум) по максимальному и минимальному термометрам ГМЦ: могут выходить за сроки графика
+        tf = ftemp1 if D.get("tdec") else ftemp
+        vmin, vmax = nice_range(min(list(ts) + list(ex or [])) - 0.5, max(list(ts) + list(ex or [])) + 0.5)
         if "layer" not in self.cache:
             lay, dense = line_layer(ts, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, C_TEMP)
             self.cache["layer"], self.cache["dense"] = lay, dense
         lay, dense = self.cache["layer"], self.cache["dense"]
-        big = lerp(ts[0], max(ts), p)
-        self.head(d, TOPIC_LABEL["temp"], ftemp(big), "°", D.get("tsub", "максимум днём · минимум %s°") % ftemp(D.get("tmin_all", min(ts))), C_TEMP, p)
+        top = ex[1] if ex else max(ts)
+        big = lerp(ts[0], top, p)
+        self.head(d, TOPIC_LABEL["temp"], tf(big) if p > 0.97 else ftemp(big), "°", D.get("tsub", "максимум днём · минимум %s°") % tf(D.get("tmin_all", min(ts))), C_TEMP, p)
         axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
         self.bands(d, len(ts), False, tl)
         wpx = max(2, int(lay.width * p))
@@ -315,7 +325,13 @@ class Scene:
         for r, a in ((30, 40), (20, 80)):
             d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=C_TEMP + (a,))
         d.ellipse([gx - 11, gy - 11, gx + 11, gy + 11], fill=(255, 255, 255, 255))
-        if p > 0.97:                                   # подписи максимума и минимума после прорисовки
+        if ex:   # пунктир на значениях из текста
+            for val, name, dy in ((ex[1], "максимум ", -24), (ex[0], "минимум ", 26)):
+                yy = CH_Y1 - (CH_Y1 - CH_Y0) * (val - vmin) / (vmax - vmin)
+                for xx in range(int(CH_X0), int(CH_X1) - 8, 24):
+                    d.line([(xx, yy), (xx + 12, yy)], fill=(255, 255, 255, 190), width=3)
+                d.text((CH_X0 + 16, yy + dy), name + tf(val) + "°", font=F(34, True), fill=(255, 255, 255), anchor="lm")
+        if p > 0.97 and not ex:                        # подписи максимума и минимума после прорисовки
             for fn, tag in ((max, "макс"), (min, "мин")):
                 if tag == "мин" and abs(min(ts) - D.get("tmin_all", min(ts))) > 0.75:
                     continue   # минимум суток ночью, на графике его нет
@@ -324,7 +340,7 @@ class Scene:
                 py = CH_Y0 + y_at(dense, px - CH_X0)
                 px = min(max(px, CH_X0 + 40), CH_X1 - 40)
                 up = tag == "макс"
-                d.text((px, py + (-34 if up else 40)), ftemp(fn(ts)) + "°", font=F(36, True), fill=(255, 255, 255), anchor="mm")
+                d.text((px, py + (-34 if up else 40)), tf(fn(ts)) + "°", font=F(36, True), fill=(255, 255, 255), anchor="mm")
 
     # --- ветер (порывы)
     def s_wind(self, img, d, tl, p):
@@ -336,7 +352,11 @@ class Scene:
         gat = ("в " + D["gust_at"]) if D.get("gust_at") else when(D["hours"][g.index(gm)])
         peak_known = bool(D.get("gust_at")) or gshow <= gm + 0.5   # порыв из текста выше часовых максимумов: момента пика на графике нет
         vmax = max(vmax, math.ceil(gshow / 5.0) * 5)
-        self.head(d, TOPIC_LABEL["wind"], fnum(lerp(0, gshow, p)), "м/с", ("порывы до %s м/с · пик %s" % (fnum(gshow), gat)) if peak_known else ("порывы до %s м/с" % fnum(gshow)), C_WIND, p)
+        nd = 0 if abs(gshow - round(gshow)) < 0.05 else 1
+        sub = ("порывы до %s м/с · пик %s" % (fnum(gshow, nd), gat)) if peak_known else ("порывы до %s м/с" % fnum(gshow, nd))
+        if D.get("past") and D.get("gust_at"):
+            sub = "максимальный порыв за сутки · %s" % gat
+        self.head(d, TOPIC_LABEL["wind"], fnum(lerp(0, gshow, p), nd), "м/с", sub, C_WIND, p)
         axes(d, D["hours"], 0, vmax, lambda v: fnum(v), C_WIND, bars=True)
         self.bands(d, len(g), True, tl)
         n = len(g)
@@ -980,7 +1000,7 @@ class Scene:
             d.text((x0 + 30, y0 + 40), lab, font=F(32, True), fill=col + (int(255 * q),), anchor="lm")
             shown = val if not isinstance(val, (int, float)) else fnum(lerp(0, val, q), 0 if abs(val) >= 10 else 1)
             if isinstance(val, (int, float)) and lab.startswith("МАКС"):
-                shown = ftemp(lerp(0, val, q))
+                shown = ftemp1(val) if D.get("tdec") and q > 0.97 else ftemp(lerp(0, val, q))
             d.text((x0 + 30, y0 + 124), shown, font=F(92, True), fill=(255, 255, 255, int(255 * q)), anchor="lm")
             d.text((x0 + 34 + d.textlength(shown, font=F(92, True)), y0 + 140), unit, font=F(40, True), fill=col + (int(255 * q),), anchor="lm")
 
@@ -1650,7 +1670,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                 for k, pt in enumerate(pats):
                     if pt.search(s):
                         day = k + 1
-                if day != base and re.search(r"цифра дня|за сутки", s, re.I):   # после «завтра» снова про прошедший день
+                if day != base and re.search(r"цифра дня|за сутки|по частным|порыв|вчера", s, re.I):   # после «завтра» снова про прошедший день
                     day = base
                 tp = "sea" if sea_para else topic_of(s, prev if prev != "intro" else "temp")
                 if days_ok and i in sentence_only and MULTI_DAY.search(s):   # фраза про несколько дней сразу: обзор по дням, а не график одного дня
@@ -1932,7 +1952,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
 
     def day_data(k):
         return data if k == 0 or k > len(alts) else alts[k - 1]
-    if data.get("past"):   # факт дня: порыв и время пика из текста («Порывы ветра до 15 м/с, самый сильный в 12:59»)
+    if data.get("past") and "gust_all" not in data:   # факт дня: порыв и время пика из текста («Порывы ветра до 15 м/с, самый сильный в 12:59»)
         for para_ in paras_display[1:]:
             m_ = re.search(r"[Пп]орывы(?: ветра)?\s+(?:до|не выше|не более|достигали|достигали до)\s+(\d+(?:[.,]\d+)?)\s*м/с(?:[^.]*?\bв\s+(\d{1,2}:\d{2}))?", para_)
             if m_:
@@ -2339,6 +2359,51 @@ def _obs_overrides(data, ob):
     data["tiles"][3] = ("ДАВЛЕНИЕ", data["tiles"][3][1], "гПа", C_PRESS)
 
 
+def evening_exact(data, hobs, st, ln, now, gmc):
+    """Вечерние панели: те же значения, что в тексте (десятые, порыв в своём часе, плитка максимума по ГМЦ)."""
+    import weather_tg_issue as iss
+    data["tdec"] = True
+    data["tsub"] = "по городу: максимум · минимум %s°"
+    data["chips"][0] = ("temp", "Максимум", ftemp1(max(data["T"])) + "°")
+    t0 = ln.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    gx = iss.station_extreme(st, "gust", t0, now + timedelta(minutes=1), max)   # тот же отбор, что и в тексте
+    if gx:
+        at = gx[2].astimezone(ln.tzinfo)
+        for i, h in enumerate(hobs):
+            if h["dt"].hour == at.hour:
+                data["G"][i] = gx[0]   # часовой фильтр одиночных выбросов мог срезать суточный максимум
+        data["gust_all"], data["gust_at"] = gx[0], at.strftime("%H:%M")
+    hi = (gmc or {}).get("tmax")
+    data["tiles"][0] = ("МАКС. ТЕМПЕРАТУРА", round(hi if hi is not None else max(data["T"]), 1), "°", C_TEMP)
+
+
+def gmc_alt(gmc, ln, extra, data, head, dstr):
+    """График метеостанции ГМЦ за сегодня (по срокам, между ними по прямой) с отметками минимума и максимума. -> dict или None."""
+    if not gmc or gmc.get("tmin") is None or gmc.get("tmax") is None:
+        return None
+    ser = [(t.astimezone(ln.tzinfo), v) for t, v in gmc.get("series") or []]
+    sel = []
+    for h in range(0, 24):
+        t = ln.replace(hour=h, minute=0, second=0, microsecond=0)
+        a = [x for x in ser if x[0] <= t]
+        b = [x for x in ser if x[0] >= t]
+        if not a or not b:
+            continue
+        (ta, va), (tb, vb) = a[-1], b[0]
+        v = va if tb == ta else va + (vb - va) * (t - ta).total_seconds() / (tb - ta).total_seconds()
+        sel.append({"dt": t, "T": v, "P": None, "W": 0.0, "G": 0.0, "R": 0.0})
+    if len(sel) < 6:
+        return None
+    for h in sel:
+        h["P"] = 1013.0
+    alt = facts_from(sel, extra, None, head, dstr)
+    chips = list(data["chips"])
+    chips[0] = ("temp", "Максимум", ftemp1(gmc["tmax"]) + "°")
+    alt.update({"span": _day_label("МЕТЕОСТАНЦИЯ ГМЦ", sel[0]["dt"], sel[-1]["dt"]), "exact": (gmc["tmin"], gmc["tmax"]), "tdec": True, "past": True,
+                "tsub": "максимум днём · минимум ночью %s°", "tmin_all": gmc["tmin"], "label": data.get("label"), "chips": chips})
+    return alt
+
+
 def _day_label(prefix, a, b=None):
     return "%s %02d:00–%02d:00" % (prefix, a.hour, (b or a).hour)
 
@@ -2383,6 +2448,7 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         ob = parts.get("obs") or {}
         data.update({"label": "ВЕЧЕРНИЕ ИТОГИ", "past": True, "span": _day_label("ФАКТ", hobs[0]["dt"], hobs[-1]["dt"])})
         _obs_overrides(data, ob)
+        evening_exact(data, hobs, st, ln, now, parts.get("gmc"))
         if hours:   # завтра: прогноз Ансамбля, сцены со словом «завтра»
             tom = (ln + timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
             a, b = tom.replace(hour=7), tom.replace(hour=23)
@@ -2392,6 +2458,13 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
                 alt["span"] = _day_label("ЗАВТРА", hday[0]["dt"], hday[-1]["dt"])
                 data["alts"] = [alt]
                 data["day_pats"] = [r"завтра|на следующ"]
+        g_alt = gmc_alt(parts.get("gmc"), ln, extra, data, head, dstr)
+        if g_alt:   # фразы про метеостанцию показывают её график, а не городской
+            al_ = list(data.get("alts") or [])
+            pats_ = list(data.get("day_pats") or [])
+            if not al_:
+                al_, pats_ = [data], [r"(?!)"]
+            data["alts"], data["day_pats"] = al_ + [g_alt], pats_ + [r"метеостанци|ГМЦ"]
     elif kind in REVIEW_TITLES:
         if now is None:
             now = ln.astimezone(timezone.utc)
