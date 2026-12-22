@@ -305,15 +305,14 @@ class Scene:
     def s_temp(self, img, d, tl, p):
         D = self.data
         ts = D["T"]
-        ex = D.get("exact")   # (минимум, максимум) по максимальному и минимальному термометрам ГМЦ: могут выходить за сроки графика
+        marks = D.get("marks")   # (час максимума, час минимума): подписи метеостанции ставятся в эти точки ряда
         tf = ftemp1 if D.get("tdec") else ftemp
-        vmin, vmax = nice_range(min(list(ts) + list(ex or [])) - 0.5, max(list(ts) + list(ex or [])) + 0.5)
+        vmin, vmax = nice_range(min(ts) - 0.5, max(ts) + 0.5)
         if "layer" not in self.cache:
             lay, dense = line_layer(ts, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, C_TEMP)
             self.cache["layer"], self.cache["dense"] = lay, dense
         lay, dense = self.cache["layer"], self.cache["dense"]
-        top = ex[1] if ex else max(ts)
-        big = lerp(ts[0], top, p)
+        big = lerp(ts[0], max(ts), p)
         self.head(d, TOPIC_LABEL["temp"], tf(big) if p > 0.97 else ftemp(big), "°", D.get("tsub", "максимум днём · минимум %s°") % tf(D.get("tmin_all", min(ts))), C_TEMP, p)
         axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
         self.bands(d, len(ts), False, tl)
@@ -325,22 +324,16 @@ class Scene:
         for r, a in ((30, 40), (20, 80)):
             d.ellipse([gx - r, gy - r, gx + r, gy + r], fill=C_TEMP + (a,))
         d.ellipse([gx - 11, gy - 11, gx + 11, gy + 11], fill=(255, 255, 255, 255))
-        if ex:   # пунктир на значениях из текста
-            for val, name, dy in ((ex[1], "максимум ", -24), (ex[0], "минимум ", 26)):
-                yy = CH_Y1 - (CH_Y1 - CH_Y0) * (val - vmin) / (vmax - vmin)
-                for xx in range(int(CH_X0), int(CH_X1) - 8, 24):
-                    d.line([(xx, yy), (xx + 12, yy)], fill=(255, 255, 255, 190), width=3)
-                d.text((CH_X0 + 16, yy + dy), name + tf(val) + "°", font=F(34, True), fill=(255, 255, 255), anchor="lm")
-        if p > 0.97 and not ex:                        # подписи максимума и минимума после прорисовки
+        if p > 0.97:                                   # подписи максимума и минимума после прорисовки
             for fn, tag in ((max, "макс"), (min, "мин")):
-                if tag == "мин" and abs(min(ts) - D.get("tmin_all", min(ts))) > 0.75:
+                if not marks and tag == "мин" and abs(min(ts) - D.get("tmin_all", min(ts))) > 0.75:
                     continue   # минимум суток ночью, на графике его нет
-                i = ts.index(fn(ts))
+                i = marks[0 if tag == "макс" else 1] if marks else ts.index(fn(ts))
                 px = CH_X0 + (CH_X1 - CH_X0) * i / (len(ts) - 1)
                 py = CH_Y0 + y_at(dense, px - CH_X0)
                 px = min(max(px, CH_X0 + 40), CH_X1 - 40)
                 up = tag == "макс"
-                d.text((px, py + (-34 if up else 40)), tf(fn(ts)) + "°", font=F(36, True), fill=(255, 255, 255), anchor="mm")
+                d.text((px, py + (-34 if up else 40)), tf(ts[i]) + "°", font=F(36, True), fill=(255, 255, 255), anchor="mm")
 
     # --- ветер (порывы)
     def s_wind(self, img, d, tl, p):
@@ -2396,10 +2389,22 @@ def gmc_alt(gmc, ln, extra, data, head, dstr):
         return None
     for h in sel:
         h["P"] = 1013.0
+    # максимальный и минимальный термометры дают значения между сроками: вписываем их в ряд (днём и ночью), соседние часы подтягиваем плавно
+    marks = []
+    for target, hrs_, pick_ in ((gmc["tmax"], range(8, 21), max), (gmc["tmin"], range(0, 9), min)):
+        idx = [i for i, h in enumerate(sel) if h["dt"].hour in hrs_]
+        if not idx:
+            return None
+        k = pick_(idx, key=lambda i: sel[i]["T"])
+        d_ = target - sel[k]["T"]
+        for i in range(max(0, k - 2), min(len(sel), k + 3)):
+            sel[i]["T"] += d_ * (1 - abs(i - k) / 3.0)
+        sel[k]["T"] = target
+        marks.append(k)
     alt = facts_from(sel, extra, None, head, dstr)
     chips = list(data["chips"])
     chips[0] = ("temp", "Максимум", ftemp1(gmc["tmax"]) + "°")
-    alt.update({"span": _day_label("МЕТЕОСТАНЦИЯ ГМЦ", sel[0]["dt"], sel[-1]["dt"]), "exact": (gmc["tmin"], gmc["tmax"]), "tdec": True, "past": True,
+    alt.update({"span": _day_label("ГИДРОМЕТЦЕНТР", sel[0]["dt"], sel[-1]["dt"]), "marks": marks, "tdec": True, "past": True,
                 "tsub": "максимум днём · минимум ночью %s°", "tmin_all": gmc["tmin"], "label": data.get("label"), "chips": chips})
     return alt
 
