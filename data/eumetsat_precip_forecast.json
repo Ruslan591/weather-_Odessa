@@ -1,31 +1,60 @@
 {
-  "timestamp": "2026-12-22T03:22:40Z",
+  "timestamp": "2026-12-22T03:42:05Z",
   "current_state": "precip",
   "target_type": "clearing",
-  "distance_km_now": 13.4,
-  "bearing_deg": 55.0,
-  "compass": "СВ",
-  "speed_kmh": 78.5,
-  "direction_compass": "С",
-  "cpa_km": 13.4,
+  "distance_km_now": 7.7,
+  "bearing_deg": 356.0,
+  "compass": "С",
+  "speed_kmh": 50.2,
+  "direction_compass": "СВ",
+  "cpa_km": 7.7,
   "eta_min": 0.0,
-  "blob_area_km2": 113731.0,
+  "blob_area_km2": 101.0,
   "verdict": "уже у города",
   "approaching": false,
   "frame_pairs_used": 3,
   "method_note": "Скорость усреднена по 4 кадрам msg_fes:h60b (шаг 15 мин, phase correlation). Presence = непрозрачный пиксель. Край ищется только среди связных областей >= 40px (~53км²). Линейная экстраполяция, годится на ~1 час.",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
+    "confirmed": false,
+    "target_id": 0,
+    "target_area_km2": 250.8,
+    "roi_precip_fraction": 0.0,
+    "verdict": "Осадков из этой конкретной массы не наблюдается (сухое облако либо осадки не достигают земли)"
   },
   "system_analysis": {
     "available": true,
-    "target_id": 0,
-    "area_km2": 300.2,
+    "target_id": 2,
+    "area_km2": 6671.5,
     "roi_precip_fraction": 0.0,
     "has_precip": false
   },
   "system_analysis_all": [
+    {
+      "target_id": 2,
+      "available": true,
+      "roi_precip_fraction": 0.0,
+      "has_precip": false
+    },
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_precip_fraction": 0.0,
+      "has_precip": false
+    },
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_precip_fraction": 0.0,
+      "has_precip": false
+    },
+    {
+      "target_id": 6,
+      "available": true,
+      "roi_precip_fraction": 0.0,
+      "has_precip": false
+    }
+  ],
+  "local_analysis_all": [
     {
       "target_id": 0,
       "available": true,
@@ -39,17 +68,10 @@
       "has_precip": false
     },
     {
-      "target_id": 2,
-      "available": true,
-      "roi_precip_fraction": 0.0,
-      "has_precip": false
-    },
-    {
-      "target_id": 3,
+      "target_id": 5,
       "available": true,
       "roi_precip_fraction": 0.0,
       "has_precip": false
     }
-  ],
-  "local_analysis_all": []
+  ]
 }
