@@ -12,88 +12,110 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 72.4,
+  "speed_kmh": 74.6,
   "direction_compass": "СВ",
   "bearing_deg": 56.4,
   "frame_pairs_used": 5,
-  "acceleration_kmh": -12.0,
-  "turning_deg": 0.8,
-  "acceleration_verdict": "замедляется",
+  "acceleration_kmh": -3.4,
+  "turning_deg": 0.2,
+  "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 29.0,
-      "bearing_deg": 58.0,
+      "distance_km": 35.3,
+      "bearing_deg": 57.0,
       "compass": "СВ"
     },
     "60min": {
-      "distance_km": 50.9,
-      "bearing_deg": 58.0,
+      "distance_km": 68.4,
+      "bearing_deg": 57.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 73.2,
-      "bearing_deg": 61.0,
+      "distance_km": 128.6,
+      "bearing_deg": 57.0,
       "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
-    0.399,
+    0.4,
     0.489,
     0.564,
-    0.675,
+    0.674,
     0.758,
-    0.838
+    0.839
   ],
   "area_trend_delta": 0.44,
   "area_trend_verdict": "растёт",
   "mean_brightness_over_time": [
-    178.0,
+    178.1,
     184.2,
     188.1,
     192.8,
     196.8,
     200.9
   ],
-  "brightness_trend_delta": 22.9,
+  "brightness_trend_delta": 22.8,
   "station_state": "cloud",
   "station_area_fraction": 1.0,
   "cloud_mass_distance_km": 41.8,
   "cloud_mass_bearing_deg": 316.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 167,
+  "cloud_mass_area_km2": 173,
   "cloud_mass_contrast_sigma": 0.95,
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
+    "confirmed": false,
+    "target_id": 0,
+    "target_area_km2": 250.8,
+    "roi_contrast_sigma": -1.66,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
-      "target_id": 0,
-      "available": true,
-      "roi_contrast_sigma": -1.61,
-      "confirmed": false
-    },
-    {
-      "target_id": 1,
-      "available": true,
-      "roi_contrast_sigma": -1.73,
-      "confirmed": false
-    },
-    {
       "target_id": 2,
       "available": true,
-      "roi_contrast_sigma": -1.56,
+      "roi_contrast_sigma": -1.77,
       "confirmed": false
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_contrast_sigma": -1.6,
+      "roi_contrast_sigma": -1.81,
+      "confirmed": false
+    },
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_contrast_sigma": -1.69,
+      "confirmed": false
+    },
+    {
+      "target_id": 6,
+      "available": true,
+      "roi_contrast_sigma": -1.7,
       "confirmed": false
     }
   ],
-  "local_analysis_all": [],
+  "local_analysis_all": [
+    {
+      "target_id": 0,
+      "available": true,
+      "roi_contrast_sigma": -1.66,
+      "confirmed": false
+    },
+    {
+      "target_id": 1,
+      "available": true,
+      "roi_contrast_sigma": -1.66,
+      "confirmed": false
+    },
+    {
+      "target_id": 5,
+      "available": true,
+      "roi_contrast_sigma": -1.71,
+      "confirmed": false
+    }
+  ],
   "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
 }
