@@ -428,6 +428,10 @@ class Scene:
             self.head(d, TOPIC_LABEL["rain"], "<0,5", "мм", "осадки идут · за ближайшие %d ч" % len(r), C_RAIN, p)
             self.precip(d, tl, now_kind)
             return
+        if not wet and D.get("expect") and max(r) > 0:   # предупреждение о слабых осадках: не писать «0 мм»
+            self.head(d, TOPIC_LABEL["rain"], "<0,5", "мм", "ожидаются слабые осадки", C_RAIN, p)
+            self.precip(d, tl, D.get("precip_kind", "rain"))
+            return
         daily = bool(getattr(D["hours"][0], "label", None)) and D.get("per") == "период"   # обзоры по дням: столбик = сутки, значение = максимум по прогнозам («до 11 мм»)
         if wet and daily:
             mx = max(r)
@@ -2337,6 +2341,23 @@ def _day_label(prefix, a, b=None):
     return "%s %02d:00–%02d:00" % (prefix, a.hour, (b or a).hour)
 
 
+def rain_alt(hours, ln, extra, head, dstr, b):
+    """Данные графика для предупреждения об осадках, если они выходят за окно остальных графиков (b): часы вокруг самого эпизода.
+    22.12: дождь с 23:00, а на экране было окно 11:00-23:00 и «0 мм, осадков не ожидается». -> dict или None."""
+    import weather_tg_channel as ch
+    ro = ch.rain_outlook(hours, ln)
+    if not ro or ro["end"] <= b:
+        return None
+    wa = max(ln.replace(minute=0, second=0, microsecond=0), ro["start"] - timedelta(hours=3))
+    wb = max(ro["end"] + timedelta(hours=2), wa + timedelta(hours=8))
+    sel = [dict(h, dt=h["dt"].astimezone(ln.tzinfo)) for h in hours if wa <= h["dt"] <= wb and h["T"] is not None]
+    if len(sel) < 6:
+        return None
+    alt = facts_from(sel, extra, None, head, dstr)
+    alt.update({"per": "период", "expect": True, "label": "СВОДКА"})
+    return alt
+
+
 def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, now=None):
     """Данные для панели и абзацы (на экран и для озвучки) по готовому тексту выпуска.
     morning: панели по прогнозу на сегодня. evening: сегодняшние панели по фактическим данным станций, «завтра» по прогнозу."""
@@ -2407,6 +2428,16 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
     if len(shown) != len(spoken):
         log("видео: абзацы текста и озвучки не совпали (%d и %d): показываю озвучиваемый текст" % (len(shown), len(spoken)))
         shown = [re.sub(r"\s+", " ", p) for p in spoken]
+    if kind == "radio":
+        try:
+            for i, sp in enumerate(spoken):
+                if sp.startswith("Обратите внимание") and re.search(r"дожд|снег|осадк", sp):
+                    alt = rain_alt(hours, ln, extra, head, dstr, ln.replace(minute=0, second=0, microsecond=0) + timedelta(hours=12))
+                    if alt:
+                        data["alts"], data["day_paras"] = [alt], {i: 1}
+                    break
+        except Exception as e:
+            log("видео: график для предупреждения об осадках не построен (%s: %s)" % (type(e).__name__, str(e)[:100]))
     return shown, spoken, data
 
 
