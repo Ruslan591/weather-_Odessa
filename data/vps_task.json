@@ -1,1 +1,1 @@
-{"task_id": "skc-1797929349", "cmd": "cat /tmp/rs/squeeze.txt | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 120}
+{"task_id": "skc-1797929917", "cmd": "mkdir -p /tmp/xs && cd /tmp/xs && df -h /tmp | tail -1 && curl -fsS https://raw.githubusercontent.com/ruslan591/weather-_Odessa/13d4129e44bc5a0bbcd9ff1dd673056ef4bc39cc/scripts/xs_momentum.py -o xs.py && { nohup nice -n 10 /opt/trading-bot/venv/bin/python -u xs.py > out.txt 2>&1 & } ; sleep 100; cat out.txt", "timeout": 160}
