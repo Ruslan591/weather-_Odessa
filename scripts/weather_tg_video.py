@@ -1293,6 +1293,15 @@ def _syl(x):
     return sum(1 for c in x if c in _VOWELS)
 
 
+def asr_times(audio, paras, log=print):
+    try:
+        import weather_tg_asr
+        return weather_tg_asr.word_times(audio, paras, log)
+    except Exception as e:
+        log("видео: модуль распознавания недоступен (%s)" % e)
+        return None
+
+
 def detect_silences(voice, noise="-32dB", d=0.09):
     r = subprocess.run(["ffmpeg", "-i", voice, "-af", "silencedetect=noise=%s:d=%s" % (noise, d), "-f", "null", "-"], capture_output=True, text=True)
     st = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", r.stderr)]
@@ -1392,7 +1401,10 @@ class Speech:
     def __init__(self, voice, ptimes, spoken, log=print):
         self.sils = detect_silences(voice)
         self.words = []   # по абзацам: [(char_start, key, t_start, t_end)]
-        for i, sp in enumerate(spoken):
+        real = asr_times(voice, spoken, log)   # реальное время слов по распознаванию; нет: расчёт по паузам и слогам ниже
+        if real:
+            self.words = real[0]
+        for i, sp in enumerate([] if real else spoken):
             a, b = ptimes[i]
             sp = re.sub(r"\.{2,}|…", lambda m_: " " * len(m_.group(0)), sp)   # «плюс пять...плюс шесть»: диапазон читается без паузы, это не граница предложения (позиции знаков те же)
             tl = _para_clause_times(sp, a, b, self.sils)
@@ -1709,6 +1721,10 @@ def probe(path):
 def align_paragraphs(audio, paras, log=print):
     """Одна озвучка на весь пост (меньше запросов к Gemini): границы абзацев ищем по паузам в звуке.
     Ожидаемое время границы считаем по числу знаков и прикрепляем к ближайшей паузе от 0,3 с."""
+    real = asr_times(audio, paras, log)
+    if real:
+        log("видео: границы абзацев по словам: %s" % ", ".join("%.1f" % sum(real[1][:i]) for i in range(1, len(real[1]))))
+        return list(real[1])
     total = probe(audio)
     r = subprocess.run(["ffmpeg", "-i", audio, "-af", "silencedetect=noise=-32dB:d=0.25", "-f", "null", "-"], capture_output=True, text=True)
     st = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", r.stderr)]
