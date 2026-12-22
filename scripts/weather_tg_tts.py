@@ -173,9 +173,15 @@ def edge_tts(text, log):
     raise RuntimeError("Edge TTS: %s" % last)
 
 
+# ударения, которые голос ставит неверно (знак ударения идёт только в озвучку, на экране и в постах текст прежний)
+STRESS = [("Котовск", "Кото\u0301вск")]
+
+
 def synthesize(text, log, engine=None, rng=None):
     """-> (mp3, движок, голос) или None."""
     rng = rng or random
+    for a, b in STRESS:
+        text = text.replace(a, b)
     errs = []
     if engine in (None, "gemini") and not ai.env_flag("CHANNEL_TTS_GEMINI_OFF"):
         bu = ai.blocked_until(GEMINI_BLOCK)
