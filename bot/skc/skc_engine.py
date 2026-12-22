@@ -19,7 +19,9 @@ TF = "30m"; TM = 1800000
 DEF = {"start": 25.0, "stake": 6.0, "lev": 5, "slot_eq": 2.0, "min_slots": 3, "max_side": 2, "one_sym": True, "grow": True, "rcap": 1.0, "min_buf": 1.1,
        "tp_r": 2.0, "be_r": 1.0, "lock_r": 0.7, "trail_atr": 1.5, "hold_bars": 96, "min_risk_pct": 0.5,
        "fee_in": 0.02, "fee_tp": 0.02, "fee_sl": 0.05, "slip": 0.02, "lag_ms": 5000, "skip_syms": ["BTC", "LINK", "LTC"], "id0": 700000,
-       "stop_mode": "lvl", "stop_atr": 1.0, "tp_mode": "near", "tp_floor_r": 0.5}
+       "stop_mode": "lvl", "stop_atr": 1.0, "tp_mode": "near", "tp_floor_r": 0.5,
+       # фильтры входа и режим БУ (значения по умолчанию = выключено, проверяются scripts/skc_gate_study.py)
+       "gate_htf": False, "gate_knife_atr": 0.0, "gate_knife_bars": 12, "gate_room_r": 0.0, "be_mode": "touch"}
 
 
 def cfg():
@@ -86,7 +88,8 @@ def manage_bar(S, cs, C, sym, t, o, h, l, c, k):
         if (sd > 0 and h[k] >= p["tp"]) or (sd < 0 and l[k] <= p["tp"]):
             close_pos(S, cs, p, p["tp"], t[k] + TM, "target", C); continue
         if not p["armed"]:
-            if (sd > 0 and h[k] >= p["fp"] + C["be_r"] * R0) or (sd < 0 and l[k] <= p["fp"] - C["be_r"] * R0):
+            hit = c[k] if C.get("be_mode") == "close" else (h[k] if sd > 0 else l[k])   # close: БУ только по закрытию свечи за порогом
+            if sd * (hit - (p["fp"] + sd * C["be_r"] * R0)) >= 0:
                 p["armed"] = True; lk = p["fp"] + sd * C["lock_r"] * R0; p["stop"] = max(p["stop"], lk) if sd > 0 else min(p["stop"], lk)
                 p["ext"] = float(h[k] if sd > 0 else l[k]); p["ev"].append({"t": int(t[k]), "k": "be", "new": float(p["stop"])})
         else:
@@ -125,6 +128,27 @@ def plan(sg, ds, C):
     return float(st), float(en + d * dist)
 
 
+def features(sg, c):
+    """Контекст на свече сигнала: trend = +1 по тренду, -1 против, 0 неясно (цена и наклон EMA200 30m за 24 свечи);
+    against = ход цены против сделки за gate_knife_bars свечей, в ATR."""
+    d = sg["dir"]; a = sg["atr"]; k = 2.0 / 201; e = float(c[0]); es = [e]
+    for x in c[1:]:
+        e += k * (float(x) - e); es.append(e)
+    px = 1 if c[-1] > es[-1] else -1
+    sl = 1 if es[-1] > es[-25] else -1
+    trend = (1 if px == d else -1) if px == sl else 0
+    n = int(cfg().get("gate_knife_bars", 12))
+    return {"trend": trend, "against": float(-d * (c[-1] - c[-1 - n]) / a) if a > 0 else 0.0}
+
+
+def gate(sg, ft, tp, st, C):
+    """Причина отказа от входа или None."""
+    if C.get("gate_htf") and ft["trend"] < 0: return "htf"
+    if C.get("gate_knife_atr", 0) > 0 and ft["against"] > C["gate_knife_atr"]: return "knife"
+    if C.get("gate_room_r", 0) > 0 and abs(tp - sg["entry"]) < C["gate_room_r"] * abs(sg["entry"] - st): return "room"
+    return None
+
+
 def step(S, C, sym, now):
     cs = S["coins"].setdefault(sym, {"last": 0, "pend": [], "open": [], "seen": {}})
     exp_ = (now - C["lag_ms"]) // TM * TM - TM
@@ -147,6 +171,8 @@ def step(S, C, sym, now):
         if pl is None: continue
         st, tp = pl
         if abs(sg["entry"] - st) / sg["entry"] * 100.0 < C["min_risk_pct"]: continue
+        why = gate(sg, features(sg, c), tp, st, C)
+        if why: print("gate", sym, sg["sc"], why, flush=True); continue
         S["seq"] += 1
         cs["pend"].append({"id": C["id0"] + S["seq"], "key": sg["key"], "sym": sym, "sc": sg["sc"], "dir": sg["dir"], "entry": sg["entry"], "stop": st, "tp": tp, "tgt": sg["tgt"],
                            "atr": sg["atr"], "planR": sg["planR"], "t_sig": int(t[i]), "status": "pend", "sk": snap})
