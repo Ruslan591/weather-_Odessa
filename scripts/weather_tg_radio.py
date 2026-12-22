@@ -1334,7 +1334,12 @@ def tts_text(text):
 
     def time_sub(m):
         h, mi = int(m.group(1)), int(m.group(2))
-        gen = prev_word(m.string, m.start()) in _GEN_PREV
+        pw = prev_word(m.string, m.start())
+        gen = pw in _GEN_PREV
+        if mi == 0 and h == 1:   # не «с одного до двух», «до одного часа»: в эфире «с часа ночи», «до часа ночи» (22.12)
+            return "часа ночи" if gen else "часу ночи" if pw == "к" else "час ночи"
+        if mi == 0 and h == 0:
+            return "полуночи" if gen or pw == "к" else "полночь"
         hw = words(h, gen, False) + (" часа" if gen and h % 10 == 1 and h % 100 != 11 else " часов") if gen else words(h, False, False) + " " + (
             "час" if h % 10 == 1 and h % 100 != 11 else "часа" if 2 <= h % 10 <= 4 and not 11 <= h % 100 <= 14 else "часов")
         if mi == 0:
