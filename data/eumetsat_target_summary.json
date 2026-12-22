@@ -1,46 +1,22 @@
 {
-  "timestamp": "2026-12-22T12:23:02Z",
-  "status": "ok",
+  "timestamp": "2026-12-22T12:27:26Z",
+  "status": "suppressed_known_false_positive",
   "cloud_forecast_timestamp": "2026-12-22T12:00:00.000Z",
-  "target_id": 0,
-  "target_area_km2": 133.4,
-  "target_distance_km": 175.6,
-  "target_bearing_deg": 39.0,
-  "target_compass": "СВ",
+  "suppressed_target": {
+    "signature": "110_135",
+    "area_km2": 133.4,
+    "distance_km": 175.6,
+    "bearing_deg": 39.0,
+    "compass": "СВ",
+    "not_confirmed_streak": 4,
+    "total_not_confirmed": 4,
+    "excluded_since": "2026-12-22T12:23:02Z"
+  },
   "system": null,
   "local_candidates": [],
   "local_suppressed_count": 1,
   "system_candidates": [],
   "system_suppressed_count": 0,
-  "frontal_tracks": [],
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-22T12:00:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-22T12:00:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-22T12:17:08Z"
-      }
-    },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 2,
-    "consensus": "not_confirmed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": null,
-      "timestamp": "2026-12-22T12:17:52Z"
-    },
-    "lightning_forecast": {
-      "confirmed": null,
-      "timestamp": "2026-12-22T12:17:54Z"
-    }
-  },
-  "verdict": "CLM отметил цель в 176км СВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание."
+  "verdict": "Известный шумовой объект в 176км СВ (~133км²) — подавлено (не подтверждался 4 раз подряд).",
+  "frontal_tracks": []
 }
