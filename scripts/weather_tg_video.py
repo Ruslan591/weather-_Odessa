@@ -1650,6 +1650,8 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                 for k, pt in enumerate(pats):
                     if pt.search(s):
                         day = k + 1
+                if day != base and re.search(r"цифра дня|за сутки", s, re.I):   # после «завтра» снова про прошедший день
+                    day = base
                 tp = "sea" if sea_para else topic_of(s, prev if prev != "intro" else "temp")
                 if days_ok and i in sentence_only and MULTI_DAY.search(s):   # фраза про несколько дней сразу: обзор по дням, а не график одного дня
                     tp, day = "days", 0
@@ -2274,7 +2276,7 @@ def review_data(kind, headline, now, hours, extra, log, st=None):
     return data
 
 
-def obs_hours(st, ln, now, parts):
+def obs_hours(st, ln, now, parts, first=7):
     """Фактические часы вечернего выпуска: 07:00..последний полный час (Киев) -> [{dt,T,P,W,G,R}].
     Температура и давление: медиана станций в 10-минутных корзинах (как в тексте), порывы: максимум по станциям за час,
     осадки: по часам, «второй по величине» прирост суммы среди станций (дождь подтверждён минимум двумя датчиками)."""
@@ -2305,7 +2307,7 @@ def obs_hours(st, ln, now, parts):
         return dif[1] if len(dif) >= 2 else 0.0
     last = min(ln.hour, 21)
     out = []
-    for h in range(7, last + 1):
+    for h in range(first, last + 1):
         dt = ln.replace(hour=h, minute=0, second=0, microsecond=0)
         ta = dt.astimezone(timezone.utc)
         tb = ta + timedelta(hours=1)
@@ -2326,7 +2328,7 @@ def _obs_overrides(data, ob):
         data["tmin_all"] = ob["tmin"]
     if ob.get("gust") is not None:
         data["tiles"][1] = ("ПОРЫВЫ ДО", round(ob["gust"]), "м/с", C_WIND)
-        data["chips"][1] = ("wind", "Порывы", fnum(ob["gust"]) + " м/с")
+        data["chips"][1] = ("wind", "Порывы", fnum(ob["gust"], 0 if ob["gust"] == int(ob["gust"]) else 1) + " м/с")
     if ob.get("rain") is not None:
         r_ = ob["rain"]
         data["tiles"][2] = ("ОСАДКИ", round(r_, 1) if r_ >= 0.5 else "нет", "мм" if r_ >= 0.5 else "", C_RAIN)
@@ -2374,7 +2376,7 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
     if kind == "evening":
         if st is None or now is None:
             raise RuntimeError("для вечернего видео нужны наблюдения станций")
-        hobs = obs_hours(st, ln, now, parts)
+        hobs = obs_hours(st, ln, now, parts, first=0)   # сутки целиком: ночной минимум и ночные порывы видны на графиках
         if len(hobs) < 6:
             raise RuntimeError("мало фактических часов для графиков (%d)" % len(hobs))
         data = facts_from(hobs, extra, {"sky": None}, head, dstr)
