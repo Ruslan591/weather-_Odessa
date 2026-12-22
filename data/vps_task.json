@@ -1,1 +1,1 @@
-{"task_id": "tg-sync-1797930775", "cmd": "{ cd /opt/weather-tg; ls *.log *.jsonl video_fixtures | head -60; wc -l run.log; grep -nE '20:0|18:0[0-9]' run.log | tail -30; tail -5 run.log ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "tg-sync-1797930791", "cmd": "{ cd /opt/weather-tg; sed -n '5988,6000p' run.log; echo ----; wc -l video_job.log; grep -n -B1 -A40 '2026-12-21 20:2' video_job.log | head -90; echo ----; ls -la video_fixtures/auto_20261221_2020_radio video_fixtures/auto_20261221_1720_radio ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
