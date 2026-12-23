@@ -2374,33 +2374,29 @@ def gmc_alt(gmc, ln, extra, data, head, dstr):
     """График метеостанции ГМЦ за сегодня (по срокам, между ними по прямой) с отметками минимума и максимума. -> dict или None."""
     if not gmc or gmc.get("tmin") is None or gmc.get("tmax") is None:
         return None
-    ser = [(t.astimezone(ln.tzinfo), v) for t, v in gmc.get("series") or []]
-    sel = []
-    for h in range(0, 24):
-        t = ln.replace(hour=h, minute=0, second=0, microsecond=0)
-        a = [x for x in ser if x[0] <= t]
-        b = [x for x in ser if x[0] >= t]
-        if not a or not b:
-            continue
-        (ta, va), (tb, vb) = a[-1], b[0]
-        v = va if tb == ta else va + (vb - va) * (t - ta).total_seconds() / (tb - ta).total_seconds()
-        sel.append({"dt": t, "T": v, "P": None, "W": 0.0, "G": 0.0, "R": 0.0})
-    if len(sel) < 6:
+    day0 = ln.replace(hour=0, minute=0, second=0, microsecond=0)
+    ser = sorted(((t.astimezone(ln.tzinfo) - day0).total_seconds() / 3600.0, v) for t, v in gmc.get("series") or [])
+    if len(ser) < 4:
         return None
-    for h in sel:
-        h["P"] = 1013.0
-    # максимальный и минимальный термометры дают значения между сроками: вписываем их в ряд (днём и ночью), соседние часы подтягиваем плавно
-    marks = []
-    for target, hrs_, pick_ in ((gmc["tmax"], range(8, 21), max), (gmc["tmin"], range(0, 9), min)):
-        idx = [i for i, h in enumerate(sel) if h["dt"].hour in hrs_]
-        if not idx:
+    hrs = list(range(0, int(min(23, ser[-1][0])) + 1))
+    if len(hrs) < 6 or ser[0][0] > 0:
+        return None
+    # максимальный и минимальный термометры дают значения между сроками: ставим их опорными точками рядом с самым тёплым
+    # (днём) и самым холодным (ночью) сроком, кривую ведём плавно без выбросов (PCHIP), в опорных точках она округлая
+    pts, marks = dict(ser), []
+    for target, lo_, hi_, pick_ in ((gmc["tmax"], 8, 20, max), (gmc["tmin"], 0, 8, min)):
+        cand = [x for x in ser if lo_ <= x[0] <= hi_]
+        if not cand:
             return None
-        k = pick_(idx, key=lambda i: sel[i]["T"])
-        d_ = target - sel[k]["T"]
-        for i in range(max(0, k - 2), min(len(sel), k + 3)):
-            sel[i]["T"] += d_ * (1 - abs(i - k) / 3.0)
-        sel[k]["T"] = target
+        k = int(round(pick_(cand, key=lambda x: x[1])[0]))
+        for t_ in [t_ for t_ in pts if abs(t_ - k) < 1.5]:
+            del pts[t_]
+        pts[float(k)] = target
         marks.append(k)
+    xs = sorted(pts)
+    from scipy.interpolate import PchipInterpolator
+    curve = PchipInterpolator(xs, [pts[x] for x in xs])
+    sel = [{"dt": day0 + timedelta(hours=h), "T": float(curve(h)), "P": 1013.0, "W": 0.0, "G": 0.0, "R": 0.0} for h in hrs]
     alt = facts_from(sel, extra, None, head, dstr)
     chips = list(data["chips"])
     chips[0] = ("temp", "Максимум", ftemp1(gmc["tmax"]) + "°")
