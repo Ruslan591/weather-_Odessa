@@ -59,6 +59,17 @@ def upd(db, sid, **kw):
     db.execute("update trades set %s where sid=?" % ",".join(k + "=?" for k in kw), list(kw.values()) + [sid]); db.commit()
 
 
+def protect(db, sid, acc, deal):
+    sym, sl, tp = db.execute("select sym,stop,take from trades where sid=?", (sid,)).fetchone()
+    tk = 0.001 if sym.endswith("JPY") else 0.00001
+    st, r = call("PUT", "/api/v1/accounts/%s/deals/%s" % (acc, deal), {"stop_loss": F.rnd(sl, tk), "take_profit": F.rnd(tp, tk)})
+    ok = st == 200 and isinstance(r, dict) and r.get("code") == "ok"
+    log("protect", sym, deal, st, str(r)[:150])
+    if not ok:
+        st2, r2 = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, deal))
+        upd(db, sid, err="stop not set (%s), close: %s" % (str(r)[:80], st2))
+
+
 def sync_broker(db):
     now = int(time.time())
     for prov, acc in ACCS.items():
@@ -82,7 +93,7 @@ def sync_broker(db):
                     continue
                 cand = [x for x in deals.values() if x.get("ticker") == sym and x.get("side") in (side, None) and x["id"] not in used]
                 if cand:
-                    x = cand[-1]; used.add(x["id"]); upd(db, sid, state="open", deal_id=x["id"], fill=x.get("open_price"), t_in=now)
+                    x = cand[-1]; used.add(x["id"]); upd(db, sid, state="open", deal_id=x["id"], fill=x.get("open_price"), t_in=now); protect(db, sid, acc, x["id"])
                 elif now - t > 120: upd(db, sid, state="canceled")
             elif did in deals and deals[did].get("status") == "closed":
                 x = deals[did]; upd(db, sid, state="closed", exit=x.get("close_price"), pnl=x.get("profit"), t_out=now)
