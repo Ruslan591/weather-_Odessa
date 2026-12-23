@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Page with both model accounts. Listens on localhost:18131 (SSH tunnel)."""
+import json, os, sqlite3, sys, urllib.parse
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
+import strategist as S
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def rows(q, a=()):
+    c = sqlite3.connect("file:" + S.DB + "?mode=ro", uri=True); c.row_factory = sqlite3.Row
+    out = [dict(r) for r in c.execute(q, a)]; c.close(); return out
+
+
+def bars(market, sym):
+    if market == "crypto":
+        r = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=300" % sym)
+    else:
+        os.environ.setdefault("KL_CACHE_DIR", "/tmp/klcache_strat")
+        import market as m
+        r = m.kl(sym + "USDT", "1h", 300)
+    return [{"time": int(x[0]) // 1000, "open": float(x[1]), "high": float(x[2]), "low": float(x[3]), "close": float(x[4])} for x in r]
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); ct = "application/json"
+        try:
+            if u.path == "/api":
+                body = json.dumps({"acc": rows("select * from acc"), "start": S.START,
+                    "trades": rows("select t.*, s.model, s.approach, s.reason, s.cancel_if from trades t join signals s on s.id=t.sid order by t.sid desc"),
+                    "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")})
+            elif u.path == "/bars":
+                body = json.dumps(bars(q["market"], q["sym"]))
+            else:
+                ct, body = "text/html; charset=utf-8", open(HERE + "/index.html", encoding="utf-8").read()
+            code = 200
+        except Exception as e:
+            code, body = 500, json.dumps({"error": str(e)[:200]})
+        self.send_response(code); self.send_header("Content-Type", ct); self.end_headers(); self.wfile.write(body.encode())
+
+
+ThreadingHTTPServer(("127.0.0.1", 18131), H).serve_forever()
