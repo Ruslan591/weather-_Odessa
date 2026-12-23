@@ -301,9 +301,24 @@ class Scene:
         d = ImageDraw.Draw(img, "RGBA")
         getattr(self, "s_" + self.topic)(img, d, tl, p)
 
+    def s_dist(self, d, p):
+        """Ночная разница между районами: две полосы с названиями и значениями из текста."""
+        (n1, v1), (n2, v2) = self.data["dist"]
+        self.head(d, TOPIC_LABEL["temp"], fnum(lerp(0, abs(v1 - v2), p), 1), "°", "разница между районами ночью", C_TEMP, p)
+        lo = min(0.0, v1, v2)
+        span = (max(v1, v2) - lo) or 1.0
+        for k, (name, val) in enumerate(((n1, v1), (n2, v2))):
+            y = CH_Y0 + 20 + k * 180
+            d.text((CH_X0 - 50, y + 20), name, font=F(40, True), fill=(255, 255, 255), anchor="lm")
+            x1 = CH_X0 - 50 + max(12.0, 720.0 * (val - lo) / span * p)
+            d.rounded_rectangle([CH_X0 - 50, y + 60, x1, y + 124], radius=14, fill=C_TEMP + ((235,) if k == 0 else (150,)))
+            d.text((x1 + 18, y + 92), ftemp1(val) + "°", font=F(44, True), fill=(255, 255, 255), anchor="lm")
+
     # --- температура
     def s_temp(self, img, d, tl, p):
         D = self.data
+        if D.get("dist"):
+            return self.s_dist(d, p)
         ts = D["T"]
         marks = D.get("marks")   # (час максимума, час минимума): подписи метеостанции ставятся в эти точки ряда
         tf = ftemp1 if D.get("tdec") else ftemp
@@ -345,7 +360,7 @@ class Scene:
         gat = ("в " + D["gust_at"]) if D.get("gust_at") else when(D["hours"][g.index(gm)])
         peak_known = bool(D.get("gust_at")) or gshow <= gm + 0.5   # порыв из текста выше часовых максимумов: момента пика на графике нет
         vmax = max(vmax, math.ceil(gshow / 5.0) * 5)
-        nd = 0 if abs(gshow - round(gshow)) < 0.05 else 1
+        nd = 1 if D.get("past") and D.get("gust_at") and abs(gshow - round(gshow)) >= 0.05 else 0   # десятые только у факта, как в тексте
         sub = ("порывы до %s м/с · пик %s" % (fnum(gshow, nd), gat)) if peak_known else ("порывы до %s м/с" % fnum(gshow, nd))
         if D.get("past") and D.get("gust_at"):
             sub = "максимальный порыв за сутки · %s" % gat
@@ -1143,7 +1158,7 @@ def topic_of(sentence, prev):
 
 
 MULTI_DAY = re.compile(r"\bтри дня\b|\bтри дней\b|\bтрёх дней\b|\b3 дня\b|ближайш\w+\s+(?:три\s+)?дн", re.I)
-SEA_HDR = re.compile(r"\s*(на море|на побережье)\b", re.I)
+SEA_HDR = re.compile(r"\s*(на море|на побережье|над морем)\b", re.I)
 
 
 def _SEA_SENT(x):
@@ -2409,6 +2424,23 @@ def _day_label(prefix, a, b=None):
     return "%s %02d:00–%02d:00" % (prefix, a.hour, (b or a).hour)
 
 
+def morning_exact(data, shown):
+    """Утренний выпуск: максимум с десятыми, как в тексте; под фразой о разнице между районами ночью панель районов."""
+    data["tdec"] = True
+    data["chips"][0] = ("temp", "Максимум", ftemp1(max(data["T"])) + "°")
+    m = re.search(r"ночью[^.]*?районам?[^:]*?|ночью температура[^.]*?по городу", " ".join(shown), re.I)
+    txt = " ".join(shown)
+    v = r"([+−-]?\d+(?:,\d+)?)\s*°C?"
+    m = (re.search(r"ночью[^:]*: в ([А-ЯЁ][^,:]*?) было " + v + r", в ([А-ЯЁ][^,:]*?) " + v, txt)
+         or re.search(r"ночью между районами[^:]*: ([^—]+?) — " + v + r", ([^—]+?) — " + v, txt))
+    if not m or data.get("alts"):
+        return
+    num = lambda x: float(x.replace(",", ".").replace("−", "-"))
+    short = lambda x: re.sub(r"\s*города$", "", x.strip())
+    alt = dict(data, span="ПО РАЙОНАМ НОЧЬЮ", dist=[(short(m.group(1)), num(m.group(2))), (short(m.group(3)), num(m.group(4)))])
+    data["alts"], data["day_pats"] = [alt], [r"прошедшей ночью|между районами|такой перепад"]
+
+
 def rain_alt(hours, ln, extra, head, dstr, b):
     """Данные графика для предупреждения об осадках, если они выходят за окно остальных графиков (b): часы вокруг самого эпизода.
     22.12: дождь с 23:00, а на экране было окно 11:00-23:00 и «0 мм, осадков не ожидается». -> dict или None."""
@@ -2507,6 +2539,11 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
     if len(shown) != len(spoken):
         log("видео: абзацы текста и озвучки не совпали (%d и %d): показываю озвучиваемый текст" % (len(shown), len(spoken)))
         shown = [re.sub(r"\s+", " ", p) for p in spoken]
+    if kind == "morning":
+        try:
+            morning_exact(data, shown)
+        except Exception as e:
+            log("видео: уточнения утренних панелей не построены (%s: %s)" % (type(e).__name__, str(e)[:100]))
     if kind == "radio":
         try:
             for i, sp in enumerate(spoken):
