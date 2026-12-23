@@ -1,1 +1,1 @@
-{"task_id": "bk-1798011637059", "cmd": "( sleep 150; sudo grep -v '^tar:' /var/log/vps-backup.log; pgrep -af '[v]ps_backup.py' ) 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 280}
+{"task_id": "bk-1798011822723", "cmd": "( sleep 180; sudo grep -v '^tar:' /var/log/vps-backup.log | tail -5; pgrep -af '[v]ps_backup.py' ) 2>&1 | LC_ALL=C tr -cd '\\11\\12\\40-\\176'", "timeout": 280}
