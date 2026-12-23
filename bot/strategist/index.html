@@ -6,24 +6,32 @@
 <h3>Модель-стратег</h3><div id="acc"></div><div id="box"><div id="hd"><button id="x">✕</button><div id="ct"></div></div><div id="ch"></div></div><div id="list"></div>
 <script>
 const $=id=>document.getElementById(id), N={groq:'GPT-OSS',gemini:'Gemini'}, ACC={groq:'92234291',gemini:'92234294'};
-let D, chart;
+let D, chart, live;
 const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const when=t=>new Date(t*1000).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const money=v=>v==null?'':`<b class="${v<0?'r':'g'}">${(+v).toFixed(2)} $</b>`;
 async function show(market,sym,t){
   const bars=await (await fetch(`bars?market=${market}&sym=${sym}`)).json();
-  if(chart){chart.remove();chart=null} if($('box').style.display!='flex')history.pushState(1,''); $('box').style.display='flex'; $('ch').innerHTML=''; $('ct').innerHTML=`<b>${sym} 1h</b> <small>${esc(t.model)}</small>`;
+  if(chart){clearInterval(live);chart.remove();chart=null} if($('box').style.display!='flex')history.pushState(1,''); $('box').style.display='flex'; $('ch').innerHTML=''; $('ct').innerHTML=`<b>${sym} 1h</b> <small>${esc(t.model)}</small>`;
   chart=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{color:'#111'},textColor:'#ddd'},grid:{vertLines:{color:'#222'},horzLines:{color:'#222'}},timeScale:{timeVisible:true}});
   const s=chart.addCandlestickSeries({priceFormat:{type:'price',precision:sym.endsWith('JPY')?3:5,minMove:0.00001}});
   s.setData(bars);
-  [['вход',t.fill||t.price||t.entry,'#39f'],['стоп',t.stop,'#e55'],['цель',t.take,'#4c4']].forEach(([title,price,color])=>price&&s.createPriceLine({price:+price,color,title}));
+  const L=[['вход',x=>x.fill||x.price||x.entry,'#39f'],['стоп',x=>x.stop,'#e55'],['цель',x=>x.take,'#4c4']].map(([title,f,color])=>f(t)&&{f,l:s.createPriceLine({price:+f(t),color,title})});
+  let last=bars[bars.length-1];
+  live=setInterval(async()=>{try{
+    const p=(await (await fetch(`tick?market=${market}&sym=${sym}`)).json()).price; if(!p||!chart)return;
+    const h=Math.floor(Date.now()/3600000)*3600;
+    last=h>last.time?{time:h,open:p,high:p,low:p,close:p}:{...last,high:Math.max(last.high,p),low:Math.min(last.low,p),close:p};
+    s.update(last);
+    const n=t.sid&&D.trades.find(x=>x.sid==t.sid); if(n)L.forEach(o=>o&&o.l.applyOptions({price:+o.f(n)}));
+  }catch(e){}},3000);
   const near=x=>{let r=bars[0].time;for(const b of bars)if(b.time<=x)r=b.time;return r};
   const m=[];const t0=t.t||t.ts;
   if(t0)m.push({time:near(t0),position:'aboveBar',color:'#ff0',shape:'circle',text:'сигнал'});
   if(t.t_out)m.push({time:near(t.t_out),position:'aboveBar',color:'#fff',shape:'square',text:'выход'});
   s.setMarkers(m);
 }
-$('x').onclick=()=>history.back(); onpopstate=()=>{$('box').style.display='none';if(chart){chart.remove();chart=null}};
+$('x').onclick=()=>history.back(); onpopstate=()=>{$('box').style.display='none';if(chart){clearInterval(live);chart.remove();chart=null}};
 function item(t,extra){const d=document.createElement('div');d.className='c';d.innerHTML=extra;d.onclick=()=>show(t.market,t.sym,t);return d}
 function block(title,els,open){const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title} (${els.length})</summary>`;els.forEach(e=>d.append(e));return d}
 const mg=t=>{const a=(D.manage||[]).filter(x=>x.sid==t.sid);return (a.length?'<br><b>Ведение:</b>'+a.slice(-5).map(x=>`<br>${when(x.t)} ${({hold:'держать',updated:'стоп '+x.stop+', цель '+x.take,closed:'закрыла'})[x.result]||esc(x.result)}: ${esc(x.note)}`).join(''):'')+(t.shadow!=null?`<br>Без вмешательства было бы ${money(t.shadow)}`:'')};
