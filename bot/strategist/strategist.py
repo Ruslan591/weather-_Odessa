@@ -20,7 +20,8 @@ SYSTEM = """You are a market analyst with full freedom of method. Study the data
 Reply with ONE JSON object only:
 {"action":"trade"|"none","side":"buy"|"sell","order_type":"market"|"limit"|"stop","entry":number,"stop":number,
 "take":number,"ttl_hours":number,"cancel_if":"text","approach":"short name","reason":"1-3 sentences"}
-For action none give only action, approach and reason."""
+For action none give only action, approach and reason.
+Write approach, reason and cancel_if in Russian. Keys and the values of action, side, order_type stay in English."""
 
 
 def http(url, data=None, headers=None):
