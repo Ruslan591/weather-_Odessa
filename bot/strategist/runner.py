@@ -134,7 +134,58 @@ def sync(db):
         except Exception as e: log("sync error", f.__name__, str(e)[:200])
 
 
+BATCH = {}            # sym -> ready Gemini answer
+CUR = [None]          # symbol being processed inside a cycle
+CHUNK = 5
+
+
 def ask(prov, keys, text):
+    if prov == "gemini" and CUR[0]:
+        got = BATCH.pop(CUR[0], None)
+        if isinstance(got, tuple): return got
+        raise RuntimeError(got or "no answer for this symbol in the batch")
+    return ask_one(prov, keys, text)
+
+
+def ask_batch(db, keys, market, syms):
+    """One Gemini request for several symbols (free tier: 20 requests a day per model)."""
+    BATCH.clear()
+    parts, want = [], []
+    for sym in syms:
+        q = "select count(*) from trades where prov='gemini' and market=? and state in('pending','open')"
+        held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov='gemini' and t.market=? and t.sym=? and t.state='open'", (market, sym)).fetchone()
+        busy = db.execute(q + " and sym=?", (market, sym)).fetchone()[0]
+        if not held and (busy or db.execute(q, (market,)).fetchone()[0] >= MAXN): continue
+        try:
+            text = S.snapshot(market, sym)[0]
+        except Exception as e:
+            BATCH[sym] = "data error %s" % e; continue
+        if held:
+            text += "\nOPEN TRADE to manage: %s filled at %s, stop %s, take %s. Idea: %s" % held
+        parts.append("=== %s ===\n%s" % (sym, text)); want.append(sym)
+    if not want: return
+    ver, _, rules = lessons(db, "gemini")
+    keep = S.SYSTEM
+    try:
+        S.SYSTEM = (keep + "\n\nYou get several symbols at once. Judge each one separately. For a symbol with an OPEN TRADE decide instead: "
+                    "action hold|update|close with stop, take, reason (the stop may only move in the direction of profit). "
+                    "Reply with ONE JSON object {\"results\":[{\"symbol\":\"...\", ...fields...}]} with one item per symbol.")
+        sent = "\n\n".join(parts) + ("\n\nYour own rules from your past trades:\n" + rules if ver else "")
+        model, raw, ti, to = ask_one("gemini", keys, sent)
+        if ver: model += "/v%d" % ver
+        for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
+            sym = item.pop("symbol", None)
+            if sym in want:
+                BATCH[sym] = (model, json.dumps(item, ensure_ascii=False), (ti or 0) // len(want), (to or 0) // len(want))
+        log("batch", " ".join(want), model, ti, to)
+    except Exception as e:
+        for sym in want: BATCH[sym] = "batch: " + str(e)[:500]
+        log("batch error", str(e)[:300])
+    finally:
+        S.SYSTEM = keep
+
+
+def ask_one(prov, keys, text):
     models = GEMINI if prov == "gemini" else [S.MODELS[0][1]]
     errs = []
     for i, m in enumerate(models):
@@ -285,7 +336,11 @@ def cycle(db):
     review(db, keys)
     try: shadow(db, price_of)
     except Exception as e: log("shadow error", str(e)[:200])
-    for sym in (S.FX if market == "forex" else S.CRYPTO):
+    syms = S.FX if market == "forex" else S.CRYPTO
+    for i, sym in enumerate(syms):
+        CUR[0] = None
+        if i % CHUNK == 0: ask_batch(db, keys, market, syms[i:i + CHUNK])
+        CUR[0] = sym
         busy = []
         for prov in ACCS:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
@@ -306,7 +361,7 @@ def cycle(db):
                 ver, _, rules = lessons(db, prov)
                 sent = text + ("\nYour own rules from your past trades:\n" + rules if ver else "")
                 model, raw, ti, to = ask(prov, keys, sent)
-                if ver: model += "/v%d" % ver
+                if ver and prov != "gemini": model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
                 px = price
                 if market == "forex" and s.get("action") != "none" and s.get("side") in ("buy", "sell"):
@@ -324,6 +379,7 @@ def cycle(db):
                 try: place(db, cur.lastrowid, prov, market, sym, s, price)
                 except Exception as e: log("place error", str(e)[:200])
         sync(db); time.sleep(30)
+    CUR[0] = None
 
 
 def main():
