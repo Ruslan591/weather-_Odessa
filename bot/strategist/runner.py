@@ -338,7 +338,7 @@ def main():
                 cycle(db)
         except Exception as e:
             log("error", str(e)[:200])
-        time.sleep(30)
+        time.sleep(15)
 
 
 if __name__ == "__main__":
