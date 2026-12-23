@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Daemon: asks models on each 4h close, places orders (forex: broker demo, crypto: paper), tracks results."""
-import json, re, sys, time
+import datetime, json, re, sys, time
+from zoneinfo import ZoneInfo
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
 import strategist as S
 import fx_exec as F
@@ -33,8 +34,31 @@ def init():
     db.commit(); return db
 
 
+EARLY = ("12-24", "12-31")          # broker stops currency pairs early
+
+
+def rollover(entry=False, now=None):
+    """True when forex trades must be closed (entry=False) or no new ones opened (entry=True)."""
+    d = datetime.datetime.fromtimestamp(now or time.time(), datetime.timezone.utc)
+    if d.strftime("%m-%d") in EARLY:
+        return d.hour >= (15 if entry else 18)
+    ny = d.astimezone(ZoneInfo("America/New_York"))          # rollover is 17:00 New York
+    m = ny.hour * 60 + ny.minute
+    return 900 <= m < 1080 if entry else 1000 <= m < 1020    # 15:00-18:00 / 16:40-17:00
+
+
+def flatten(db):
+    for sid, prov, sym, state, oid, deal in db.execute(
+            "select sid,prov,sym,state,order_id,deal_id from trades where market='forex' and state in('pending','open')").fetchall():
+        kind, x = ("orders", oid) if state == "pending" else ("deals", deal)
+        st = call("DELETE", "/api/v1/accounts/%s/%s/%s" % (ACCS[prov], kind, x))[0]
+        if st == 200: upd(db, sid, err="закрыто перед ролловером")
+        log("rollover close", prov, sym, kind, st)
+
+
 def fx_closed():
     n = time.gmtime()
+    if time.strftime("%m-%d", n) in EARLY and n.tm_hour >= 18: return True
     return (n.tm_wday == 5 or (n.tm_wday == 4 and n.tm_hour >= 21) or (n.tm_wday == 6 and n.tm_hour < 21)
             or time.strftime("%m-%d", n) in ("12-25", "01-01"))
 
@@ -129,6 +153,9 @@ def sync_paper(db):
 
 
 def sync(db):
+    if rollover():
+        try: flatten(db)
+        except Exception as e: log("flatten error", str(e)[:200])
     for f in (sync_broker, sync_paper):
         try: f(db)
         except Exception as e: log("sync error", f.__name__, str(e)[:200])
@@ -367,6 +394,8 @@ def cycle(db):
                 if market == "forex" and s.get("action") != "none" and s.get("side") in ("buy", "sell"):
                     px = broker_price(prov, sym, s["side"])
                 ok, note, r = S.check(market, sym, s, px, price_of)
+                if ok and market == "forex" and s.get("action") != "none" and rollover(entry=True):
+                    ok, note = False, "перед ролловером новые сделки не открываем"
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
             except Exception as e:
                 status, note = "error", str(e)[:600]
