@@ -24,7 +24,7 @@ async function show(market,sym,t){
     last=h>last.time?{time:h,open:p,high:p,low:p,close:p}:{...last,high:Math.max(last.high,p),low:Math.min(last.low,p),close:p};
     s.update(last);
     const n=t.sid&&D.trades.find(x=>x.sid==t.sid); if(n)L.forEach(o=>o&&o.l.applyOptions({price:+o.f(n)}));
-  }catch(e){}},3000);
+  }catch(e){}},1000);
   const near=x=>{let r=bars[0].time;for(const b of bars)if(b.time<=x)r=b.time;return r};
   const m=[];const t0=t.t||t.ts;
   if(t0)m.push({time:near(t0),position:'aboveBar',color:'#ff0',shape:'circle',text:'сигнал'});
@@ -44,12 +44,12 @@ async function load(){
     return `<div class="c"><b>${N[p]}</b> · ${ACC[p]}<br>Forex: средства <b class="${a.equity<D.start.forex?'r':'g'}">${a.equity??'?'} $</b>, старт ${D.start.forex} $, итог сделок ${money(sum('forex'))}<br>
     Binance (бумага): ${(D.start.crypto+cr).toFixed(2)} $<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p)}</small></div>`}).join('');
   const L=$('list'), was=[...L.querySelectorAll('details')].map(d=>d.open); L.innerHTML='';
-  const tr=t=>item(t,`<b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl)}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
+  const tr=t=>item(t,`<b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl??t.float)}${t.now?' <small>цена '+(+t.now).toFixed(t.sym.endsWith('JPY')?3:5)+'</small>':''}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
   const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${s.sym} · ${s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'?'['+esc(s.note)+']':''}</small>`);
   [['Открытые и заявки',D.trades.filter(t=>['open','pending'].includes(t.state)).map(tr),true],
    ['Закрытые',D.trades.filter(t=>t.state=='closed').map(tr),false],
    ['Снятые и отказы',D.trades.filter(t=>['canceled','failed'].includes(t.state)).map(tr),false],
    ['Все сигналы',D.signals.map(sg),false]].forEach((b,i)=>L.append(block(b[0],b[1],was.length?was[i]:b[2])));
 }
-load(); setInterval(load,30000);
+const loop=async()=>{try{await load()}catch(e){} setTimeout(loop,3000)}; loop();
 </script>
