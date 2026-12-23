@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Model strategist: models analyse the market, code checks risk, every signal is tagged with its model.
+Usage: strategist.py [--dry] [forex|crypto]     (no orders are sent by this file)"""
+import json, os, re, sqlite3, sys, time, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DB = os.environ.get("STRAT_DB", HERE + "/journal.db")
+KEYS = "/etc/strategist/keys.env"
+MODELS = [("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-3.8-flash")]
+FX = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP".split()
+CRYPTO = "SOL XRP DOGE ADA LINK AVAX LTC DOT NEAR SUI".split()
+START = {"forex": 45.0, "crypto": 25.0}
+MAX_RISK = 0.10          # share of the starting balance lost on one stop
+MIN_RR = 1.0
+BARS = {"1d": 20, "4h": 48, "1h": 16}
+TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000}
+
+SYSTEM = """You are a market analyst with full freedom of method. Study the data and decide whether there is a trade now.
+"No trade" is a normal answer. Position size and money risk are handled by the bot, do not mention them.
+Reply with ONE JSON object only:
+{"action":"trade"|"none","side":"buy"|"sell","order_type":"market"|"limit"|"stop","entry":number,"stop":number,
+"take":number,"ttl_hours":number,"cancel_if":"text","approach":"short name","reason":"1-3 sentences"}
+For action none give only action, approach and reason."""
+
+
+def http(url, data=None, headers=None):
+    h = {"User-Agent": "strategist/1.0", "Content-Type": "application/json"}; h.update(headers or {})
+    r = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=h), timeout=120)
+    return json.loads(r.read())
+
+
+def candles(market, sym, tf):
+    if market == "crypto":
+        rows = http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&limit=%d" % (sym, tf, BARS[tf] + 1))
+    else:
+        sys.path.insert(0, "/opt/trading-bot/fx")
+        os.environ.setdefault("KL_CACHE_DIR", "/tmp/klcache_strat")
+        import market as fxm
+        if tf == "4h":
+            rows = []
+            for r in fxm.kl(sym + "USDT", "1h", 400):
+                b = int(r[0]) // TFMS[tf] * TFMS[tf]
+                if not rows or rows[-1][0] != b: rows.append([b, float(r[1]), float(r[2]), float(r[3]), float(r[4])])
+                else:
+                    c = rows[-1]; c[2] = max(c[2], float(r[2])); c[3] = min(c[3], float(r[3])); c[4] = float(r[4])
+        else:
+            rows = fxm.kl(sym + "USDT", tf, 120)
+    now = time.time() * 1000
+    closed = [[int(r[0])] + [float(x) for x in r[1:5]] for r in rows if int(r[0]) + TFMS[tf] <= now]
+    return closed[-BARS[tf]:]
+
+
+def snapshot(market, sym):
+    data = {tf: candles(market, sym, tf) for tf in BARS}
+    if any(len(v) < 8 for v in data.values()):
+        raise RuntimeError("not enough candles %s" % {k: len(v) for k, v in data.items()})
+    text = ["Market: %s. Symbol: %s. UTC now: %s." % (market, sym, time.strftime("%Y-%m-%d %H:%M", time.gmtime()))]
+    for tf, rows in data.items():
+        text.append("%s closed candles, oldest first (day hour, open high low close):" % tf)
+        text += ["%s %.6g %.6g %.6g %.6g" % ((time.strftime("%d %H", time.gmtime(r[0] / 1000)),) + tuple(r[1:])) for r in rows]
+    if market == "crypto":
+        for ctx in ("BTC", "ETH"):
+            text.append("%s 4h closes: %s" % (ctx, " ".join("%.6g" % r[4] for r in candles(market, ctx, "4h")[-12:])))
+    return "\n".join(text), data["1h"][-1][4]
+
+
+def keys():
+    out = {}
+    if os.path.exists(KEYS):
+        for line in open(KEYS):
+            k, _, v = line.strip().partition("=")
+            if v: out[k] = v.strip()
+    return out
+
+
+def ask(provider, model, key, text):
+    if provider == "groq":
+        r = http("https://api.groq.com/openai/v1/chat/completions",
+                 {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+                  "max_completion_tokens": 2000, "reasoning_effort": "medium"}, {"Authorization": "Bearer " + key})
+        u = r.get("usage", {})
+        return r["choices"][0]["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
+    r = http("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+             {"system_instruction": {"parts": [{"text": SYSTEM}]}, "contents": [{"parts": [{"text": text}]}],
+              "generationConfig": {"responseMimeType": "application/json"}}, {"x-goog-api-key": key})
+    u = r.get("usageMetadata", {})
+    out = "".join(p.get("text", "") for p in r["candidates"][0]["content"]["parts"])
+    return out, u.get("promptTokenCount"), u.get("candidatesTokenCount", 0) + u.get("thoughtsTokenCount", 0)
+
+
+def risk_usd(market, sym, entry, stop, price_of):
+    """Loss at the stop with the minimum order size, in USD."""
+    d = abs(entry - stop)
+    if market == "crypto":
+        return 5.5 * d / entry                      # minimum notional about 5 USDT
+    loss = 1000 * d                                 # minimum volume 1000 units, in quote currency
+    quote = sym[3:]
+    if quote == "USD": return loss
+    if sym[:3] == "USD": return loss / entry
+    if quote in ("JPY", "CHF", "CAD"): return loss / price_of("USD" + quote)
+    return loss * price_of(quote + "USD")
+
+
+def check(market, sym, s, price, price_of):
+    """Returns (ok, reason, risk in USD)."""
+    if s.get("action") == "none": return True, "no trade", 0.0
+    try:
+        side, typ = s["side"], s["order_type"]
+        e, sl, tp = float(s["entry"]), float(s["stop"]), float(s["take"])
+    except (KeyError, TypeError, ValueError):
+        return False, "bad format", 0.0
+    if side not in ("buy", "sell") or typ not in ("market", "limit", "stop") or min(e, sl, tp) <= 0:
+        return False, "bad format", 0.0
+    k = 1 if side == "buy" else -1
+    if typ == "market": e = price
+    if not (k * (e - sl) > 0 and k * (tp - e) > 0): return False, "stop or take on the wrong side", 0.0
+    if typ == "limit" and k * (price - e) < 0: return False, "limit is beyond the market", 0.0
+    if typ == "stop" and k * (e - price) < 0: return False, "stop entry already passed", 0.0
+    if abs(e - price) / price > (0.02 if market == "forex" else 0.15): return False, "entry too far from price", 0.0
+    if abs(tp - e) / abs(e - sl) < MIN_RR: return False, "take smaller than stop", 0.0
+    if abs(e - sl) / e < (0.0007 if market == "forex" else 0.005): return False, "stop too tight for costs", 0.0
+    r = risk_usd(market, sym, e, sl, price_of)
+    if r > MAX_RISK * START[market]: return False, "risk %.2f USD above limit" % r, r
+    return True, "accepted", r
+
+
+def journal():
+    c = sqlite3.connect(DB)
+    c.execute("""create table if not exists signals(id integer primary key, ts integer, market text, sym text, model text,
+        action text, side text, order_type text, entry real, stop real, take real, ttl_hours real, cancel_if text,
+        approach text, reason text, price real, risk_usd real, status text, note text, tok_in integer, tok_out integer,
+        snapshot text, raw text)""")
+    return c
+
+
+def main():
+    dry = "--dry" in sys.argv
+    now = time.gmtime()
+    fx_closed = (now.tm_wday == 5 or (now.tm_wday == 4 and now.tm_hour >= 21) or (now.tm_wday == 6 and now.tm_hour < 21)
+                 or time.strftime("%m-%d", now) in ("12-25", "01-01"))
+    market = next((a for a in sys.argv[1:] if a in ("forex", "crypto")), "crypto" if fx_closed else "forex")
+    syms = FX if market == "forex" else CRYPTO
+    k = keys(); db = journal(); prices = {}
+
+    def price_of(sym):
+        if sym not in prices: prices[sym] = candles("forex", sym, "1h")[-1][4]
+        return prices[sym]
+
+    for sym in syms:
+        try:
+            text, price = snapshot(market, sym); prices[sym] = price
+        except Exception as e:
+            print(sym, "data error:", e); continue
+        if dry:
+            print(market, sym, "price", price, "chars", len(text), "risk at 0.4%% stop %.2f" % risk_usd(market, sym, price, price * 0.996, price_of))
+            continue
+        for provider, model in MODELS:
+            key = k.get(provider.upper() + "_API_KEY")
+            if not key: continue
+            tag = provider + ":" + model
+            s, raw, ti, to, price_now = {}, "", None, None, price
+            try:
+                raw, ti, to = ask(provider, model, key, text)
+                s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+                ok, note, r = check(market, sym, s, price_now, price_of)
+                status = "none" if s.get("action") == "none" else ("accepted" if ok else "rejected")
+            except Exception as e:
+                status, note, r = "error", str(e)[:200], 0.0
+            db.execute("insert into signals values(null,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (int(time.time()), market, sym, tag, s.get("action"), s.get("side"), s.get("order_type"), s.get("entry"),
+                        s.get("stop"), s.get("take"), s.get("ttl_hours"), str(s.get("cancel_if", "")), str(s.get("approach", "")),
+                        str(s.get("reason", "")), price_now, r, status, note, ti, to, text, raw))
+            db.commit()
+            print(sym, tag, status, note)
+        if len(k) and sym != syms[-1]: time.sleep(30)     # free tier: tokens per minute
+    if not dry and not k: print("no keys in", KEYS)
+
+
+if __name__ == "__main__":
+    main()
