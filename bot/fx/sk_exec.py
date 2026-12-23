@@ -7,7 +7,7 @@ import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fx_exec as F
 D = F.D; ST = os.path.join(D, "sk_exec_state.json"); LED = os.path.join(D, "sk_exec_ledger.json"); VIEW = os.path.join(D, "sk_exec_view.json"); SKS = os.path.join(D, "sk_state.json")
-ACCS = {"30m": "92234292", "1h": "92234293", "2h": "92234294", "4h": "92234295"}
+ACCS = {"30m": "92234292", "1h": "92234293", "4h": "92234295"}
 TFMS = {"15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 7200000, "4h": 14400000}
 MAXN = int(os.environ.get("SK_EXEC_MAX", "4")); VOL = 1000
 
