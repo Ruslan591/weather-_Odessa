@@ -26,6 +26,9 @@ def init():
         fill real, t_out integer, exit real, pnl real, seen integer, err text)""")
     db.execute("create table if not exists acc(prov text primary key, t integer, balance real, equity real)")
     db.execute("create table if not exists lessons(prov text, ver integer, upto integer, t integer, model text, text text)")
+    db.execute("create table if not exists manage(t integer, sid integer, model text, result text, stop real, take real, price real, note text)")
+    for c in ("stop0", "take0", "shadow"):
+        if c not in [x[1] for x in db.execute("pragma table_info(trades)")]: db.execute("alter table trades add column %s real" % c)
     db.execute("create table if not exists meta(k text primary key, v text)")
     db.commit(); return db
 
@@ -204,6 +207,73 @@ def review(db, keys):
             S.SYSTEM = keep
 
 
+MANAGE = """You manage your own open trade with full freedom of method. Decide: hold, move stop and/or take, or close now.
+The bot only allows the stop to move in the direction of profit. Reply with ONE JSON object only:
+{"action":"hold"|"update"|"close","stop":number,"take":number,"reason":"1-2 sentences in Russian"}"""
+
+
+def manage(db, prov, market, sym, text, price, keys):
+    row = db.execute("""select t.sid,t.side,t.fill,t.stop,t.take,t.deal_id,s.approach,s.reason from trades t join signals s on s.id=t.sid
+        where t.prov=? and t.market=? and t.sym=? and t.state='open'""", (prov, market, sym)).fetchone()
+    if not row: return
+    sid, side, fill, stop, take, deal, how, why = row
+    k = 1 if side == "buy" else -1
+    keep = S.SYSTEM
+    try:
+        S.SYSTEM = MANAGE
+        model, raw = ask(prov, keys, "%s\nYour open trade: %s filled at %s, stop %s, take %s. Your idea was: %s. %s" % (text, side, fill, stop, take, how, why))[:2]
+        s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        act, note, new_sl, new_tp = s.get("action"), str(s.get("reason", ""))[:400], stop, take
+        px = broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else price
+        result = "hold"
+        if act == "close":
+            if market == "forex":
+                st = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (ACCS[prov], deal))[0]; result = "closed" if st == 200 else "close failed %s" % st
+            else:
+                q = 5.5 / fill; result = "closed"
+                upd(db, sid, state="closed", exit=px, t_out=int(time.time()), pnl=round(q * k * (px - fill) - 0.001 * q * (px + fill), 4))
+        elif act == "update":
+            gap = px * (0.0002 if market == "forex" else 0.002)
+            v = float(s.get("stop") or stop)
+            if k * (v - stop) > 0 and k * (px - v) > gap: new_sl = v
+            v = float(s.get("take") or take)
+            if k * (v - px) > gap: new_tp = v
+            if (new_sl, new_tp) == (stop, take): result = "no allowed change"
+            else:
+                ok = True
+                if market == "forex":
+                    tk = 0.001 if sym.endswith("JPY") else 0.00001
+                    st, r = call("PUT", "/api/v1/accounts/%s/deals/%s" % (ACCS[prov], deal), {"stop_loss": F.rnd(new_sl, tk), "take_profit": F.rnd(new_tp, tk)})
+                    ok = st == 200 and isinstance(r, dict) and r.get("code") == "ok"
+                if ok: upd(db, sid, stop=new_sl, take=new_tp); result = "updated"
+                else: result = "broker refused"
+        db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, model, result, new_sl, new_tp, px, note))
+        db.commit(); log("manage", prov, sym, result, new_sl, new_tp)
+    except Exception as e:
+        log("manage error", prov, sym, str(e)[:200])
+    finally:
+        S.SYSTEM = keep
+
+
+def shadow(db, price_of):
+    """What a managed trade would have given with its first stop and take (1h candles, stop first)."""
+    for sid, market, sym, side, fill, sl, tp, t_in in db.execute("""select sid,market,sym,side,fill,stop0,take0,t_in from trades
+            where shadow is null and fill is not null and sid in(select sid from manage where result in('updated','closed'))""").fetchall():
+        k = 1 if side == "buy" else -1
+        if market == "crypto":
+            rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=500" % sym)
+        else:
+            import market as m
+            rows = m.kl(sym + "USDT", "1h", 500)
+        for r in rows:
+            if int(r[0]) / 1000 < t_in: continue
+            hi, lo = float(r[2]), float(r[3])
+            out = sl if (lo <= sl if k == 1 else hi >= sl) else tp if (hi >= tp if k == 1 else lo <= tp) else None
+            if out:
+                v = S.risk_usd(market, sym, fill, out, price_of) * (1 if k * (out - fill) > 0 else -1)
+                upd(db, sid, shadow=round(v - (0.011 if market == "crypto" else 0), 4)); break
+
+
 def cycle(db):
     market = "crypto" if fx_closed() else "forex"
     keys = S.keys(); prices = {}
@@ -213,17 +283,23 @@ def cycle(db):
         return prices[x]
 
     review(db, keys)
+    try: shadow(db, price_of)
+    except Exception as e: log("shadow error", str(e)[:200])
     for sym in (S.FX if market == "forex" else S.CRYPTO):
         busy = []
         for prov in ACCS:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
             if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0]:
                 busy.append(prov)
-        if not busy: continue
+        held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
+        if not busy and not held: continue
         try:
             text, price = S.snapshot(market, sym); prices[sym] = price
         except Exception as e:
             log(sym, "data error", e); continue
+        for prov in held:
+            db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and sym=? and state='open'", (prov, sym)); db.commit()
+            manage(db, prov, market, sym, text, price, keys)
         for prov in busy:
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
