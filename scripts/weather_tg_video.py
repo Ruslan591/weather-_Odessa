@@ -2436,7 +2436,10 @@ def morning_exact(data, shown):
     if not m or data.get("alts"):
         return
     num = lambda x: float(x.replace(",", ".").replace("−", "-"))
-    short = lambda x: re.sub(r"\s*города$", "", x.strip())
+    def short(x):   # «в Центре города», «в Западной части» -> подписи в именительном падеже
+        x = re.sub(r"\s*города$", "", x.strip())
+        x = re.sub(r"^Центре$", "Центр", x)
+        return re.sub(r"^(\S+?)ой части$", r"\1ая часть", x)
     alt = dict(data, span="ПО РАЙОНАМ НОЧЬЮ", dist=[(short(m.group(1)), num(m.group(2))), (short(m.group(3)), num(m.group(4)))])
     data["alts"], data["day_pats"] = [alt], [r"прошедшей ночью|между районами|такой перепад"]
 
