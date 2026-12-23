@@ -195,7 +195,7 @@ def ask_batch(db, keys, market, syms):
     keep = S.SYSTEM
     try:
         S.SYSTEM = (keep + "\n\nYou get several symbols at once. Judge each one separately. For a symbol with an OPEN TRADE decide instead: "
-                    "action hold|update|close with stop, take, reason (the stop may only move in the direction of profit). "
+                    "action hold|update|close with stop, take, reason (the stop may only move in the direction of profit). " + STOP_RULES + " "
                     "Reply with ONE JSON object {\"results\":[{\"symbol\":\"...\", ...fields...}]} with one item per symbol.")
         sent = "\n\n".join(parts) + ("\n\nYour own rules from your past trades:\n" + rules if ver else "")
         model, raw, ti, to = ask_one("gemini", keys, sent)
@@ -285,9 +285,11 @@ def review(db, keys):
             S.SYSTEM = keep
 
 
+STOP_RULES = "For a buy the stop is below the current price and protection means moving it UP; for a sell the stop is above the price and protection means moving it DOWN. A stop cannot be placed on the other side of the current price, so break-even is possible only when the trade is in profit. Keep the stop at least 10 pips (crypto: 0.2%) from the price. Partial closing is not available."
 MANAGE = """You manage your own open trade with full freedom of method. Decide: hold, move stop and/or take, or close now.
 The bot only allows the stop to move in the direction of profit. Reply with ONE JSON object only:
 {"action":"hold"|"update"|"close","stop":number,"take":number,"reason":"1-2 sentences in Russian"}"""
+MANAGE += "\n" + STOP_RULES
 
 
 def manage(db, prov, market, sym, text, price, keys):
@@ -311,12 +313,20 @@ def manage(db, prov, market, sym, text, price, keys):
                 q = 5.5 / fill; result = "closed"
                 upd(db, sid, state="closed", exit=px, t_out=int(time.time()), pnl=round(q * k * (px - fill) - 0.001 * q * (px + fill), 4))
         elif act == "update":
-            gap = px * (0.0002 if market == "forex" else 0.002)
+            gap = (0.1 if sym.endswith("JPY") else 0.001) if market == "forex" else px * 0.002
+            no = []
             v = float(s.get("stop") or stop)
-            if k * (v - stop) > 0 and k * (px - v) > gap: new_sl = v
+            if abs(v - stop) > stop * 1e-6:
+                if k * (v - stop) < 0: no.append("стоп %s: это дальше от цены, чем сейчас, увеличивать риск нельзя" % v)
+                elif k * (px - v) <= 0: no.append("стоп %s: цена %.6g уже за этим уровнем, стоп сработал бы сразу" % (v, px))
+                elif k * (px - v) < gap: no.append("стоп %s: слишком близко к цене %.6g" % (v, px))
+                else: new_sl = v
             v = float(s.get("take") or take)
-            if k * (v - px) > gap: new_tp = v
-            if (new_sl, new_tp) == (stop, take): result = "no allowed change"
+            if abs(v - take) > take * 1e-6:
+                if k * (v - px) < gap: no.append("цель %s: слишком близко к цене %.6g или уже пройдена" % (v, px))
+                else: new_tp = v
+            if no: note = note + " [Бот отклонил: " + "; ".join(no) + "]"
+            if (new_sl, new_tp) == (stop, take): result = "отклонено" if no else "hold"
             else:
                 ok = True
                 if market == "forex":
