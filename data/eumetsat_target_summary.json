@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-23T12:07:46Z",
+  "timestamp": "2026-12-23T12:13:16Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-23T11:45:00.000Z",
   "target_id": 0,
@@ -19,10 +19,10 @@
       "elongation_axis_deg": 24.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": null,
-      "has_lightning": null,
+      "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     },
@@ -39,7 +39,7 @@
       "phase_label": null,
       "type_label": null,
       "has_precip": null,
-      "has_lightning": null,
+      "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     }
@@ -48,22 +48,26 @@
   "system_candidates": [],
   "system_suppressed_count": 0,
   "frontal_tracks": [],
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 1.0
+  },
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-23T11:40:00.000Z"
+        "timestamp": "2026-12-23T11:50:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
-        "timestamp": "2026-12-23T11:40:00.000Z"
+        "timestamp": "2026-12-23T11:50:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": null,
-        "timestamp": "2026-12-23T12:02:05Z"
+        "confirmed": true,
+        "timestamp": "2026-12-23T12:12:06Z"
       }
     },
-    "votes_confirmed": 1,
+    "votes_confirmed": 2,
     "votes_not_confirmed": 1,
     "consensus": "disputed"
   },
@@ -73,9 +77,9 @@
       "timestamp": "2026-12-23T12:03:15Z"
     },
     "lightning_forecast": {
-      "confirmed": null,
-      "timestamp": "2026-12-23T12:03:23Z"
+      "confirmed": false,
+      "timestamp": "2026-12-23T12:12:54Z"
     }
   },
-  "verdict": "Цель в 90км ЮЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет."
+  "verdict": "Цель в 90км ЮЗ, безоблачно — каналы расходятся: geocolour_motion/cloud_phase_type подтверждают, ir_motion нет."
 }
