@@ -26,6 +26,7 @@ async function show(market,sym,t){
 $('x').onclick=()=>history.back(); onpopstate=()=>{$('box').style.display='none';if(chart){chart.remove();chart=null}};
 function item(t,extra){const d=document.createElement('div');d.className='c';d.innerHTML=extra;d.onclick=()=>show(t.market,t.sym,t);return d}
 function block(title,els,open){const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title} (${els.length})</summary>`;els.forEach(e=>d.append(e));return d}
+const mg=t=>{const a=(D.manage||[]).filter(x=>x.sid==t.sid);return (a.length?'<br><b>Ведение:</b>'+a.slice(-5).map(x=>`<br>${when(x.t)} ${({hold:'держать',updated:'стоп '+x.stop+', цель '+x.take,closed:'закрыла'})[x.result]||esc(x.result)}: ${esc(x.note)}`).join(''):'')+(t.shadow!=null?`<br>Без вмешательства было бы ${money(t.shadow)}`:'')};
 const rules=p=>{const l=(D.lessons||[]).filter(x=>x.prov==p).pop();return l?`<br>Выводы v${l.ver}:<br>${esc(l.text).replace(/\n/g,'<br>')}`:''};
 async function load(){
   D=await (await fetch('api')).json();
@@ -35,7 +36,7 @@ async function load(){
     return `<div class="c"><b>${N[p]}</b> · ${ACC[p]}<br>Forex: средства <b class="${a.equity<D.start.forex?'r':'g'}">${a.equity??'?'} $</b>, старт ${D.start.forex} $, итог сделок ${money(sum('forex'))}<br>
     Binance (бумага): ${(D.start.crypto+cr).toFixed(2)} $<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p)}</small></div>`}).join('');
   const L=$('list'), was=[...L.querySelectorAll('details')].map(d=>d.open); L.innerHTML='';
-  const tr=t=>item(t,`<b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl)}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}</small>`);
+  const tr=t=>item(t,`<b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl)}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
   const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${s.sym} · ${s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'?'['+esc(s.note)+']':''}</small>`);
   [['Открытые и заявки',D.trades.filter(t=>['open','pending'].includes(t.state)).map(tr),true],
    ['Закрытые',D.trades.filter(t=>t.state=='closed').map(tr),false],
