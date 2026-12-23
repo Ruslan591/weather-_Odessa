@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-23T22:50:00.000Z",
+  "timestamp": "2026-12-23T23:00:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -26,38 +26,28 @@
   "area_trend_verdict": "без существенных изменений",
   "station_state": "clear",
   "station_area_fraction": 0.0,
-  "cloud_mass_distance_km": 72.3,
+  "cloud_mass_distance_km": 78.1,
   "cloud_mass_bearing_deg": 336.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 71,
+  "cloud_mass_area_km2": 374,
   "target_confirmation": {
-    "confirmed": true,
-    "target_id": 1,
-    "target_area_km2": 108.1,
-    "roi_cloud_fraction": 0.94,
-    "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
+    "confirmed": null,
+    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.185,
+      "roi_cloud_fraction": 0.191,
       "confirmed": false
-    }
-  ],
-  "local_analysis_all": [
+    },
     {
       "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 0.94,
-      "confirmed": true
-    },
-    {
-      "target_id": 2,
-      "available": true,
-      "roi_cloud_fraction": 0.995,
+      "roi_cloud_fraction": 0.994,
       "confirmed": true
     }
   ],
+  "local_analysis_all": [],
   "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
 }
