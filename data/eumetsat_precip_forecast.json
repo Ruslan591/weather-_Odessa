@@ -1,27 +1,37 @@
 {
-  "timestamp": "2026-12-23T12:03:15Z",
+  "timestamp": "2026-12-23T12:22:54Z",
   "current_state": "precip",
   "target_type": "clearing",
-  "distance_km_now": 3.8,
-  "bearing_deg": 22.0,
-  "compass": "С",
-  "speed_kmh": 22.4,
+  "distance_km_now": 2.1,
+  "bearing_deg": 193.0,
+  "compass": "Ю",
+  "speed_kmh": 22.6,
   "direction_compass": "СВ",
-  "cpa_km": 3.8,
-  "eta_min": 0.0,
-  "blob_area_km2": 170174.0,
+  "cpa_km": 0.8,
+  "eta_min": 5.0,
+  "blob_area_km2": 159495.0,
   "verdict": "уже у города",
-  "approaching": false,
+  "approaching": true,
   "frame_pairs_used": 3,
   "method_note": "Скорость усреднена по 4 кадрам msg_fes:h60b (шаг 15 мин, phase correlation). Presence = непрозрачный пиксель. Край ищется только среди связных областей >= 40px (~53км²). Линейная экстраполяция, годится на ~1 час.",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "candidates пуст или отсутствует (снапшот от старой версии cloud_forecast.py?)"
+    "confirmed": false,
+    "target_id": 0,
+    "target_area_km2": 226.8,
+    "roi_precip_fraction": 0.0,
+    "verdict": "Осадков из этой конкретной массы не наблюдается (сухое облако либо осадки не достигают земли)"
   },
   "system_analysis": {
     "available": false,
-    "reason": "candidates пуст или отсутствует"
+    "reason": "среди кандидатов нет систем синоптического масштаба (только локальные массы)"
   },
   "system_analysis_all": [],
-  "local_analysis_all": []
+  "local_analysis_all": [
+    {
+      "target_id": 0,
+      "available": true,
+      "roi_precip_fraction": 0.0,
+      "has_precip": false
+    }
+  ]
 }
