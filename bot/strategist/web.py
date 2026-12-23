@@ -32,6 +32,14 @@ class H(BaseHTTPRequestHandler):
                 body = json.dumps({"acc": rows("select * from acc"), "start": S.START, "manage": rows("select * from manage order by t"), "lessons": rows("select prov,ver,text from lessons order by ver"),
                     "trades": rows("select t.*, s.model, s.approach, s.reason, s.cancel_if from trades t join signals s on s.id=t.sid order by t.sid desc"),
                     "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")})
+            elif u.path == "/tick":
+                if q["market"] == "crypto":
+                    p = float(S.http("https://api.binance.com/api/v3/ticker/price?symbol=%sUSDT" % q["sym"])["price"])
+                else:
+                    c = sqlite3.connect("file:/opt/trading-bot/positions_fx/quotes.db?mode=ro", uri=True, timeout=5)
+                    b, a = c.execute("select bid, ask from last where sym=?", (q["sym"],)).fetchone(); c.close()
+                    p = (b + a) / 2
+                body = json.dumps({"price": p})
             elif u.path == "/bars":
                 body = json.dumps(bars(q["market"], q["sym"]))
             else:
