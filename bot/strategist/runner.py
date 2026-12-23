@@ -25,6 +25,7 @@ def init():
         state text, order_id text, deal_id text, price real, stop real, take real, t integer, expire integer, t_in integer,
         fill real, t_out integer, exit real, pnl real, seen integer, err text)""")
     db.execute("create table if not exists acc(prov text primary key, t integer, balance real, equity real)")
+    db.execute("create table if not exists lessons(prov text, ver integer, upto integer, t integer, model text, text text)")
     db.execute("create table if not exists meta(k text primary key, v text)")
     db.commit(); return db
 
@@ -140,6 +141,64 @@ def ask(prov, keys, text):
             time.sleep(3)
 
 
+def broker_price(prov, sym, side):
+    """Price the broker would fill now: ask for buy, bid for sell."""
+    st, r = call("GET", "/api/v1/accounts/%s/instruments/%s/quote" % (ACCS[prov], sym))
+    q = (r.get("data") if isinstance(r, dict) else None) or {}
+    v = q.get("ask_price" if side == "buy" else "bid_price")
+    if st != 200 or not v: raise RuntimeError("no broker quote")
+    return float(v)
+
+
+REVIEW = """You review your own closed trades to trade better. Wins and losses are both given. One stop can be pure chance:
+keep only conclusions supported by several trades. Do not discuss position size. Reply with ONE JSON object:
+{"lessons":["short rule", ...]} with at most 5 rules, revising your previous ones."""
+
+
+def lessons(db, prov):
+    return db.execute("select ver, upto, text from lessons where prov=? order by ver desc limit 1", (prov,)).fetchone() or (0, 0, "")
+
+
+def after_candles(market, sym, t0, t1):
+    if market == "crypto":
+        rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=300" % sym)
+    else:
+        import market as m
+        rows = m.kl(sym + "USDT", "1h", 300)
+    cut = [r for r in rows if t0 - 3600 <= int(r[0]) / 1000 <= t1 + 3 * 3600][:24]
+    return " ".join("%.6g/%.6g/%.6g" % (float(r[2]), float(r[3]), float(r[4])) for r in cut)
+
+
+def trade_story(db, sid):
+    market, sym, side, typ, price, stop, take, fill, ex, pnl, t_in, t_out, snap, why, how = db.execute(
+        """select t.market,t.sym,t.side,t.typ,t.price,t.stop,t.take,t.fill,t.exit,t.pnl,t.t_in,t.t_out,s.snapshot,s.reason,s.approach
+           from trades t join signals s on s.id=t.sid where t.sid=?""", (sid,)).fetchone()
+    part = snap.split("4h closed candles")[-1].split("1h closed candles")[0].strip().split("\n")[1:]
+    return ("%s %s %s %s entry %s filled %s stop %s take %s exit %s result %+.2f USD\nYour approach: %s. %s\n"
+            "4h closes before: %s\n1h after entry (high/low/close): %s") % (
+        market, sym, side, typ, price, fill, stop, take, ex, pnl or 0, how, why,
+        " ".join(x.split()[-1] for x in part[-12:]), after_candles(market, sym, t_in or t_out, t_out))
+
+
+def review(db, keys):
+    for prov in ACCS:
+        ver, upto, old = lessons(db, prov)
+        closed = [r[0] for r in db.execute("select sid from trades where prov=? and state='closed' order by t_out, sid", (prov,))]
+        if len(closed) < upto + 10: continue
+        keep = S.SYSTEM
+        try:
+            text = "Previous rules:\n%s\n\n%s" % (old or "none", "\n\n".join(trade_story(db, x) for x in closed[upto:upto + 10]))
+            S.SYSTEM = REVIEW
+            model, raw, ti, to = ask(prov, keys, text)
+            rules = [str(x)[:200] for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["lessons"]][:5]
+            db.execute("insert into lessons values(?,?,?,?,?,?)", (prov, ver + 1, upto + 10, int(time.time()), model, "\n".join("- " + x for x in rules)))
+            db.commit(); log("lessons", prov, "v%d" % (ver + 1), rules)
+        except Exception as e:
+            log("review error", prov, str(e)[:200])
+        finally:
+            S.SYSTEM = keep
+
+
 def cycle(db):
     market = "crypto" if fx_closed() else "forex"
     keys = S.keys(); prices = {}
@@ -148,6 +207,7 @@ def cycle(db):
         if x not in prices: prices[x] = S.candles("forex", x, "1h")[-1][4]
         return prices[x]
 
+    review(db, keys)
     for sym in (S.FX if market == "forex" else S.CRYPTO):
         busy = []
         for prov in ACCS:
@@ -162,9 +222,15 @@ def cycle(db):
         for prov in busy:
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
-                model, raw, ti, to = ask(prov, keys, text)
+                ver, _, rules = lessons(db, prov)
+                sent = text + ("\nYour own rules from your past trades:\n" + rules if ver else "")
+                model, raw, ti, to = ask(prov, keys, sent)
+                if ver: model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
-                ok, note, r = S.check(market, sym, s, price, price_of)
+                px = price
+                if market == "forex" and s.get("action") != "none" and s.get("side") in ("buy", "sell"):
+                    px = broker_price(prov, sym, s["side"])
+                ok, note, r = S.check(market, sym, s, px, price_of)
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
             except Exception as e:
                 status, note = "error", str(e)[:200]
