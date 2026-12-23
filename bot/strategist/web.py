@@ -22,6 +22,30 @@ def bars(market, sym):
     return [{"time": int(x[0]) // 1000, "open": float(x[1]), "high": float(x[2]), "low": float(x[3]), "close": float(x[4])} for x in r]
 
 
+def mid(sym):
+    c = sqlite3.connect("file:/opt/trading-bot/positions_fx/quotes.db?mode=ro", uri=True, timeout=5)
+    b, a = c.execute("select bid, ask from last where sym=?", (sym,)).fetchone(); c.close()
+    return (b + a) / 2
+
+
+def trades():
+    """Trades with the current price and floating result of the open ones (mid price, so approximate)."""
+    out = rows("select t.*, s.model, s.approach, s.reason, s.cancel_if from trades t join signals s on s.id=t.sid order by t.sid desc")
+    cache = {}
+    for t in out:
+        if t["state"] != "open" or not t["fill"]: continue
+        try:
+            key = (t["market"], t["sym"])
+            if key not in cache:
+                cache[key] = mid(t["sym"]) if t["market"] == "forex" else float(S.http("https://api.binance.com/api/v3/ticker/price?symbol=%sUSDT" % t["sym"])["price"])
+            p, k = cache[key], 1 if t["side"] == "buy" else -1
+            v = S.risk_usd(t["market"], t["sym"], t["fill"], p, mid)
+            t["now"], t["float"] = p, round(v if k * (p - t["fill"]) > 0 else -v, 2)
+        except Exception:
+            pass
+    return out
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -30,7 +54,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api":
                 body = json.dumps({"acc": rows("select * from acc"), "start": S.START, "manage": rows("select * from manage order by t"), "lessons": rows("select prov,ver,text from lessons order by ver"),
-                    "trades": rows("select t.*, s.model, s.approach, s.reason, s.cancel_if from trades t join signals s on s.id=t.sid order by t.sid desc"),
+                    "trades": trades(),
                     "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")})
             elif u.path == "/tick":
                 if q["market"] == "crypto":
