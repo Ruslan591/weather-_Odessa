@@ -133,11 +133,16 @@ def sync(db):
 
 def ask(prov, keys, text):
     models = GEMINI if prov == "gemini" else [S.MODELS[0][1]]
+    errs = []
     for i, m in enumerate(models):
         try:
             return (m,) + S.ask(prov, m, keys[prov.upper() + "_API_KEY"], text)
         except Exception as e:
-            if i == len(models) - 1: raise RuntimeError("%s: %s" % (m, str(e)[:150]))
+            body = e.read().decode("utf-8", "replace") if hasattr(e, "read") else ""
+            q = re.findall(r'"quotaId": *"([^"]+)"|"message": *"([^"]{0,90})', body)
+            errs.append("%s: %s %s" % (m, str(e)[:40], " ".join(x or y for x, y in q[:3])))
+            log("model error", errs[-1])
+            if i == len(models) - 1: raise RuntimeError(" | ".join(errs))
             time.sleep(3)
 
 
@@ -233,7 +238,7 @@ def cycle(db):
                 ok, note, r = S.check(market, sym, s, px, price_of)
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
             except Exception as e:
-                status, note = "error", str(e)[:200]
+                status, note = "error", str(e)[:600]
             cur = db.execute("insert into signals values(null,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                              (int(time.time()), market, sym, prov + ":" + model, s.get("action"), s.get("side"), s.get("order_type"),
                               s.get("entry"), s.get("stop"), s.get("take"), s.get("ttl_hours"), str(s.get("cancel_if", "")),
