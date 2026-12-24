@@ -41,15 +41,23 @@ def rollover(entry=False, now=None):
     """True when forex trades must be closed (entry=False) or no new ones opened (entry=True)."""
     d = datetime.datetime.fromtimestamp(now or time.time(), datetime.timezone.utc)
     if d.strftime("%m-%d") in EARLY:
-        return d.hour >= (15 if entry else 18)
+        return d.hour >= (15 if entry else 16)     # UTC; Odessa is +2
     ny = d.astimezone(ZoneInfo("America/New_York"))          # rollover is 17:00 New York
     m = ny.hour * 60 + ny.minute
     return 900 <= m < 1080 if entry else 1000 <= m < 1020    # 15:00-18:00 / 16:40-17:00
 
 
-def flatten(db):
-    for sid, prov, sym, state, oid, deal in db.execute(
-            "select sid,prov,sym,state,order_id,deal_id from trades where market='forex' and state in('pending','open')").fetchall():
+def flatten(db, now=None):
+    d = datetime.datetime.fromtimestamp(now or time.time(), datetime.timezone.utc)
+    only_profit = d.strftime("%m-%d") in EARLY and d.hour == 16      # 18:00-19:00 Odessa: losing trades get one more hour
+    for sid, prov, sym, side, fill, state, oid, deal in db.execute(
+            "select sid,prov,sym,side,fill,state,order_id,deal_id from trades where market='forex' and state in('pending','open')").fetchall():
+        if only_profit and state == "open":
+            try:
+                px = broker_price(prov, sym, "sell" if side == "buy" else "buy")
+                if not fill or (px - fill) * (1 if side == "buy" else -1) <= 0: continue
+            except Exception as e:
+                log("flatten quote error", sym, str(e)[:100]); continue
         kind, x = ("orders", oid) if state == "pending" else ("deals", deal)
         st = call("DELETE", "/api/v1/accounts/%s/%s/%s" % (ACCS[prov], kind, x))[0]
         if st == 200: upd(db, sid, err="закрыто перед ролловером")
@@ -58,7 +66,7 @@ def flatten(db):
 
 def fx_closed():
     n = time.gmtime()
-    if time.strftime("%m-%d", n) in EARLY and n.tm_hour >= 18: return True
+    if time.strftime("%m-%d", n) in EARLY and n.tm_hour >= 17: return True
     return (n.tm_wday == 5 or (n.tm_wday == 4 and n.tm_hour >= 21) or (n.tm_wday == 6 and n.tm_hour < 21)
             or time.strftime("%m-%d", n) in ("12-25", "01-01"))
 
