@@ -135,6 +135,66 @@ def spread_info(sym):
         return ""
 
 
+FORCE_SINCE = 1798064100      # 23.12.2026 22:15 UTC: the close-before-rollover rule exists from here
+
+
+def forced_moments(t_in, now):
+    """(time, only_if_in_profit) of the forced forex closes a trade opened at t_in has met. Same as runner.rollover."""
+    ny = ZoneInfo("America/New_York"); utc = datetime.timezone.utc; out = []
+    d = datetime.datetime.fromtimestamp(t_in, utc).date()
+    while d <= datetime.datetime.fromtimestamp(now, utc).date():
+        if d.strftime("%m-%d") in ("12-24", "12-31"):
+            out += [(datetime.datetime(d.year, d.month, d.day, h, tzinfo=utc).timestamp(), h == 16) for h in (16, 17)]
+        elif d.weekday() < 5:
+            out.append((datetime.datetime(d.year, d.month, d.day, 16, 40, tzinfo=ny).timestamp(), False))
+        d += datetime.timedelta(days=1)
+    return [(t, p) for t, p in out if t > max(t_in, FORCE_SINCE) and t <= now]
+
+
+def price_at(sym, t, default):
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % QDB, uri=True, timeout=5)
+        r = c.execute("select c from bars where sym=? and t<=? and t>? order by t desc limit 1", (sym, int(t), int(t) - 1800)).fetchone()
+        c.close()
+        return r[0] if r else default
+    except Exception:
+        return default
+
+
+def shadow_calc(market, sym, side, fill, sl, tp, t_in, price_of, now=None):
+    """Result of the trade with its first stop and take, no model management: (usd, finished)."""
+    now = now or time.time(); k = 1 if side == "buy" else -1
+    if market == "crypto":
+        rows = http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=500" % sym); due = []
+    else:
+        rows = kl(sym, "1h", 500); due = forced_moments(t_in, now)
+
+    def usd(p):
+        v = risk_usd(market, sym, fill, p, price_of) * (1 if k * (p - fill) > 0 else -1)
+        return round(v - (0.011 if market == "crypto" else 0), 4)
+
+    def force(limit, default):
+        while due and due[0][0] < limit:
+            t, only_profit = due.pop(0); p = price_at(sym, t, default)
+            if not only_profit or k * (p - fill) > 0: return usd(p)
+
+    last = fill
+    for r in rows:
+        start = int(r[0]) / 1000
+        if start < t_in: continue
+        v = force(start + 1, float(r[1]))
+        if v is not None: return v, True
+        hi, lo = float(r[2]), float(r[3])
+        out = sl if (lo <= sl if k == 1 else hi >= sl) else tp if (hi >= tp if k == 1 else lo <= tp) else None
+        if out: return usd(out), True
+        v = force(start + 3600, float(r[4]))
+        if v is not None: return v, True
+        last = float(r[4])
+    v = force(now + 1, last)
+    if v is not None: return v, True
+    return usd(last), False
+
+
 def snapshot(market, sym):
     data = {tf: candles(market, sym, tf) for tf in BARS}
     if any(len(v) < 8 for v in data.values()):
