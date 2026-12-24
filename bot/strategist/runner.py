@@ -388,17 +388,15 @@ def manage(db, prov, market, sym, text, price, keys):
         S.SYSTEM = keep
 
 
-ORDERS = """You review your own PENDING order (not filled yet) with full freedom of method. Decide: keep it, cancel it, or move it.
-move replaces entry, stop and take; the side stays the same. order_type is limit or stop. ttl_hours (1-24) is optional: without it the old expiry stays.
-Reply with ONE JSON object only:
-{"action":"keep"|"cancel"|"move","order_type":"limit"|"stop","entry":number,"stop":number,"take":number,"ttl_hours":number,"reason":"1-2 sentences in Russian"}"""
+ORDERS = """You review your own PENDING order (not filled yet) with full freedom of method. Decide: keep it or cancel it.
+The order cannot be changed. Reply with ONE JSON object only:
+{"action":"keep"|"cancel","reason":"1-2 sentences in Russian"}"""
 
 
 def apply_order(db, row, s, model, price, price_of):
     sid, prov, market, sym, side, typ, entry, stop, take, oid, expire = row
-    k = 1 if side == "buy" else -1
     act, note, result = s.get("action"), str(s.get("reason", ""))[:400], "keep"
-    now = int(time.time()); new_sl, new_tp = stop, take
+    now = int(time.time())
     def drop():
         if market != "forex": return True
         return call("DELETE", "/api/v1/accounts/%s/orders/%s" % (ACCS[prov], oid))[0] == 200
@@ -407,35 +405,7 @@ def apply_order(db, row, s, model, price, price_of):
             result = "canceled"; upd(db, sid, state="canceled", err="модель сняла заявку")
             db.execute("insert or replace into meta values(?,?)", ("skip:%s:%s" % (prov, sym), str(now + 12600)))
         else: result = "broker refused"
-    elif act == "move":
-        new = {"action": "trade", "side": side, "order_type": s.get("order_type") or typ,
-               "entry": s.get("entry") or entry, "stop": s.get("stop") or stop, "take": s.get("take") or take}
-        px = broker_price(prov, sym, side) if market == "forex" else price
-        ok, why, _ = S.check(market, sym, new, px, price_of)
-        if ok and new["order_type"] == "market": ok, why = False, "market order"
-        if ok and market == "forex" and rollover(entry=True): ok, why = False, "перед ролловером заявки не переставляем"
-        if not ok:
-            result = "move rejected"; note += " [Бот отклонил: %s]" % why
-        else:
-            typ2, e, sl, tp = new["order_type"], float(new["entry"]), float(new["stop"]), float(new["take"])
-            exp = expire
-            if s.get("ttl_hours"): exp = now + int(min(max(float(s["ttl_hours"]), 1), 24) * 3600)
-            exp = max(exp, now + 3600)
-            if not drop(): result = "broker refused"
-            else:
-                noid, state, err = oid, "pending", None
-                if market == "forex":
-                    tk = S.tick(sym); e = F.rnd(e, tk)
-                    st, r = call("POST", "/api/v1/accounts/%s/orders" % ACCS[prov], {"ticker": sym, "side": side, "type": typ2,
-                                 "volume": S.VOL.get(sym, 1000), "price": e, "expiration": exp,
-                                 "stop_loss": F.rnd(sl, tk), "take_profit": F.rnd(tp, tk)})
-                    noid = (r.get("data") or {}).get("order_id") if isinstance(r, dict) else None
-                    if not noid: state, err = "failed", "%s %s" % (st, str(r)[:150])
-                upd(db, sid, typ=typ2, price=e, stop=sl, take=tp, expire=exp, t=now, seen=now, order_id=noid, state=state, err=err)
-                new_sl, new_tp = sl, tp
-                result = "moved" if state == "pending" else "broker refused"
-                note = "вход %s -> %s. %s" % (entry, e, note)
-    db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (now, sid, model, result, new_sl, new_tp, price, note))
+    db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (now, sid, model, result, stop, take, price, note))
     db.commit(); log("order review", prov, sym, result)
 
 
