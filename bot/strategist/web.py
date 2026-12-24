@@ -12,6 +12,17 @@ def rows(q, a=()):
     out = [dict(r) for r in c.execute(q, a)]; c.close(); return out
 
 
+def hourly_only(rows):
+    """Yahoo adds a last row stamped with the quote time: put it into its hour."""
+    out = []
+    for b in rows:
+        b = dict(b, time=b["time"] // 3600 * 3600)
+        if out and out[-1]["time"] == b["time"]:
+            o = out[-1]; o["high"] = max(o["high"], b["high"]); o["low"] = min(o["low"], b["low"]); o["close"] = b["close"]
+        else: out.append(b)
+    return out
+
+
 def bars(market, sym):
     if sym == "US500":
         return [{"time": int(x[0]) // 1000, "open": x[1], "high": x[2], "low": x[3], "close": x[4]} for x in S.kl(sym, "1h", 300)]
@@ -66,7 +77,7 @@ class H(BaseHTTPRequestHandler):
                     p = mid(q["sym"])
                 body = json.dumps({"price": p})
             elif u.path == "/bars":
-                body = json.dumps(bars(q["market"], q["sym"]))
+                body = json.dumps(hourly_only(bars(q["market"], q["sym"])))
             else:
                 ct, body = "text/html; charset=utf-8", open(HERE + "/index.html", encoding="utf-8").read()
             code = 200
