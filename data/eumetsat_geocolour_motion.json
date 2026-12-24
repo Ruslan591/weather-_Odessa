@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-24T22:20:00.000Z",
+  "timestamp": "2026-12-24T22:30:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -15,44 +15,59 @@
   "valid": false,
   "verdict": "нет значимой облачности для оценки движения",
   "area_fraction_over_time": [
-    0.116,
     0.106,
     0.089,
     0.046,
     0.039,
-    0.016
+    0.016,
+    0.012
   ],
-  "area_trend_delta": -0.1,
+  "area_trend_delta": -0.094,
   "area_trend_verdict": "без существенных изменений",
   "station_state": "clear",
   "station_area_fraction": 0.0,
-  "cloud_mass_distance_km": 48.2,
-  "cloud_mass_bearing_deg": 160.0,
+  "cloud_mass_distance_km": 55.3,
+  "cloud_mass_bearing_deg": 165.0,
   "cloud_mass_compass": "Ю",
-  "cloud_mass_area_km2": 6990,
+  "cloud_mass_area_km2": 9383,
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура 185_-235), других локальных целей нет"
+    "confirmed": true,
+    "target_id": 0,
+    "target_area_km2": 133.4,
+    "roi_cloud_fraction": 0.515,
+    "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis_all": [
     {
-      "target_id": 0,
+      "target_id": 4,
       "available": true,
-      "roi_cloud_fraction": 0.059,
-      "confirmed": false
-    },
-    {
-      "target_id": 2,
-      "available": true,
-      "roi_cloud_fraction": 0.01,
+      "roi_cloud_fraction": 0.06,
       "confirmed": false
     }
   ],
   "local_analysis_all": [
     {
+      "target_id": 0,
+      "available": true,
+      "roi_cloud_fraction": 0.515,
+      "confirmed": true
+    },
+    {
       "target_id": 1,
       "available": true,
+      "roi_cloud_fraction": 0.522,
+      "confirmed": true
+    },
+    {
+      "target_id": 2,
+      "available": true,
       "roi_cloud_fraction": 0.0,
+      "confirmed": false
+    },
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_cloud_fraction": 0.106,
       "confirmed": false
     }
   ],
