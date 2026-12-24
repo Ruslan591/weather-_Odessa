@@ -1,7 +1,7 @@
 {
-  "task_id": "st-1798102923576",
-  "returncode": 0,
-  "stdout": "Traceback (most recent call last):\n  File \"/tmp/rt2/t2.py\", line 9, in <module>\n    text,price=S.snapshot(\"forex\",\"US500\"); print(\"US500\",price,\"broker\",S.broker_mid(\"US500\"),\"chars\",len(text),\"risk40\",S.risk_usd(\"forex\",\"US500\",price,price-40,None))\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/rt2/strategist.py\", line 90, in snapshot\n    data = {tf: candles(market, sym, tf) for tf in BARS}\n                ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/rt2/strategist.py\", line 83, in candles\n    rows = kl(sym, tf, 120)\n           ^^^^^^^^^^^^^^^^\n  File \"/tmp/rt2/strategist.py\", line 67, in kl\n    off = broker_mid(sym) - float(fxm._kl_yahoo(\"US500USDT\", \"1h\", 1)[-1][4])\n          ^^^^^^^^^^^^^^^\n  File \"/tmp/rt2/strategist.py\", line 54, in broker_mid\n    if st != 200 or not q.get(\"bid_price\"): raise RuntimeError(\"no broker quote %s\" % sym)\n                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: no broker quote US500\n09:03\n",
-  "stderr": "",
-  "completed_at_utc": "2026-12-24T09:03:21Z"
+  "task_id": "st-1798103010037",
+  "returncode": -1,
+  "stdout": "",
+  "stderr": "command timed out after 60s",
+  "completed_at_utc": "2026-12-24T09:05:02Z"
 }
