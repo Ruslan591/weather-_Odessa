@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Page with both model accounts. Listens on localhost:18131 (SSH tunnel)."""
-import json, os, sqlite3, sys, urllib.parse
+import json, os, sqlite3, sys, time, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
 import strategist as S
@@ -60,6 +60,25 @@ def trades():
     return out
 
 
+SHADOW = {}
+
+
+def add_shadow(out):
+    """Unfinished "without management" results, recalculated once a minute."""
+    ids = {r["sid"] for r in rows("select distinct sid from manage where result in('updated','closed')")}
+    for t in out:
+        if t["sid"] not in ids or t["shadow"] is not None or not t["fill"] or not t["stop0"]: continue
+        got = SHADOW.get(t["sid"])
+        if not got or time.time() - got[0] > 60:
+            try:
+                got = SHADOW[t["sid"]] = (time.time(), S.shadow_calc(t["market"], t["sym"], t["side"], t["fill"], t["stop0"], t["take0"], t["t_in"], mid))
+            except Exception:
+                continue
+        v, done = got[1]
+        t["shadow" if done else "shadow_now"] = round(v, 2)
+    return out
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -68,7 +87,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api":
                 body = json.dumps({"acc": rows("select * from acc"), "start": S.START, "manage": rows("select * from manage order by t"), "lessons": rows("select prov,ver,text from lessons order by ver"),
-                    "trades": trades(),
+                    "trades": add_shadow(trades()),
                     "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")})
             elif u.path == "/tick":
                 if q["market"] == "crypto":
