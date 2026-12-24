@@ -6,7 +6,7 @@ import json, os, re, sqlite3, sys, time, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("STRAT_DB", HERE + "/journal.db")
 KEYS = "/etc/strategist/keys.env"
-MODELS = [("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-3.8-flash")]
+MODELS = [("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-helium")]
 FX = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP".split()
 CRYPTO = "SOL XRP DOGE ADA LINK AVAX LTC DOT NEAR SUI".split()
 START = {"forex": 45.0, "crypto": 25.0}
