@@ -273,7 +273,8 @@ def broker_price(prov, sym, side):
 
 REVIEW = """You review your own closed trades to trade better. Wins and losses are both given. One stop can be pure chance:
 keep only conclusions supported by several trades. Do not discuss position size. Reply with ONE JSON object:
-{"lessons":["short rule", ...]} with at most 5 rules, revising your previous ones."""
+{"lessons":["short rule", ...]} with at most 5 rules, revising your previous ones.
+Write every rule in Russian, as a complete sentence of at most 300 characters. The key "lessons" stays in English."""
 
 
 def lessons(db, prov):
@@ -310,7 +311,7 @@ def review(db, keys):
             text = "Previous rules:\n%s\n\n%s" % (old or "none", "\n\n".join(trade_story(db, x) for x in closed[upto:upto + 10]))
             S.SYSTEM = REVIEW
             model, raw, ti, to = ask(prov, keys, text)
-            rules = [str(x)[:200] for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["lessons"]][:5]
+            rules = [str(x)[:600] for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["lessons"]][:5]
             db.execute("insert into lessons values(?,?,?,?,?,?)", (prov, ver + 1, upto + 10, int(time.time()), model, "\n".join("- " + x for x in rules)))
             db.commit(); log("lessons", prov, "v%d" % (ver + 1), rules)
         except Exception as e:
