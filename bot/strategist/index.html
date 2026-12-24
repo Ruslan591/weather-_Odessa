@@ -17,7 +17,7 @@ async function show(market,sym,t){
   const bars=await (await fetch(`bars?market=${market}&sym=${sym}`)).json();
   if(chart){clearInterval(live);chart.remove();chart=null} if($('box').style.display!='flex')history.pushState(1,''); $('box').style.display='flex'; $('ch').innerHTML=''; $('ct').innerHTML=`<b>${t.num||(D.trades.find(x=>x.sid==t.id)||{}).num?'№'+(t.num||D.trades.find(x=>x.sid==t.id).num)+' · ':''}${sym} 1h</b> <small>${esc(t.model)}</small>`;
   chart=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{color:'#111'},textColor:'#ddd'},grid:{vertLines:{color:'#222'},horzLines:{color:'#222'}},timeScale:{timeVisible:true}});
-  const s=chart.addCandlestickSeries({priceFormat:{type:'price',precision:sym.endsWith('JPY')?3:5,minMove:0.00001}});
+  const s=chart.addCandlestickSeries({priceFormat:{type:'price',precision:sym=='US500'?2:sym.endsWith('JPY')?3:5,minMove:sym=='US500'?0.01:0.00001}});
   s.setData(bars);
   const L=[['вход',x=>x.fill||x.price||x.entry,'#39f'],['стоп',x=>x.stop,'#e55'],['цель',x=>x.take,'#4c4']].map(([title,f,color])=>f(t)&&{f,l:s.createPriceLine({price:+f(t),color,title})});
   let last=bars[bars.length-1];
@@ -56,8 +56,8 @@ async function load(){
   $('mods').innerHTML='';
   ['',...names].forEach(n=>{const b=document.createElement('button');b.className=F==n?'on':'';b.innerHTML=stat(n);b.onclick=()=>{F=n;load()};$('mods').append(b)});
   const pick=a=>a.filter(x=>!F||md(x.model)==F);
-  const tr=t=>item(t,`<b>№${t.num}</b> · <b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl??t.float)}${t.now?' <small>цена '+(+t.now).toFixed(t.sym.endsWith('JPY')?3:5)+'</small>':''}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
-  const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${(n=>n?'<b>№'+n.num+'</b> · ':'')(D.trades.find(x=>x.sid==s.id))}${s.sym} · ${s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'?'['+esc(s.note)+']':''}</small>`);
+  const tr=t=>item(t,`<b>№${t.num}</b> · <b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl??t.float)}${t.now?' <small>цена '+(+t.now).toFixed(t.sym=='US500'?2:t.sym.endsWith('JPY')?3:5)+'</small>':''}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
+  const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${(n=>n?'<b>№'+n.num+'</b> · ':'')(D.trades.find(x=>x.sid==s.id))}${s.sym} · ${s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'||(s.note||'').startsWith('вернётся')?'['+esc(s.note)+']':''}</small>`);
   [['Открытые и заявки',pick(D.trades).filter(t=>['open','pending'].includes(t.state)).map(tr),true],
    ['Закрытые',pick(D.trades).filter(t=>t.state=='closed').map(tr),false],
    ['Снятые и отказы',pick(D.trades).filter(t=>['canceled','failed'].includes(t.state)).map(tr),false],
