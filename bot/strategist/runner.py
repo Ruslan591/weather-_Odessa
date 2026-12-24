@@ -220,8 +220,19 @@ def ask_batch(db, keys, market, syms):
         S.SYSTEM = keep
 
 
+BLOCKED = {}          # model -> time of the next daily quota reset
+
+
+def quota_reset(now=None):
+    """Google resets daily quotas at midnight Pacific time."""
+    d = datetime.datetime.fromtimestamp(now or time.time(), ZoneInfo("America/Los_Angeles"))
+    return datetime.datetime.combine(d.date() + datetime.timedelta(days=1), datetime.time(), d.tzinfo).timestamp()
+
+
 def ask_one(prov, keys, text):
     models = GEMINI if prov == "gemini" else [S.MODELS[0][1]]
+    models = [m for m in models if time.time() >= BLOCKED.get(m, 0)]
+    if not models: raise RuntimeError("daily quota is used up on all models")
     errs = []
     for i, m in enumerate(models):
         try:
@@ -231,6 +242,8 @@ def ask_one(prov, keys, text):
             q = re.findall(r'"quotaId": *"([^"]+)"|"message": *"([^"]{0,90})', body)
             errs.append("%s: %s %s" % (m, str(e)[:40], " ".join(x or y for x, y in q[:3])))
             log("model error", errs[-1])
+            if prov == "gemini" and getattr(e, "code", None) == 429 and re.search(r'"quotaId": *"[^"]*PerDay', body):
+                BLOCKED[m] = quota_reset(); log("model skipped until quota reset", m)
             if i == len(models) - 1: raise RuntimeError(" | ".join(errs))
             time.sleep(3)
 
