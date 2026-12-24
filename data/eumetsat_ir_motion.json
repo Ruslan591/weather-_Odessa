@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-24T13:50:00.000Z",
+  "timestamp": "2026-12-24T14:00:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -12,74 +12,71 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 80.8,
+  "speed_kmh": 108.3,
   "direction_compass": "СВ",
-  "bearing_deg": 34.8,
+  "bearing_deg": 45.8,
   "frame_pairs_used": 5,
-  "acceleration_kmh": -0.3,
-  "turning_deg": 0.1,
-  "acceleration_verdict": "скорость стабильна",
+  "acceleration_kmh": -20.1,
+  "turning_deg": 0.6,
+  "acceleration_verdict": "замедляется",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 40.2,
-      "bearing_deg": 35.0,
+      "distance_km": 42.1,
+      "bearing_deg": 47.0,
       "compass": "СВ"
     },
     "60min": {
-      "distance_km": 80.3,
-      "bearing_deg": 35.0,
+      "distance_km": 72.1,
+      "bearing_deg": 47.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 159.8,
-      "bearing_deg": 35.0,
+      "distance_km": 96.1,
+      "bearing_deg": 50.0,
       "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
-    0.308,
     0.313,
-    0.264,
+    0.262,
     0.343,
     0.494,
-    0.624
+    0.624,
+    0.748
   ],
-  "area_trend_delta": 0.315,
+  "area_trend_delta": 0.435,
   "area_trend_verdict": "растёт",
   "mean_brightness_over_time": [
-    119.4,
     118.9,
-    116.8,
+    116.7,
     117.5,
     121.4,
-    127.5
+    127.5,
+    133.4
   ],
-  "brightness_trend_delta": 8.1,
-  "station_state": "variable",
-  "station_area_fraction": 0.435,
-  "cloud_mass_distance_km": 150.3,
-  "cloud_mass_bearing_deg": 340.0,
+  "brightness_trend_delta": 14.4,
+  "station_state": "cloud",
+  "station_area_fraction": 0.89,
+  "cloud_mass_distance_km": 154.6,
+  "cloud_mass_bearing_deg": 342.0,
   "cloud_mass_compass": "С",
-  "cloud_mass_area_km2": 12833,
-  "cloud_mass_contrast_sigma": 1.29,
-  "temperature_trend_verdict": "без существенных изменений",
+  "cloud_mass_area_km2": 14769,
+  "cloud_mass_contrast_sigma": 1.22,
+  "temperature_trend_verdict": "похолодание верхней границы (возможно усиление конвекции)",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура 70_-190), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 0,
+    "target_area_km2": 272.2,
+    "roi_contrast_sigma": -2.19,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [],
   "local_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": -0.16,
-      "confirmed": false
-    },
-    {
-      "target_id": 1,
-      "available": true,
-      "roi_contrast_sigma": -1.9,
+      "roi_contrast_sigma": -2.19,
       "confirmed": false
     }
   ],
