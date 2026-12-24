@@ -30,7 +30,7 @@ def mid(sym):
 
 def trades():
     """Trades with the current price and floating result of the open ones (mid price, so approximate)."""
-    out = rows("select t.*, s.model, s.approach, s.reason, s.cancel_if from trades t join signals s on s.id=t.sid order by t.sid desc")
+    out = rows("select t.*, s.model, s.approach, s.reason, s.cancel_if, (select count(*) from trades x where x.sid<=t.sid) as num from trades t join signals s on s.id=t.sid order by t.sid desc")
     cache = {}
     for t in out:
         if t["state"] != "open" or not t["fill"]: continue
