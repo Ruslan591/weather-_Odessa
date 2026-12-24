@@ -1,7 +1,7 @@
 {
-  "task_id": "c1798154777",
+  "task_id": "c1798154849",
   "returncode": 0,
-  "stdout": "DEPLOYED\n120:def collect(env, now):\n121-    keys = [k for k in env.get(\"WU_KEYS\", \"\").split(\",\") if k]\n122-    start = int(time.time() // 600)\n123-    out = {}\n124-    for sid, name in ch.STATIONS:\n125-        raw = ch.fetch_station(sid, keys, start)\n126-        time.sleep(0.3)\n127-        obs = [p for p in (ch.parse_obs(o) for o in (raw or [])) if p]\n128-        obs.sort(key=lambda o: o[\"ts\"])\n129-        ch.wet_flags(obs)   # очистка сбоев датчика осадков (ptot, dp, int)\n130-        if obs and (now - obs[-1][\"ts\"]) < timedelta(hours=3):\n131-            out[sid] = {\"name\": name, \"obs\": obs}\n132-    return out\n133-\n134-\n--\n979:def main():\n980-    args = [a for a in sys.argv[1:] if not a.startswith(\"--\")]\n981-    flags = set(a for a in sys.argv[1:] if a.startswith(\"--\"))\n982-    kind = args[0] if args else \"\"\n983-    if kind not in (\"morning\", \"evening\"):\n984-        print(\"usage: weather_tg_issue.py morning|evening [--dry] [--force]\")\n985-        return 2\n986-    dry, force = \"--dry\" in flags, \"--force\" in flags\n987-    now = datetime.now(timezone.utc)\n988-    ln = now.astimezone(KYIV)\n989-    target = MORNING_H if kind == \"morning\" else EVENING_H\n990-    if not force and ln.hour != target:\n991-        return 0   # cron стоит на оба сезона (UTC), лишний запуск молча выходит\n992-    env = ch.load_env()\n993-    if not dry and (\"WEATHER_TG_TOKEN\" not in env or \"WEATHER_TG_CHAT_ID\" not in env):\n",
+  "stdout": "Traceback (most recent call last):\n  File \"/tmp/t_tenths.py\", line 11, in <module>\n    print(text.split(\"<blockquote\")[0])\n          ^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'split'\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-24T23:27:04Z"
+  "completed_at_utc": "2026-12-24T23:28:06Z"
 }
