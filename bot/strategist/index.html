@@ -16,7 +16,7 @@ const money=v=>v==null?'':`<b class="${v<0?'r':'g'}">${(+v).toFixed(2)} $</b>`;
 async function show(market,sym,t){
   const bars=await (await fetch(`bars?market=${market}&sym=${sym}`)).json();
   if(chart){clearInterval(live);chart.remove();chart=null} if($('box').style.display!='flex')history.pushState(1,''); $('box').style.display='flex'; $('ch').innerHTML=''; $('ct').innerHTML=`<b>${t.num||(D.trades.find(x=>x.sid==t.id)||{}).num?'№'+(t.num||D.trades.find(x=>x.sid==t.id).num)+' · ':''}${sym} 1h</b> <small>${esc(t.model)}</small>`;
-  chart=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{color:'#111'},textColor:'#ddd'},grid:{vertLines:{color:'#222'},horzLines:{color:'#222'}},timeScale:{timeVisible:true}});
+  chart=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{color:'#111'},textColor:'#ddd'},grid:{vertLines:{color:'#222'},horzLines:{color:'#222'}},localization:{timeFormatter:x=>when(x)},timeScale:{timeVisible:true,tickMarkFormatter:(x,type)=>new Date(x*1000).toLocaleString('ru',type<3?{day:'2-digit',month:'2-digit'}:{hour:'2-digit',minute:'2-digit'})}});
   const s=chart.addCandlestickSeries({priceFormat:{type:'price',precision:sym=='US500'?2:sym.endsWith('JPY')?3:5,minMove:sym=='US500'?0.01:0.00001}});
   s.setData(bars);
   const L=[['вход',x=>x.fill||x.price||x.entry,'#39f'],['стоп',x=>x.stop,'#e55'],['цель',x=>x.take,'#4c4']].map(([title,f,color])=>f(t)&&{f,l:s.createPriceLine({price:+f(t),color,title})});
