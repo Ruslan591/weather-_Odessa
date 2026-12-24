@@ -13,6 +13,8 @@ def rows(q, a=()):
 
 
 def bars(market, sym):
+    if sym == "US500":
+        return [{"time": int(x[0]) // 1000, "open": x[1], "high": x[2], "low": x[3], "close": x[4]} for x in S.kl(sym, "1h", 300)]
     if market == "crypto":
         r = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=300" % sym)
     else:
@@ -23,6 +25,7 @@ def bars(market, sym):
 
 
 def mid(sym):
+    if sym == "US500": return S.broker_mid(sym)
     c = sqlite3.connect("file:/opt/trading-bot/positions_fx/quotes.db?mode=ro", uri=True, timeout=5)
     b, a = c.execute("select bid, ask from last where sym=?", (sym,)).fetchone(); c.close()
     return (b + a) / 2
@@ -60,9 +63,7 @@ class H(BaseHTTPRequestHandler):
                 if q["market"] == "crypto":
                     p = float(S.http("https://api.binance.com/api/v3/ticker/price?symbol=%sUSDT" % q["sym"])["price"])
                 else:
-                    c = sqlite3.connect("file:/opt/trading-bot/positions_fx/quotes.db?mode=ro", uri=True, timeout=5)
-                    b, a = c.execute("select bid, ask from last where sym=?", (q["sym"],)).fetchone(); c.close()
-                    p = (b + a) / 2
+                    p = mid(q["sym"])
                 body = json.dumps({"price": p})
             elif u.path == "/bars":
                 body = json.dumps(bars(q["market"], q["sym"]))
