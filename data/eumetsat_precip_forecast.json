@@ -1,53 +1,37 @@
 {
-  "timestamp": "2026-12-24T23:37:24Z",
+  "timestamp": "2026-12-24T23:57:05Z",
   "current_state": "precip",
   "target_type": "clearing",
-  "distance_km_now": 8.0,
-  "bearing_deg": 343.0,
-  "compass": "С",
-  "speed_kmh": 40.7,
-  "direction_compass": "СВ",
-  "cpa_km": 8.0,
-  "eta_min": 0.0,
-  "blob_area_km2": 186939.0,
+  "distance_km_now": 4.8,
+  "bearing_deg": 116.0,
+  "compass": "ЮВ",
+  "speed_kmh": 43.6,
+  "direction_compass": "С",
+  "cpa_km": 4.7,
+  "eta_min": 2.0,
+  "blob_area_km2": 180158.0,
   "verdict": "уже у города",
-  "approaching": false,
+  "approaching": true,
   "frame_pairs_used": 3,
   "method_note": "Скорость усреднена по 4 кадрам msg_fes:h60b (шаг 15 мин, phase correlation). Presence = непрозрачный пиксель. Край ищется только среди связных областей >= 40px (~53км²). Линейная экстраполяция, годится на ~1 час.",
   "target_confirmation": {
-    "confirmed": false,
-    "target_id": 1,
-    "target_area_km2": 273.5,
-    "roi_precip_fraction": 0.0,
-    "verdict": "Осадков из этой конкретной массы не наблюдается (сухое облако либо осадки не достигают земли)"
+    "confirmed": null,
+    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
   },
   "system_analysis": {
     "available": true,
     "target_id": 0,
-    "area_km2": 2581.9,
-    "roi_precip_fraction": 0.0,
-    "has_precip": false
+    "area_km2": 209615.4,
+    "roi_precip_fraction": 0.141,
+    "has_precip": true
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_precip_fraction": 0.0,
-      "has_precip": false
+      "roi_precip_fraction": 0.141,
+      "has_precip": true
     }
   ],
-  "local_analysis_all": [
-    {
-      "target_id": 1,
-      "available": true,
-      "roi_precip_fraction": 0.0,
-      "has_precip": false
-    },
-    {
-      "target_id": 2,
-      "available": true,
-      "roi_precip_fraction": 0.0,
-      "has_precip": false
-    }
-  ]
+  "local_analysis_all": []
 }
