@@ -130,7 +130,7 @@ def sync_broker(db):
                 cand = [x for x in deals.values() if x.get("ticker") == sym and x.get("side") in (side, None) and x["id"] not in used]
                 if cand:
                     x = cand[-1]; used.add(x["id"]); upd(db, sid, state="open", deal_id=x["id"], fill=x.get("open_price"), t_in=now); protect(db, sid, acc, x["id"])
-                elif now - t > 120: upd(db, sid, state="canceled")
+                elif now - t > 120: upd(db, sid, state="canceled", t_out=now)
             elif did in deals and deals[did].get("status") == "closed":
                 x = deals[did]; upd(db, sid, state="closed", exit=x.get("close_price"), pnl=x.get("profit"), t_out=now)
 
@@ -149,7 +149,7 @@ def sync_paper(db):
             hi, lo = float(row[2]), float(row[3]); seen = ts
             if state == "pending":
                 if ts > expire or not fx_closed():
-                    state = "canceled"; upd(db, sid, state=state); break
+                    state = "canceled"; upd(db, sid, state=state, t_out=ts, err=None if ts > expire else "снята: открылся форекс"); break
                 below = (typ == "limit") == (k == 1)
                 if not (lo <= price if below else hi >= price): continue
                 state, fill = "open", price; upd(db, sid, state=state, fill=fill, t_in=ts)
@@ -219,7 +219,7 @@ def ask_batch(db, keys, market, syms):
         S.SYSTEM = (keep + "\n\nYou get several symbols at once. Judge each one separately. For a symbol with an OPEN TRADE decide instead: "
                     "action hold|update|close with stop, take, reason (the stop may only move in the direction of profit). " + STOP_RULES + " "
                     "Reply with ONE JSON object {\"results\":[{\"symbol\":\"...\", ...fields...}]} with one item per symbol.")
-        sent = "\n\n".join(parts) + ("\n\nYour own rules from your past trades:\n" + rules if ver else "")
+        sent = "\n\n".join(parts) + "\n" + rules_text(db, "gemini")
         model, raw, ti, to = ask_one("gemini", keys, sent)
         if ver: model += "/v%d" % ver
         for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
@@ -279,6 +279,78 @@ Write every rule in Russian, as a complete sentence of at most 300 characters. T
 
 def lessons(db, prov):
     return db.execute("select ver, upto, text from lessons where prov=? order by ver desc limit 1", (prov,)).fetchone() or (0, 0, "")
+
+
+ORDER_REVIEW = """You review your own orders that were never filled, to place entries better. For each you get your order and what the price
+did afterwards. Keep only conclusions supported by several orders: entry placement, order type, lifetime, when not to place an order.
+A missed move is not automatically a mistake: check whether filling would have ended in the take or the stop. Reply with ONE JSON object:
+{"lessons":["short rule", ...]} with at most 5 rules, revising your previous ones.
+Write every rule in Russian, as a complete sentence of at most 300 characters. The key "lessons" stays in English."""
+
+AFTER = 86400          # an unfilled order is judged a day after it was removed
+
+
+def rules_text(db, prov):
+    out = ""
+    for key, title in ((prov, "past trades"), (prov + ":orders", "unfilled orders")):
+        ver, _, rules = lessons(db, key)
+        if ver: out += "\nYour own rules from your %s:\n%s" % (title, rules)
+    return out
+
+
+def order_story(db, sid):
+    market, sym, side, typ, entry, stop, take, t, t_out, err, price, why, how = db.execute(
+        """select t.market,t.sym,t.side,t.typ,t.price,t.stop,t.take,t.t,t.t_out,t.err,s.price,s.reason,s.approach
+           from trades t join signals s on s.id=t.sid where t.sid=?""", (sid,)).fetchone()
+    if market == "crypto":
+        rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&startTime=%d&limit=72" % (sym, t * 1000))
+    else:
+        rows = S.kl(sym, "1h", 500)
+    rows = [(int(r[0]) / 1000, float(r[2]), float(r[3])) for r in rows]
+    rows = [r for r in rows if t <= r[0] <= t_out + AFTER]
+    if not rows: raise RuntimeError("no candles for %s" % sym)
+    k = 1 if side == "buy" else -1
+    below = (typ == "limit") == (k == 1)
+    life = [r for r in rows if r[0] <= t_out] or rows[:1]
+    near = min(r[2] for r in life) if below else max(r[1] for r in life)
+    miss = max((near - entry) if below else (entry - near), 0) / entry * 100
+    filled, end, gone = None, None, False
+    for ts, hi, lo in rows:
+        if filled is None:
+            if (lo <= entry) if below else (hi >= entry): filled = ts
+            elif (hi >= take) if k == 1 else (lo <= take): gone = True
+        if filled is not None:
+            if (lo <= stop) if k == 1 else (hi >= stop): end = "stop"
+            elif (hi >= take) if k == 1 else (lo <= take): end = "take"
+            if end: break
+    after = ("price reached the entry %.0f h after removal" % max((filled - t_out) / 3600, 0) if filled else "price did not reach the entry")
+    if filled: after += ", then " + ("hit the %s" % end if end else "hit neither stop nor take")
+    if gone: after += "; before that price went to the take level without you"
+    return ("%s %s %s %s entry %s stop %s take %s, price when placed %s, removed after %.0f h (%s)\nYour approach: %s. %s\n"
+            "Closest to entry while waiting: %.2f%% short. Afterwards: %s.") % (
+        market, sym, side, typ, entry, stop, take, price, (t_out - t) / 3600, "cancelled by you" if err else "expired", how, why, miss, after)
+
+
+def review_unfilled(db, keys, size=10):
+    for prov in ACCS:
+        key = prov + ":orders"
+        ver, upto, old = lessons(db, key)
+        ids = [r[0] for r in db.execute("""select sid from trades where prov=? and state='canceled' and typ!='market' and fill is null
+            and t_out is not null and t_out<=? and (err='модель сняла заявку' or (err is null and t_out>=expire-60))
+            order by t_out, sid""", (prov, int(time.time()) - AFTER))]
+        if len(ids) < upto + size: continue
+        keep = S.SYSTEM
+        try:
+            text = "Previous rules:\n%s\n\n%s" % (old or "none", "\n\n".join(order_story(db, x) for x in ids[upto:upto + size]))
+            S.SYSTEM = ORDER_REVIEW
+            model, raw = ask_one(prov, keys, text)[:2]
+            rules = [str(x)[:600] for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["lessons"]][:5]
+            db.execute("insert into lessons values(?,?,?,?,?,?)", (key, ver + 1, upto + size, int(time.time()), model, "\n".join("- " + x for x in rules)))
+            db.commit(); log("order lessons", prov, "v%d" % (ver + 1), rules)
+        except Exception as e:
+            log("order lessons error", prov, str(e)[:200])
+        finally:
+            S.SYSTEM = keep
 
 
 def after_candles(market, sym, t0, t1):
@@ -402,7 +474,7 @@ def apply_order(db, row, s, model, price, price_of):
         return call("DELETE", "/api/v1/accounts/%s/orders/%s" % (ACCS[prov], oid))[0] == 200
     if act == "cancel":
         if drop():
-            result = "canceled"; upd(db, sid, state="canceled", err="модель сняла заявку")
+            result = "canceled"; upd(db, sid, state="canceled", err="модель сняла заявку", t_out=now)
             db.execute("insert or replace into meta values(?,?)", ("skip:%s:%s" % (prov, sym), str(now + 12600)))
         else: result = "broker refused"
     db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (now, sid, model, result, stop, take, price, note))
@@ -429,7 +501,7 @@ def review_orders(db, market, keys, price_of):
             mine = [d for d in due if d[0][1] == prov]
             if not mine: continue
             ver, _, rules = lessons(db, prov)
-            extra = "\n\nYour own rules from your past trades:\n" + rules if ver else ""
+            extra = "\n" + rules_text(db, prov)
             sfx = "/v%d" % ver if ver else ""
             try:
                 if prov == "gemini":          # one request for all Gemini orders: 20 requests a day per model
@@ -507,6 +579,8 @@ def cycle(db):
         return prices[x]
 
     review(db, keys)
+    try: review_unfilled(db, keys)
+    except Exception as e: log("order lessons error", str(e)[:200])
     try: shadow(db, price_of)
     except Exception as e: log("shadow error", str(e)[:200])
     try: review_orders(db, market, keys, price_of)
@@ -538,7 +612,7 @@ def cycle(db):
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
                 ver, _, rules = lessons(db, prov)
-                sent = text + ("\nYour own rules from your past trades:\n" + rules if ver else "")
+                sent = text + rules_text(db, prov)
                 model, raw, ti, to = ask(prov, keys, sent)
                 if ver and prov != "gemini": model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
