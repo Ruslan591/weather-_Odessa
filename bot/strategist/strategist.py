@@ -101,6 +101,40 @@ def candles(market, sym, tf):
     return closed[-BARS[tf]:]
 
 
+QDB = "/opt/trading-bot/positions_fx/quotes.db"
+
+
+def spread_info(sym):
+    """Current bid/ask and recorded spreads. Candles are mid prices, so the model needs this separately."""
+    try:
+        if sym == "US500":
+            sys.path.insert(0, "/opt/trading-bot/fx")
+            import fx_exec
+            r = fx_exec.Api().call("GET", "/api/v1/accounts/92234291/instruments/US500/quote")[1]["data"]
+            bid, ask, t = float(r["bid_price"]), float(r["ask_price"]), int(r["ask_bid_price_time"])
+            hist = []
+        else:
+            c = sqlite3.connect("file:%s?mode=ro" % QDB, uri=True, timeout=5)
+            t, bid, ask = c.execute("select t,bid,ask from last where sym=?", (sym,)).fetchone()
+            hist = c.execute("select t,sp/n from bars where sym=? and n>0 and t>? order by t", (sym, int(time.time()) - 14 * 86400)).fetchall()
+            c.close()
+        if time.time() - t > 600: return ""
+        unit, name = (1.0, "points") if sym == "US500" else (0.01 if sym.endswith("JPY") else 0.0001, "pips")
+        out = "Candles are MID prices. A buy fills at ask and its stop and take trigger on bid; a sell fills at bid and they trigger on ask.\n"
+        out += "Quote now: bid %.6g ask %.6g, spread %.1f %s." % (bid, ask, (ask - bid) / unit, name)
+        if hist:
+            ny = ZoneInfo("America/New_York")
+            last = sorted(v / unit for x, v in hist if x > time.time() - 86400)
+            night = sorted(v / unit for x, v in hist if datetime.datetime.fromtimestamp(x, ny).hour in (17, 18))
+            usual = sorted(v / unit for x, v in hist if 3 <= datetime.datetime.fromtimestamp(x, ny).hour < 13)
+            if last: out += " Last 24h: median %.1f, max %.1f." % (last[len(last) // 2], last[-1])
+            if usual: out += " Usual in London/NY hours: %.1f." % usual[len(usual) // 2]
+            if night: out += " Around the daily rollover (17:00-19:00 New York): median %.1f, 5%% of minutes above %.1f." % (night[len(night) // 2], night[int(len(night) * 0.95)])
+        return out
+    except Exception:
+        return ""
+
+
 def snapshot(market, sym):
     data = {tf: candles(market, sym, tf) for tf in BARS}
     if any(len(v) < 8 for v in data.values()):
@@ -109,6 +143,9 @@ def snapshot(market, sym):
     for tf, rows in data.items():
         text.append("%s closed candles, oldest first (day hour, open high low close):" % tf)
         text += ["%s %.6g %.6g %.6g %.6g" % ((time.strftime("%d %H", time.gmtime(r[0] / 1000)),) + tuple(r[1:])) for r in rows]
+    if market == "forex":
+        info = spread_info(sym)
+        if info: text.append(info)
     if market == "crypto":
         for ctx in ("BTC", "ETH"):
             text.append("%s 4h closes: %s" % (ctx, " ".join("%.6g" % r[4] for r in candles(market, ctx, "4h")[-12:])))
