@@ -86,7 +86,7 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); ct = "application/json"
         try:
             if u.path == "/api":
-                body = json.dumps({"acc": rows("select * from acc"), "start": S.START, "manage": rows("select * from manage order by t"), "lessons": rows("select prov,ver,text from lessons order by ver"),
+                body = json.dumps({"acc": rows("select * from acc"), "start": S.START, "manage": rows("select * from manage order by t"), "lessons": rows("select prov,ver,upto,t,text from lessons order by ver"),
                     "trades": add_shadow(trades()),
                     "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")})
             elif u.path == "/tick":
