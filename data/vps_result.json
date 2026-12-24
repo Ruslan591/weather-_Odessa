@@ -1,7 +1,7 @@
 {
-  "task_id": "st-1798106602455",
+  "task_id": "st-1798106760560",
   "returncode": 0,
-  "stdout": "active\n[0, 0, 0, 0] 0\n",
+  "stdout": "FX_SRC=broker\nFX_SRC=broker\ndef _merge(sym, tf, yrows):\n    \"\"\"История Yahoo (сдвинутая) + свечи брокера, собранные из 1m. Для минут без данных брокера остаётся Yahoo.\"\"\"\n    b = base(sym); q = _bars1m(b)\n    if not q or tf == \"1d\": return yrows\n    sec = IVSEC[tf]; y1 = _kl_yahoo(sym, \"1m\", 100000); off = _offset(b, y1)\n    first = -(-q[0][0] // sec) * sec                                    # первая граница таймфрейма не раньше начала записи\n    out = [[r[0], r[1] + off, r[2] + off, r[3] + off, r[4] + off, r[5], r[6], 0, 0, 0, 0, 0] for r in yrows if r[0] // 1000 < first]\n    bk = {}\n    for t, o, h, l, c in q:\n        if t < first: continue\n        k = t // sec * sec; x = bk.get(k)\n        if x is None: bk[k] = [t, o, h, l, c]\n        else: x[2] = max(x[2], h); x[3] = min(x[3], l); x[4] = c\n    ys = {r[0] // 1000: r for r in yrows}\n    for k in sorted(set(bk) | {t for t in ys if t >= first}):\n        if k in bk: x = bk[k]; out.append(_mk(k, x[1], x[2], x[3], x[4], sec))\n        else: r = ys[k]; out.append([r[0], r[1] + off, r[2] + off, r[3] + off, r[4] + off, r[5], r[6], 0, 0, 0, 0, 0])\n    return out\n\n\ndef kl(sym, tf, limit=1000, start=None):\n\n08 60 1.068725 1.068865 1.067275 1.06755\n09 56 1.067525 1.06839 1.06734 1.06822\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-24T10:04:07Z"
+  "completed_at_utc": "2026-12-24T10:06:01Z"
 }
