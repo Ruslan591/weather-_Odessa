@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-24T22:30:00.000Z",
+  "timestamp": "2026-12-24T22:40:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -12,36 +12,60 @@
     "local_trend_radius_km": 50,
     "state_radius_km": 12
   },
-  "valid": false,
-  "verdict": "нет значимой облачности для оценки движения",
+  "valid": true,
+  "speed_kmh": 0.0,
+  "direction_compass": "В",
+  "bearing_deg": 105.5,
+  "frame_pairs_used": 5,
+  "acceleration_kmh": 0.0,
+  "turning_deg": 127.3,
+  "acceleration_verdict": "скорость стабильна",
+  "turning_verdict": "меняет направление (по часовой)",
+  "forecast_displacement": {
+    "30min": {
+      "distance_km": 0.1,
+      "bearing_deg": 169.0,
+      "compass": "Ю"
+    },
+    "60min": {
+      "distance_km": 0.2,
+      "bearing_deg": 172.0,
+      "compass": "Ю"
+    },
+    "120min": {
+      "distance_km": 0.8,
+      "bearing_deg": 175.0,
+      "compass": "Ю"
+    }
+  },
   "area_fraction_over_time": [
-    0.106,
     0.089,
     0.046,
     0.039,
     0.016,
-    0.012
+    0.012,
+    0.04
   ],
-  "area_trend_delta": -0.094,
+  "area_trend_delta": -0.049,
   "area_trend_verdict": "без существенных изменений",
   "station_state": "clear",
   "station_area_fraction": 0.0,
-  "cloud_mass_distance_km": 55.3,
-  "cloud_mass_bearing_deg": 165.0,
-  "cloud_mass_compass": "Ю",
-  "cloud_mass_area_km2": 9383,
+  "cloud_mass_distance_km": 28.4,
+  "cloud_mass_bearing_deg": 124.0,
+  "cloud_mass_compass": "ЮВ",
+  "cloud_mass_area_km2": 88,
   "target_confirmation": {
-    "confirmed": true,
+    "confirmed": false,
     "target_id": 0,
     "target_area_km2": 133.4,
-    "roi_cloud_fraction": 0.515,
-    "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
+    "roi_cloud_fraction": 0.235,
+    "verdict": "GeoColour НЕ подтверждает: в ROI CLM-цели облачность не преобладает — возможно расхождение слоёв"
   },
   "system_analysis_all": [
     {
       "target_id": 4,
       "available": true,
-      "roi_cloud_fraction": 0.06,
+      "roi_cloud_fraction": 0.028,
       "confirmed": false
     }
   ],
@@ -49,25 +73,25 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.515,
-      "confirmed": true
+      "roi_cloud_fraction": 0.235,
+      "confirmed": false
     },
     {
       "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 0.522,
+      "roi_cloud_fraction": 0.699,
       "confirmed": true
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.0,
+      "roi_cloud_fraction": 0.086,
       "confirmed": false
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_cloud_fraction": 0.106,
+      "roi_cloud_fraction": 0.053,
       "confirmed": false
     }
   ],
