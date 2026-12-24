@@ -1,7 +1,7 @@
 {
-  "task_id": "st-1798111990260",
+  "task_id": "st-1798112059695",
   "returncode": 0,
-  "stdout": "388-\n389-\n390:def shadow(db, price_of):\n391-    \"\"\"What a managed trade would have given with its first stop and take (1h candles, stop first).\"\"\"\n392-    for sid, market, sym, side, fill, sl, tp, t_in in db.execute(\"\"\"select sid,market,sym,side,fill,stop0,take0,t_in from trades\n393-            where shadow is null and fill is not null and sid in(select sid from manage where result in('updated','closed'))\"\"\").fetchall():\n394-        k = 1 if side == \"buy\" else -1\n--\n455-\n456-    review(db, keys)\n457:    try: shadow(db, price_of)\n458-    except Exception as e: log(\"shadow error\", str(e)[:200])\n459-    syms = S.FX if market == \"forex\" else S.CRYPTO\n460-    # rotation: symbols a model put aside leave no holes in its batches\n461-    held_g = {x[0] for x in db.execute(\"select sym from trades where prov='gemini' and market=? and state='open'\", (market,))}\n",
+  "stdout": "EURUSD 1.0705 1.065 hi 1.06940 lo 1.06640 last 1.06855\nAUDUSD 0.647 0.6525 hi 0.65244 lo 0.64805 last 0.65151\nUSDCAD 1.4445 1.432 hi 1.43783 lo 1.43495 last 1.43645\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-24T11:34:02Z"
+  "completed_at_utc": "2026-12-24T11:35:04Z"
 }
