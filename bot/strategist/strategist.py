@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Model strategist: models analyse the market, code checks risk, every signal is tagged with its model.
 Usage: strategist.py [--dry] [forex|crypto]     (no orders are sent by this file)"""
-import json, os, re, sqlite3, sys, time, urllib.request
+import datetime, json, os, re, sqlite3, sys, time, urllib.request
+from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("STRAT_DB", HERE + "/journal.db")
@@ -70,6 +71,18 @@ def kl(sym, tf, n):
     return [[r[0]] + [float(x) + off for x in r[1:5]] + list(r[5:]) for r in rows]
 
 
+def daily(rows):
+    """Daily candles from hourly ones, a day ends at 17:00 New York. Yahoo forex dailies have a wrong close."""
+    ny = ZoneInfo("America/New_York"); out = []
+    for r in rows:
+        d = datetime.datetime.fromtimestamp(int(r[0]) / 1000, ny) + datetime.timedelta(hours=7)
+        b = int(datetime.datetime(d.year, d.month, d.day, tzinfo=datetime.timezone.utc).timestamp() * 1000)
+        if not out or out[-1][0] != b: out.append([b, float(r[1]), float(r[2]), float(r[3]), float(r[4]), 1])
+        else:
+            c = out[-1]; c[2] = max(c[2], float(r[2])); c[3] = min(c[3], float(r[3])); c[4] = float(r[4]); c[5] += 1
+    return [c[:5] for c in out if c[5] >= 6]      # drop weekend scraps
+
+
 def candles(market, sym, tf):
     if market == "crypto":
         rows = http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&limit=%d" % (sym, tf, BARS[tf] + 1))
@@ -82,7 +95,7 @@ def candles(market, sym, tf):
                 else:
                     c = rows[-1]; c[2] = max(c[2], float(r[2])); c[3] = min(c[3], float(r[3])); c[4] = float(r[4])
         else:
-            rows = kl(sym, tf, 120)
+            rows = daily(kl(sym, "1h", 800)) if tf == "1d" else kl(sym, tf, 120)
     now = time.time() * 1000
     closed = [[int(r[0])] + [float(x) for x in r[1:5]] for r in rows if int(r[0]) + TFMS[tf] <= now]
     return closed[-BARS[tf]:]
