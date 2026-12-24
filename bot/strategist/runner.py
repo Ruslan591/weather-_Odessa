@@ -388,6 +388,98 @@ def manage(db, prov, market, sym, text, price, keys):
         S.SYSTEM = keep
 
 
+ORDERS = """You review your own PENDING order (not filled yet) with full freedom of method. Decide: keep it, cancel it, or move it.
+move replaces entry, stop and take; the side stays the same. order_type is limit or stop. ttl_hours (1-24) is optional: without it the old expiry stays.
+Reply with ONE JSON object only:
+{"action":"keep"|"cancel"|"move","order_type":"limit"|"stop","entry":number,"stop":number,"take":number,"ttl_hours":number,"reason":"1-2 sentences in Russian"}"""
+
+
+def apply_order(db, row, s, model, price, price_of):
+    sid, prov, market, sym, side, typ, entry, stop, take, oid, expire = row
+    k = 1 if side == "buy" else -1
+    act, note, result = s.get("action"), str(s.get("reason", ""))[:400], "keep"
+    now = int(time.time()); new_sl, new_tp = stop, take
+    def drop():
+        if market != "forex": return True
+        return call("DELETE", "/api/v1/accounts/%s/orders/%s" % (ACCS[prov], oid))[0] == 200
+    if act == "cancel":
+        if drop():
+            result = "canceled"; upd(db, sid, state="canceled", err="модель сняла заявку")
+            db.execute("insert or replace into meta values(?,?)", ("skip:%s:%s" % (prov, sym), str(now + 12600)))
+        else: result = "broker refused"
+    elif act == "move":
+        new = {"action": "trade", "side": side, "order_type": s.get("order_type") or typ,
+               "entry": s.get("entry") or entry, "stop": s.get("stop") or stop, "take": s.get("take") or take}
+        px = broker_price(prov, sym, side) if market == "forex" else price
+        ok, why, _ = S.check(market, sym, new, px, price_of)
+        if ok and new["order_type"] == "market": ok, why = False, "market order"
+        if ok and market == "forex" and rollover(entry=True): ok, why = False, "перед ролловером заявки не переставляем"
+        if not ok:
+            result = "move rejected"; note += " [Бот отклонил: %s]" % why
+        else:
+            typ2, e, sl, tp = new["order_type"], float(new["entry"]), float(new["stop"]), float(new["take"])
+            exp = expire
+            if s.get("ttl_hours"): exp = now + int(min(max(float(s["ttl_hours"]), 1), 24) * 3600)
+            exp = max(exp, now + 3600)
+            if not drop(): result = "broker refused"
+            else:
+                noid, state, err = oid, "pending", None
+                if market == "forex":
+                    tk = S.tick(sym); e = F.rnd(e, tk)
+                    st, r = call("POST", "/api/v1/accounts/%s/orders" % ACCS[prov], {"ticker": sym, "side": side, "type": typ2,
+                                 "volume": S.VOL.get(sym, 1000), "price": e, "expiration": exp,
+                                 "stop_loss": F.rnd(sl, tk), "take_profit": F.rnd(tp, tk)})
+                    noid = (r.get("data") or {}).get("order_id") if isinstance(r, dict) else None
+                    if not noid: state, err = "failed", "%s %s" % (st, str(r)[:150])
+                upd(db, sid, typ=typ2, price=e, stop=sl, take=tp, expire=exp, t=now, seen=now, order_id=noid, state=state, err=err)
+                new_sl, new_tp = sl, tp
+                result = "moved" if state == "pending" else "broker refused"
+                note = "вход %s -> %s. %s" % (entry, e, note)
+    db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (now, sid, model, result, new_sl, new_tp, price, note))
+    db.commit(); log("order review", prov, sym, result)
+
+
+def review_orders(db, market, keys, price_of):
+    """At each 4h close the model decides on every order that is still waiting."""
+    sync(db)          # an order that has just filled or expired is not reviewed
+    rows = db.execute("""select t.sid,t.prov,t.market,t.sym,t.side,t.typ,t.price,t.stop,t.take,t.order_id,t.expire,s.approach,s.reason,s.cancel_if
+        from trades t join signals s on s.id=t.sid where t.state='pending' and t.market=? order by t.sid""", (market,)).fetchall()
+    due = []
+    for r in rows:
+        sid, prov, _, sym, side, typ, entry, stop, take, oid, expire, how, why, cancel = r
+        try: text, price = S.snapshot(market, sym)
+        except Exception as ex:
+            log("order data error", sym, str(ex)[:150]); continue
+        tail = "PENDING ORDER: %s %s entry %s, stop %s, take %s, expires in %.1f h. Your idea was: %s. %s Your cancel condition: %s" % (
+            side, typ, entry, stop, take, max(expire - time.time(), 0) / 3600, how, why, cancel or "none")
+        due.append((r[:11], sym, price, text + "\n" + tail))
+    keep = S.SYSTEM
+    try:
+        for prov in ACCS:
+            mine = [d for d in due if d[0][1] == prov]
+            if not mine: continue
+            ver, _, rules = lessons(db, prov)
+            extra = "\n\nYour own rules from your past trades:\n" + rules if ver else ""
+            sfx = "/v%d" % ver if ver else ""
+            try:
+                if prov == "gemini":          # one request for all Gemini orders: 20 requests a day per model
+                    S.SYSTEM = ORDERS + '\nSeveral orders at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per order.'
+                    model, raw = ask_one(prov, keys, "\n\n".join("=== %s ===\n%s" % (d[1], d[3]) for d in mine) + extra)[:2]
+                    got = {x.get("symbol"): x for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]}
+                    for d in mine:
+                        if d[1] in got: apply_order(db, d[0], got[d[1]], model + sfx, d[2], price_of)
+                else:
+                    S.SYSTEM = ORDERS
+                    for d in mine:
+                        model, raw = ask_one(prov, keys, d[3] + extra)[:2]
+                        apply_order(db, d[0], json.loads(re.search(r"\{.*\}", raw, re.S).group(0)), model + sfx, d[2], price_of)
+                        time.sleep(30)
+            except Exception as ex:
+                log("order review error", prov, str(ex)[:200])
+    finally:
+        S.SYSTEM = keep
+
+
 def shadow(db, price_of):
     """Store what a managed trade would have given with its first stop and take, once that is known."""
     for sid, market, sym, side, fill, sl, tp, t_in in db.execute("""select sid,market,sym,side,fill,stop0,take0,t_in from trades
@@ -447,6 +539,8 @@ def cycle(db):
     review(db, keys)
     try: shadow(db, price_of)
     except Exception as e: log("shadow error", str(e)[:200])
+    try: review_orders(db, market, keys, price_of)
+    except Exception as e: log("order review error", str(e)[:200])
     syms = S.FX if market == "forex" else S.CRYPTO
     # rotation: symbols a model put aside leave no holes in its batches
     held_g = {x[0] for x in db.execute("select sym from trades where prov='gemini' and market=? and state='open'", (market,))}
