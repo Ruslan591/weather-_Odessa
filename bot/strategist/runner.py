@@ -388,21 +388,11 @@ def manage(db, prov, market, sym, text, price, keys):
 
 
 def shadow(db, price_of):
-    """What a managed trade would have given with its first stop and take (1h candles, stop first)."""
+    """Store what a managed trade would have given with its first stop and take, once that is known."""
     for sid, market, sym, side, fill, sl, tp, t_in in db.execute("""select sid,market,sym,side,fill,stop0,take0,t_in from trades
             where shadow is null and fill is not null and sid in(select sid from manage where result in('updated','closed'))""").fetchall():
-        k = 1 if side == "buy" else -1
-        if market == "crypto":
-            rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=500" % sym)
-        else:
-            rows = S.kl(sym, "1h", 500)
-        for r in rows:
-            if int(r[0]) / 1000 < t_in: continue
-            hi, lo = float(r[2]), float(r[3])
-            out = sl if (lo <= sl if k == 1 else hi >= sl) else tp if (hi >= tp if k == 1 else lo <= tp) else None
-            if out:
-                v = S.risk_usd(market, sym, fill, out, price_of) * (1 if k * (out - fill) > 0 else -1)
-                upd(db, sid, shadow=round(v - (0.011 if market == "crypto" else 0), 4)); break
+        v, done = S.shadow_calc(market, sym, side, fill, sl, tp, t_in, price_of)
+        if done: upd(db, sid, shadow=v)
 
 
 def hourly(db, every=None):
