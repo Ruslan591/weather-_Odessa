@@ -77,9 +77,9 @@ def place(db, sid, prov, market, sym, s, price):
     expire = now + int(min(max(float(s.get("ttl_hours") or 8), 1), 24) * 3600)
     state, oid, err = "pending", None, None
     if market == "forex":
-        acc = ACCS[prov]; tk = 0.001 if sym.endswith("JPY") else 0.00001
+        acc = ACCS[prov]; tk = S.tick(sym)
         sl, tp = F.rnd(float(s["stop"]), tk), F.rnd(float(s["take"]), tk)
-        form = {"ticker": sym, "side": side, "type": typ, "volume": 1000, "stop_loss": sl, "take_profit": tp}
+        form = {"ticker": sym, "side": side, "type": typ, "volume": S.VOL.get(sym, 1000), "stop_loss": sl, "take_profit": tp}
         if typ != "market":
             entry = F.rnd(entry, tk); form.update(price=entry, expiration=expire)
         st, r = call("POST", "/api/v1/accounts/%s/orders" % acc, form)
@@ -97,7 +97,7 @@ def upd(db, sid, **kw):
 
 def protect(db, sid, acc, deal):
     sym, sl, tp = db.execute("select sym,stop,take from trades where sid=?", (sid,)).fetchone()
-    tk = 0.001 if sym.endswith("JPY") else 0.00001
+    tk = S.tick(sym)
     st, r = call("PUT", "/api/v1/accounts/%s/deals/%s" % (acc, deal), {"stop_loss": F.rnd(sl, tk), "take_profit": F.rnd(tp, tk)})
     ok = st == 200 and isinstance(r, dict) and r.get("code") == "ok"
     log("protect", sym, deal, st, str(r)[:150])
@@ -182,6 +182,20 @@ def ask(prov, keys, text):
     return ask_one(prov, keys, text)
 
 
+def skipped(db, prov, sym):
+    """The model said when to come back to this symbol and that time has not come yet."""
+    r = db.execute("select v from meta where k=?", ("skip:%s:%s" % (prov, sym),)).fetchone()
+    return bool(r) and time.time() < float(r[0])
+
+
+def set_skip(db, prov, sym, s):
+    try: h = min(max(float(s.get("recheck_hours") or 4), 4), 48)
+    except (TypeError, ValueError): h = 4
+    until = time.time() + h * 3600 - 1800         # half an hour early so the matching 4h cycle takes it
+    db.execute("insert or replace into meta values(?,?)", ("skip:%s:%s" % (prov, sym), str(until))); db.commit()
+    return "вернётся к паре через %g ч" % h if h > 4 else ""
+
+
 def ask_batch(db, keys, market, syms):
     """One Gemini request for several symbols (free tier: 20 requests a day per model)."""
     BATCH.clear()
@@ -190,7 +204,7 @@ def ask_batch(db, keys, market, syms):
         q = "select count(*) from trades where prov='gemini' and market=? and state in('pending','open')"
         held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov='gemini' and t.market=? and t.sym=? and t.state='open'", (market, sym)).fetchone()
         busy = db.execute(q + " and sym=?", (market, sym)).fetchone()[0]
-        if not held and (busy or db.execute(q, (market,)).fetchone()[0] >= MAXN): continue
+        if not held and (busy or db.execute(q, (market,)).fetchone()[0] >= MAXN or skipped(db, "gemini", sym)): continue
         try:
             text = S.snapshot(market, sym)[0]
         except Exception as e:
@@ -270,8 +284,7 @@ def after_candles(market, sym, t0, t1):
     if market == "crypto":
         rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=300" % sym)
     else:
-        import market as m
-        rows = m.kl(sym + "USDT", "1h", 300)
+        rows = S.kl(sym, "1h", 300)
     cut = [r for r in rows if t0 - 3600 <= int(r[0]) / 1000 <= t1 + 3 * 3600][:24]
     return " ".join("%.6g/%.6g/%.6g" % (float(r[2]), float(r[3]), float(r[4])) for r in cut)
 
@@ -306,7 +319,7 @@ def review(db, keys):
             S.SYSTEM = keep
 
 
-STOP_RULES = "For a buy the stop is below the current price and protection means moving it UP; for a sell the stop is above the price and protection means moving it DOWN. A stop cannot be placed on the other side of the current price, so break-even is possible only when the trade is in profit. Keep the stop at least 10 pips (crypto: 0.2%) from the price. Partial closing is not available."
+STOP_RULES = "For a buy the stop is below the current price and protection means moving it UP; for a sell the stop is above the price and protection means moving it DOWN. A stop cannot be placed on the other side of the current price, so break-even is possible only when the trade is in profit. Keep the stop at least 10 pips (US500 index: 0.1%, crypto: 0.2%) from the price. Partial closing is not available."
 MANAGE = """You manage your own open trade with full freedom of method. Decide: hold, move stop and/or take, or close now.
 The bot only allows the stop to move in the direction of profit. Reply with ONE JSON object only:
 {"action":"hold"|"update"|"close","stop":number,"take":number,"reason":"1-2 sentences in Russian"}"""
@@ -344,7 +357,7 @@ def manage(db, prov, market, sym, text, price, keys):
                 q = 5.5 / fill; result = "closed"
                 upd(db, sid, state="closed", exit=px, t_out=int(time.time()), pnl=round(q * k * (px - fill) - 0.001 * q * (px + fill), 4))
         elif act == "update":
-            gap = (0.1 if sym.endswith("JPY") else 0.001) if market == "forex" else px * 0.002
+            gap = S.min_gap(sym, px) if market == "forex" else px * 0.002
             no = []
             v = float(s.get("stop") or stop)
             if abs(v - stop) > stop * 1e-6:
@@ -361,7 +374,7 @@ def manage(db, prov, market, sym, text, price, keys):
             else:
                 ok = True
                 if market == "forex":
-                    tk = 0.001 if sym.endswith("JPY") else 0.00001
+                    tk = S.tick(sym)
                     st, r = call("PUT", "/api/v1/accounts/%s/deals/%s" % (ACCS[prov], deal), {"stop_loss": F.rnd(new_sl, tk), "take_profit": F.rnd(new_tp, tk)})
                     ok = st == 200 and isinstance(r, dict) and r.get("code") == "ok"
                 if ok: upd(db, sid, stop=new_sl, take=new_tp); result = "updated"
@@ -382,8 +395,7 @@ def shadow(db, price_of):
         if market == "crypto":
             rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1h&limit=500" % sym)
         else:
-            import market as m
-            rows = m.kl(sym + "USDT", "1h", 500)
+            rows = S.kl(sym, "1h", 500)
         for r in rows:
             if int(r[0]) / 1000 < t_in: continue
             hi, lo = float(r[2]), float(r[3])
@@ -406,7 +418,7 @@ def hourly(db, every=None):
             px = broker_price(prov, sym, "sell" if side == "buy" else "buy") if market == "forex" else price
         except Exception as e:
             log("hourly data error", sym, str(e)[:150]); continue
-        gap = (0.1 if sym.endswith("JPY") else 0.001) if market == "forex" else fill * 0.002
+        gap = S.min_gap(sym, fill) if market == "forex" else fill * 0.002
         if not every and (px - fill) * (1 if side == "buy" else -1) < gap: continue
         due.append((prov, market, sym, text, price, "%s %s filled at %s, stop %s, take %s. Idea: %s" % (sym, side, fill, stop, take, why)))
     if not due: return
@@ -445,14 +457,18 @@ def cycle(db):
     try: shadow(db, price_of)
     except Exception as e: log("shadow error", str(e)[:200])
     syms = S.FX if market == "forex" else S.CRYPTO
+    # rotation: symbols a model put aside leave no holes in its batches
+    held_g = {x[0] for x in db.execute("select sym from trades where prov='gemini' and market=? and state='open'", (market,))}
+    gem = [x for x in syms if x in held_g or not skipped(db, "gemini", x)]
+    syms = gem + [x for x in syms if x not in gem]
     for i, sym in enumerate(syms):
         CUR[0] = None
-        if i % CHUNK == 0: ask_batch(db, keys, market, syms[i:i + CHUNK])
+        if i % CHUNK == 0 and i < len(gem): ask_batch(db, keys, market, gem[i:i + CHUNK])
         CUR[0] = sym
         busy = []
         for prov in ACCS:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
-            if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0]:
+            if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
                 busy.append(prov)
         held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
         if not busy and not held: continue
@@ -478,6 +494,7 @@ def cycle(db):
                 if ok and market == "forex" and s.get("action") != "none" and rollover(entry=True):
                     ok, note = False, "перед ролловером новые сделки не открываем"
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
+                if status == "none": note = set_skip(db, prov, sym, s)
             except Exception as e:
                 status, note = "error", str(e)[:600]
             cur = db.execute("insert into signals values(null,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
