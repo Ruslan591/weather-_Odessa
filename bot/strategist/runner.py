@@ -182,7 +182,7 @@ def ask_batch(db, keys, market, syms):
         q = "select count(*) from trades where prov='gemini' and market=? and state in('pending','open')"
         held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov='gemini' and t.market=? and t.sym=? and t.state='open'", (market, sym)).fetchone()
         busy = db.execute(q + " and sym=?", (market, sym)).fetchone()[0]
-        if not held and (busy or db.execute(q, (market,)).fetchone()[0] >= MAXN): continue
+        if held or busy or db.execute(q, (market,)).fetchone()[0] >= MAXN: continue
         try:
             text = S.snapshot(market, sym)[0]
         except Exception as e:
@@ -301,7 +301,17 @@ def manage(db, prov, market, sym, text, price, keys):
     keep = S.SYSTEM
     try:
         S.SYSTEM = MANAGE
-        model, raw = ask(prov, keys, "%s\nYour open trade: %s filled at %s, stop %s, take %s. Your idea was: %s. %s" % (text, side, fill, stop, take, how, why))[:2]
+        tail = "\nYour open trade: %s filled at %s, stop %s, take %s. Your idea was: %s. %s" % (side, fill, stop, take, how, why)
+        try:
+            model, raw = ask(prov, keys, text + tail)[:2]
+        except Exception as e:
+            if prov != "groq" or "429" not in str(e): raise
+            full = dict(S.BARS)
+            try:
+                S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0]
+            finally:
+                S.BARS.update(full)
+            time.sleep(30); model, raw = ask(prov, keys, short + tail)[:2]
         s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
         act, note, new_sl, new_tp = s.get("action"), str(s.get("reason", ""))[:400], stop, take
         px = broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else price
@@ -362,6 +372,44 @@ def shadow(db, price_of):
                 upd(db, sid, shadow=round(v - (0.011 if market == "crypto" else 0), 4)); break
 
 
+def hourly(db):
+    """After each 1h close: ask about trades that are in profit enough to move the stop to break-even. Losing ones are left alone."""
+    due = []
+    for prov, market, sym, side, fill, stop, take, why in db.execute("""select t.prov,t.market,t.sym,t.side,t.fill,t.stop,t.take,s.reason
+            from trades t join signals s on s.id=t.sid where t.state='open' and t.fill is not null""").fetchall():
+        if market == "forex" and (fx_closed() or rollover(entry=True)): continue
+        try:
+            text, price = S.snapshot(market, sym)
+            px = broker_price(prov, sym, "sell" if side == "buy" else "buy") if market == "forex" else price
+        except Exception as e:
+            log("hourly data error", sym, str(e)[:150]); continue
+        gap = (0.1 if sym.endswith("JPY") else 0.001) if market == "forex" else fill * 0.002
+        if (px - fill) * (1 if side == "buy" else -1) < gap: continue
+        due.append((prov, market, sym, text, price, "%s %s filled at %s, stop %s, take %s. Idea: %s" % (sym, side, fill, stop, take, why)))
+    if not due: return
+    keys = S.keys()
+    BATCH.clear()
+    gem = [d for d in due if d[0] == "gemini"]
+    if gem:          # one request for all Gemini trades: 20 requests a day
+        keep = S.SYSTEM
+        try:
+            S.SYSTEM = MANAGE + '\nSeveral trades at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per trade.'
+            model, raw, ti, to = ask_one("gemini", keys, "\n\n".join("=== %s ===\n%s\nOPEN TRADE: %s" % (d[2], d[3], d[5]) for d in gem))
+            for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
+                BATCH[item.pop("symbol", None)] = (model, json.dumps(item, ensure_ascii=False), 0, 0)
+        except Exception as e:
+            for d in gem: BATCH[d[2]] = "batch: " + str(e)[:300]
+        finally:
+            S.SYSTEM = keep
+    for n, (prov, market, sym, text, price, _) in enumerate(due):
+        CUR[0] = sym
+        db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and market=? and sym=? and state='open'", (prov, market, sym)); db.commit()
+        manage(db, prov, market, sym, text, price, keys)
+        CUR[0] = None
+        sync(db)
+        if prov == "groq" and n < len(due) - 1: time.sleep(30)
+
+
 def cycle(db):
     market = "crypto" if fx_closed() else "forex"
     keys = S.keys(); prices = {}
@@ -383,15 +431,11 @@ def cycle(db):
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
             if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0]:
                 busy.append(prov)
-        held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
-        if not busy and not held: continue
+        if not busy: continue
         try:
             text, price = S.snapshot(market, sym); prices[sym] = price
         except Exception as e:
             log(sym, "data error", e); continue
-        for prov in held:
-            db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and sym=? and state='open'", (prov, sym)); db.commit()
-            manage(db, prov, market, sym, text, price, keys)
         for prov in busy:
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
@@ -431,6 +475,11 @@ def main():
             if not last or last[0] != slot:
                 db.execute("insert or replace into meta values('slot',?)", (slot,)); db.commit()
                 cycle(db)
+            hour = str(int(time.time() - 120) // 3600)      # 2 minutes after the 1h close
+            last = db.execute("select v from meta where k='hour'").fetchone()
+            if not last or last[0] != hour:
+                db.execute("insert or replace into meta values('hour',?)", (hour,)); db.commit()
+                hourly(db)
         except Exception as e:
             log("error", str(e)[:200])
         time.sleep(15)
