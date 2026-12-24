@@ -39,7 +39,7 @@ def voice_text(html):
     """Текст поста для озвучки: без раскрывающегося блока «Подробно», ссылок и подвала, числа словами."""
     t = html.split("<blockquote")[0]
     lines = [ln for ln in t.split("\n") if "href=" not in ln and "t.me/" not in ln and not ln.strip().startswith(("🔗", "#"))]
-    return radio.tts_text(ai.degc("\n".join(lines)))
+    return radio.tts_text(ai.degc("\n".join(lines)), decimals=True)
 
 
 def _chunks(text):

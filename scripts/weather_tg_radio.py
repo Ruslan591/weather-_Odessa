@@ -1214,12 +1214,16 @@ _ABBR = [(r"\bна пос\.\s", "на посёлке "), (r"\bв пос\.\s", "�
          (r"\bул\.\s", "улица "), (r"\bг\.\s", "город "), (r"\bр-н\b", "район"), (r"\bобл\.", "область")]
 
 
-def _temp_abs(sign, whole, frac, gen, pw):
+def _temp_abs(sign, whole, frac, gen, pw, decimals=False):
     """Абсолютная температура для эфира: округляем до целых («минус семь»), полградуса как «полтора» и «два с половиной»,
     меньше полуградуса «около нуля». Возвращает текст с маркером единицы (см. _units_pass)."""
     neg = sign in ("−", "-")
     v = whole + (frac / 10.0 if frac else 0.0)
     half = frac == 5
+    if decimals and frac and not (half and whole >= 1):   # выпуски с видео (25.12): читаем десятые, как на экране
+        pre = "минус " if neg else ("плюс " if sign == "+" else "")
+        form = _noun(whole, frac, gen, "градус", "градуса", "градусов", "градуса")
+        return pre + _num_words(whole, frac, gen) + "\x01" + form + "|a\x02"
     if v < 0.5:
         txt = "нуля" if pw in ("около", "от", "до") else "около нуля"
         return txt + "\x01градусов|a\x02"
@@ -1275,7 +1279,7 @@ def _units_pass(t):
     return "".join(out)
 
 
-def tts_text(text):
+def tts_text(text, decimals=False):
     """Текст для озвучки: убирает разметку и эмодзи, числа, знаки и единицы пишет словами в нужном падеже."""
     import html as _html
     t = re.sub(r"<[^>]+>", "", text)
@@ -1365,7 +1369,7 @@ def tts_text(text):
         if unit == "°C":
             delta = pw in ("на", "за", "через", "разница", "разницу", "перепад")
             if not delta:
-                return _temp_abs(sign, whole, frac, gen, pw)
+                return _temp_abs(sign, whole, frac, gen, pw, decimals)
         out = ""
         ctx = m.string[max(0, m.start() - 30):m.start()].lower()
         if unit == "°C" and ((sign in ("−", "-") and re.search(r"падени|снижен|понижен|уменьш|похолодан|упал|опустил|снизил|похолодал", ctx)) or

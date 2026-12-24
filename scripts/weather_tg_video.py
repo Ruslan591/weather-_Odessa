@@ -1974,9 +1974,9 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
             for para_ in paras_display[1:]:
                 hdr_ = para_.split("\n")[0]
                 if "\n" in para_ and len(hdr_) < 45 and re.search(pt_, hdr_, re.I):   # только заголовок дня («Завтра, 20 декабря»), не общая фраза
-                    m_ = re.search(r"от\s+([+\-−–]?\d+)\s+до\s+([+\-−–]?\d+)", para_)
+                    m_ = re.search(r"от\s+([+\-−–]?\d+(?:,\d+)?)\s*°?C?\s+до\s+([+\-−–]?\d+)", para_)
                     if m_ and "tmin_all" not in dd_:
-                        dd_["tmin_all"] = float(m_.group(1).replace("−", "-").replace("–", "-"))
+                        dd_["tmin_all"] = float(m_.group(1).replace("−", "-").replace("–", "-").replace(",", "."))
                     break
     objs = [Scene(s["topic"], day_data(s.get("day", 0))) for s in scenes]
     for o_, s_ in zip(objs, scenes):
@@ -2492,6 +2492,9 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
             if len(hday) >= 6:
                 alt = facts_from(hday, extra, iss.dayfc(hours, a, b), head, dstr)
                 alt["span"] = _day_label("ЗАВТРА", hday[0]["dt"], hday[-1]["dt"])
+                alt["tdec"] = True   # десятые, как в тексте и озвучке (25.12)
+                alt["chips"] = list(alt["chips"])
+                alt["chips"][0] = ("temp", "Максимум", ftemp1(max(alt["T"])) + "°")
                 data["alts"] = [alt]
                 data["day_pats"] = [r"завтра|на следующ"]
         g_alt = gmc_alt(parts.get("gmc"), ln, extra, data, head, dstr)

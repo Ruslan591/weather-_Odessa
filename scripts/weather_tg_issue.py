@@ -617,9 +617,9 @@ def build_evening(st, hours, now, hist):
     elif had_rain:
         head = "Кратковременный дождь: до %s мм" % mm_txt(rain_max[1])
     elif tmx[1] - tmn[1] >= 10:
-        head = "Контрастный день: от %s° до %s°" % (tv(tmn[1]), tv(tmx[1]))
+        head = "Контрастный день: от %s° до %s°" % (tv(tmn[1], 1), tv(tmx[1], 1))
     else:
-        head = pick(rng, ["Спокойный день: от %s° до %s°" % (tv(tmn[1]), tv(tmx[1])), "Итоги дня: максимум %s°" % tv(tmx[1])])
+        head = pick(rng, ["Спокойный день: от %s° до %s°" % (tv(tmn[1], 1), tv(tmx[1], 1)), "Итоги дня: максимум %s°" % tv(tmx[1], 1)])
     lines = ["🌙 <b>%s</b>" % esc(head), "<i>%s · итоги дня</i>" % date_ru(ln), ""]
     gmc = gmc_day(ln)
     nt = [x[1] for x in ts if x[0] < ln.replace(hour=8, minute=0, second=0, microsecond=0)]
@@ -636,7 +636,7 @@ def build_evening(st, hours, now, hist):
     if gust and g >= 8:
         lines.append("💨 Самый сильный порыв: %s м/с (%s, %s)." % (ch.f1(g), esc(gust[1]), hhmm(gust[2])))
     else:
-        lines.append("💨 Ветер весь день спокойный: порывы не выше %s м/с." % ch.f0(g))
+        lines.append("💨 Ветер весь день спокойный: порывы не выше %s м/с." % ch.f1(g))
     sea = sea_facts(now)
     sl = sea_line(sea)
     if sl:
@@ -678,7 +678,7 @@ def build_evening(st, hours, now, hist):
         else:
             df_ = obs_acc["obs_gust"] - today["pred_gust"]
             body = "Ветер: порывы ожидали до %s м/с, максимальный порыв составил %s м/с (%s, разница %s м/с)." % (
-                ch.f0(today["pred_gust"]), ch.f0(obs_acc["obs_gust"]), verdict_(df_, 2.0, 4.0), ch.f0(abs(df_)))
+                ch.f1(today["pred_gust"]), ch.f1(obs_acc["obs_gust"]), verdict_(df_, 2.0, 4.0), ch.f1(abs(df_)))
         # осадки: всегда, если они были или ожидались
         pr_ = today.get("pred_rain") or 0.0
         pred_wet, obs_wet = pr_ >= 0.5, bool(obs_acc["had_rain"])
@@ -701,7 +701,7 @@ def build_evening(st, hours, now, hist):
     if dt_:
         fo = ch.front_outlook(hours, now)
         r = rain_phrase(dt_)
-        bits = ["от %s° до %s°" % (tv(dt_["tmin"]), tv(dt_["tmax"]))]
+        bits = ["от %s° до %s°" % (tv(dt_["tmin"], 1), tv(dt_["tmax"], 1))]
         if dt_["sky"]:
             bits.append(dt_["sky"])
         bits.append(r if r else "без осадков")
