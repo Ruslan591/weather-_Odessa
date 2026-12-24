@@ -1,7 +1,7 @@
 {
-  "task_id": "st-1798106760560",
+  "task_id": "st-1798107027729",
   "returncode": 0,
-  "stdout": "FX_SRC=broker\nFX_SRC=broker\ndef _merge(sym, tf, yrows):\n    \"\"\"История Yahoo (сдвинутая) + свечи брокера, собранные из 1m. Для минут без данных брокера остаётся Yahoo.\"\"\"\n    b = base(sym); q = _bars1m(b)\n    if not q or tf == \"1d\": return yrows\n    sec = IVSEC[tf]; y1 = _kl_yahoo(sym, \"1m\", 100000); off = _offset(b, y1)\n    first = -(-q[0][0] // sec) * sec                                    # первая граница таймфрейма не раньше начала записи\n    out = [[r[0], r[1] + off, r[2] + off, r[3] + off, r[4] + off, r[5], r[6], 0, 0, 0, 0, 0] for r in yrows if r[0] // 1000 < first]\n    bk = {}\n    for t, o, h, l, c in q:\n        if t < first: continue\n        k = t // sec * sec; x = bk.get(k)\n        if x is None: bk[k] = [t, o, h, l, c]\n        else: x[2] = max(x[2], h); x[3] = min(x[3], l); x[4] = c\n    ys = {r[0] // 1000: r for r in yrows}\n    for k in sorted(set(bk) | {t for t in ys if t >= first}):\n        if k in bk: x = bk[k]; out.append(_mk(k, x[1], x[2], x[3], x[4], sec))\n        else: r = ys[k]; out.append([r[0], r[1] + off, r[2] + off, r[3] + off, r[4] + off, r[5], r[6], 0, 0, 0, 0, 0])\n    return out\n\n\ndef kl(sym, tf, limit=1000, start=None):\n\n08 60 1.068725 1.068865 1.067275 1.06755\n09 56 1.067525 1.06839 1.06734 1.06822\n",
+  "stdout": "record since 14.12 22:16\nEURUSD 7 high 2.0 14.0 low 0.6 10.3 close 26.3 91.8\nGBPUSD 7 high 2.2 14.8 low 1.5 7.6 close 22.1 83.3\nUSDJPY 7 high 5.6 10.8 low 0.8 6.0 close 22.5 61.5\nAUDUSD 7 high 1.0 11.3 low 1.1 8.9 close 18.9 56.9\nUSDCAD 7 high 1.3 13.6 low 2.0 17.7 close 25.8 61.9\nUSDCHF 7 high 1.3 9.9 low 0.7 9.0 close 20.5 56.0\nNZDUSD 7 high 1.7 14.0 low 0.8 4.3 close 15.4 41.4\nEURJPY 7 high 1.9 9.4 low 0.5 7.1 close 30.1 103.0\nGBPJPY 7 high 2.6 11.2 low 0.8 4.7 close 26.6 79.8\nEURGBP 7 high 1.1 4.3 low 0.2 15.3 close 17.3 36.5\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-24T10:06:01Z"
+  "completed_at_utc": "2026-12-24T10:11:06Z"
 }
