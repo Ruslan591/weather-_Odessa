@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("STRAT_DB", HERE + "/journal.db")
 KEYS = "/etc/strategist/keys.env"
 MODELS = [("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-helium")]
-FX = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP".split()
+FX = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP US500".split()
 CRYPTO = "SOL XRP DOGE ADA LINK AVAX LTC DOT NEAR SUI".split()
 START = {"forex": 45.0, "crypto": 25.0}
 MAX_RISK = 0.10          # share of the starting balance lost on one stop
@@ -20,7 +20,8 @@ SYSTEM = """You are a market analyst with full freedom of method. Study the data
 Reply with ONE JSON object only:
 {"action":"trade"|"none","side":"buy"|"sell","order_type":"market"|"limit"|"stop","entry":number,"stop":number,
 "take":number,"ttl_hours":number,"cancel_if":"text","approach":"short name","reason":"1-3 sentences"}
-For action none give only action, approach and reason.
+For action none give only action, approach, reason and recheck_hours: a number from 4 to 48, after how many hours this
+symbol is worth looking at again (4 if a trade may appear soon, larger if it is flat or far from any setup).
 Write approach, reason and cancel_if in Russian. Keys and the values of action, side, order_type stay in English."""
 
 
@@ -30,22 +31,58 @@ def http(url, data=None, headers=None):
     return json.loads(r.read())
 
 
+VOL = {"US500": 0.01}          # minimum order volume, default 1000 units
+_MID = {}
+
+
+def tick(sym): return 0.01 if sym == "US500" else 0.001 if sym.endswith("JPY") else 0.00001
+
+
+def min_gap(sym, price):
+    """Smallest allowed distance of a stop from the price (forex account)."""
+    return price * 0.001 if sym == "US500" else 0.1 if sym.endswith("JPY") else 0.001
+
+
+def broker_mid(sym):
+    """Mid price from the broker, cached for 3 s."""
+    got = _MID.get(sym)
+    if got and time.time() - got[0] < 3: return got[1]
+    sys.path.insert(0, "/opt/trading-bot/fx")
+    import fx_exec
+    st, r = fx_exec.Api().call("GET", "/api/v1/accounts/92234291/instruments/%s/quote" % sym)
+    q = (r.get("data") if isinstance(r, dict) else None) or {}
+    if st != 200 or not q.get("bid_price"):
+        if got and time.time() - got[0] < 900: return got[1]      # short broker outage
+        raise RuntimeError("no broker quote %s" % sym)
+    _MID[sym] = (time.time(), (float(q["bid_price"]) + float(q["ask_price"])) / 2)
+    return _MID[sym][1]
+
+
+def kl(sym, tf, n):
+    """Forex account candles. US500: S&P futures (Yahoo ES=F) shifted to the broker price level."""
+    sys.path.insert(0, "/opt/trading-bot/fx")
+    os.environ.setdefault("KL_CACHE_DIR", "/tmp/klcache_strat")
+    import market as fxm
+    if sym != "US500": return fxm.kl(sym + "USDT", tf, n)
+    fxm.YSPEC["US500"] = "ES=F"
+    rows = fxm._kl_yahoo("US500USDT", tf, n)
+    off = broker_mid(sym) - float(fxm._kl_yahoo("US500USDT", "1h", 1)[-1][4])
+    return [[r[0]] + [float(x) + off for x in r[1:5]] + list(r[5:]) for r in rows]
+
+
 def candles(market, sym, tf):
     if market == "crypto":
         rows = http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&limit=%d" % (sym, tf, BARS[tf] + 1))
     else:
-        sys.path.insert(0, "/opt/trading-bot/fx")
-        os.environ.setdefault("KL_CACHE_DIR", "/tmp/klcache_strat")
-        import market as fxm
         if tf == "4h":
             rows = []
-            for r in fxm.kl(sym + "USDT", "1h", 400):
+            for r in kl(sym, "1h", 400):
                 b = int(r[0]) // TFMS[tf] * TFMS[tf]
                 if not rows or rows[-1][0] != b: rows.append([b, float(r[1]), float(r[2]), float(r[3]), float(r[4])])
                 else:
                     c = rows[-1]; c[2] = max(c[2], float(r[2])); c[3] = min(c[3], float(r[3])); c[4] = float(r[4])
         else:
-            rows = fxm.kl(sym + "USDT", tf, 120)
+            rows = kl(sym, tf, 120)
     now = time.time() * 1000
     closed = [[int(r[0])] + [float(x) for x in r[1:5]] for r in rows if int(r[0]) + TFMS[tf] <= now]
     return closed[-BARS[tf]:]
@@ -94,6 +131,7 @@ def risk_usd(market, sym, entry, stop, price_of):
     d = abs(entry - stop)
     if market == "crypto":
         return 5.5 * d / entry                      # minimum notional about 5 USDT
+    if sym == "US500": return VOL[sym] * d
     loss = 1000 * d                                 # minimum volume 1000 units, in quote currency
     quote = sym[3:]
     if quote == "USD": return loss
