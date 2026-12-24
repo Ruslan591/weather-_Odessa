@@ -636,7 +636,7 @@ def build_evening(st, hours, now, hist):
     if gust and g >= 8:
         lines.append("💨 Самый сильный порыв: %s м/с (%s, %s)." % (ch.f1(g), esc(gust[1]), hhmm(gust[2])))
     else:
-        lines.append("💨 Ветер весь день спокойный: порывы не выше %s м/с." % ch.f1(g))
+        lines.append("💨 Ветер весь день спокойный: максимальный порыв %s м/с." % ch.f1(g))
     sea = sea_facts(now)
     sl = sea_line(sea)
     if sl:
