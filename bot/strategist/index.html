@@ -39,7 +39,7 @@ function item(t,extra){const d=document.createElement('div');d.className='c';d.i
 function block(title,els,open){const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title} (${els.length})</summary>`;els.forEach(e=>d.append(e));return d}
 const mg=t=>{const a=(D.manage||[]).filter(x=>x.sid==t.sid);return (a.length?'<br><b>Ведение:</b>'+a.slice(-5).map(x=>`<br>${when(x.t)} ${({hold:'держать',updated:'стоп '+x.stop+', цель '+x.take,closed:'закрыла','no allowed change':'изменение не допущено'})[x.result]||esc(x.result)}: ${esc(x.note)}`).join(''):'')+(t.shadow!=null?`<br>Без вмешательства было бы ${money(t.shadow)}`:t.shadow_now!=null?`<br>Без вмешательства: ещё идёт, сейчас ${money(t.shadow_now)}`:'')};
 const RO={};
-const rules=p=>{const l=(D.lessons||[]).filter(x=>x.prov==p).pop();return l?`<details data-p="${p}" ${RO[p]?'open':''} ontoggle="RO[this.dataset.p]=this.open"><summary>Выводы v${l.ver}</summary>${esc(l.text).replace(/\n/g,'<br>')}</details>`:''};
+const rules=p=>{const l=(D.lessons||[]).filter(x=>x.prov==p).pop();return l?`<details data-p="${p}" ${RO[p]?'open':''} ontoggle="RO[this.dataset.p]=this.open"><summary>Выводы v${l.ver} · ${when(l.t)} · по ${l.upto} сделкам</summary>${esc(l.text).replace(/\n/g,'<br>')}</details>`:''};
 async function load(){
   D=await (await fetch('api')).json();
   D.trades=D.trades.filter(t=>t.market==M); D.signals=D.signals.filter(s=>s.market==M);
