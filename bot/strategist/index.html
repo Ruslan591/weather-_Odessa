@@ -14,7 +14,7 @@ const when=t=>new Date(t*1000).toLocaleString('ru',{day:'2-digit',month:'2-digit
 const money=v=>v==null?'':`<b class="${v<0?'r':'g'}">${(+v).toFixed(2)} $</b>`;
 async function show(market,sym,t){
   const bars=await (await fetch(`bars?market=${market}&sym=${sym}`)).json();
-  if(chart){clearInterval(live);chart.remove();chart=null} if($('box').style.display!='flex')history.pushState(1,''); $('box').style.display='flex'; $('ch').innerHTML=''; $('ct').innerHTML=`<b>${sym} 1h</b> <small>${esc(t.model)}</small>`;
+  if(chart){clearInterval(live);chart.remove();chart=null} if($('box').style.display!='flex')history.pushState(1,''); $('box').style.display='flex'; $('ch').innerHTML=''; $('ct').innerHTML=`<b>${t.num||(D.trades.find(x=>x.sid==t.id)||{}).num?'№'+(t.num||D.trades.find(x=>x.sid==t.id).num)+' · ':''}${sym} 1h</b> <small>${esc(t.model)}</small>`;
   chart=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{color:'#111'},textColor:'#ddd'},grid:{vertLines:{color:'#222'},horzLines:{color:'#222'}},timeScale:{timeVisible:true}});
   const s=chart.addCandlestickSeries({priceFormat:{type:'price',precision:sym.endsWith('JPY')?3:5,minMove:0.00001}});
   s.setData(bars);
@@ -49,8 +49,8 @@ async function load(){
       :`бумажный счёт<br>Баланс <b class="${cr<0?'r':'g'}">${(D.start.crypto+cr).toFixed(2)} $</b>, старт ${D.start.crypto} $`;
     return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p)}</small></div>`}).join('');
   const L=$('list'), was=[...L.querySelectorAll('details')].map(d=>d.open); L.innerHTML='';
-  const tr=t=>item(t,`<b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl??t.float)}${t.now?' <small>цена '+(+t.now).toFixed(t.sym.endsWith('JPY')?3:5)+'</small>':''}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
-  const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${s.sym} · ${s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'?'['+esc(s.note)+']':''}</small>`);
+  const tr=t=>item(t,`<b>№${t.num}</b> · <b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl??t.float)}${t.now?' <small>цена '+(+t.now).toFixed(t.sym.endsWith('JPY')?3:5)+'</small>':''}<br>вход ${t.fill??t.price}, стоп ${t.stop}, цель ${t.take}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
+  const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${(n=>n?'<b>№'+n.num+'</b> · ':'')(D.trades.find(x=>x.sid==s.id))}${s.sym} · ${s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'?'['+esc(s.note)+']':''}</small>`);
   [['Открытые и заявки',D.trades.filter(t=>['open','pending'].includes(t.state)).map(tr),true],
    ['Закрытые',D.trades.filter(t=>t.state=='closed').map(tr),false],
    ['Снятые и отказы',D.trades.filter(t=>['canceled','failed'].includes(t.state)).map(tr),false],
