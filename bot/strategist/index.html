@@ -39,7 +39,7 @@ function item(t,extra){const d=document.createElement('div');d.className='c';d.i
 function block(title,els,open){const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title} (${els.length})</summary>`;els.forEach(e=>d.append(e));return d}
 const mg=t=>{const a=(D.manage||[]).filter(x=>x.sid==t.sid);return (a.length?'<br><b>Ведение:</b>'+a.slice(-5).map(x=>`<br>${when(x.t)} ${({hold:'держать',updated:'стоп '+x.stop+', цель '+x.take,closed:'закрыла','no allowed change':'изменение не допущено',keep:'заявку оставить',canceled:'заявку снять',moved:'заявку переставить','move rejected':'перестановка отклонена','broker refused':'брокер отказал'})[x.result]||esc(x.result)}: ${esc(x.note)}`).join(''):'')+(t.shadow!=null?`<br>Без вмешательства было бы ${money(t.shadow)}`:t.shadow_now!=null?`<br>Без вмешательства: ещё идёт, сейчас ${money(t.shadow_now)}`:'')};
 const RO={};
-const rules=p=>{const l=(D.lessons||[]).filter(x=>x.prov==p).pop();return l?`<details data-p="${p}" ${RO[p]?'open':''} ontoggle="RO[this.dataset.p]=this.open"><summary>Выводы v${l.ver} · ${when(l.t)} · по ${l.upto} сделкам</summary>${esc(l.text).replace(/\n/g,'<br>')}</details>`:''};
+const rules=p=>{const l=(D.lessons||[]).filter(x=>x.prov==p).pop();return l?`<details data-p="${p}" ${RO[p]?'open':''} ontoggle="RO[this.dataset.p]=this.open"><summary>${p.includes(':')?'Выводы по заявкам':'Выводы'} v${l.ver} · ${when(l.t)} · по ${l.upto} ${p.includes(':')?'заявкам':'сделкам'}</summary>${esc(l.text).replace(/\n/g,'<br>')}</details>`:''};
 async function load(){
   D=await (await fetch('api')).json();
   D.trades=D.trades.filter(t=>t.market==M); D.signals=D.signals.filter(s=>s.market==M);
@@ -49,7 +49,7 @@ async function load(){
     const money1=M=='forex'
       ?`${ACC[p]}<br>Средства <b class="${a.equity<D.start.forex?'r':'g'}">${a.equity??'?'} $</b>, старт ${D.start.forex} $, итог сделок ${money(sum('forex'))}`
       :`бумажный счёт<br>Баланс <b class="${cr<0?'r':'g'}">${(D.start.crypto+cr).toFixed(2)} $</b>, старт ${D.start.crypto} $`;
-    return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p)}</small></div>`}).join('');
+    return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p)}${rules(p+':orders')}</small></div>`}).join('');
   const L=$('list'), was=[...L.querySelectorAll('details')].map(d=>d.open); L.innerHTML='';
   const names=[...new Set([...D.trades.map(t=>md(t.model)),...D.signals.map(s=>md(s.model))])].filter(n=>n&&!N[n]).sort();
   const stat=n=>{const a=D.trades.filter(t=>!n||md(t.model)==n), c=a.filter(t=>t.state=='closed'), o=a.filter(t=>t.state=='open');
