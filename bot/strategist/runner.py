@@ -7,7 +7,7 @@ import strategist as S
 import fx_exec as F
 
 ACCS = {"groq": "92234291", "gemini": "92234294"}
-GEMINI = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"]
+GEMINI = ["gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"]
 MAXN = 4
 api = F.Api()
 
@@ -380,11 +380,13 @@ def shadow(db, price_of):
                 upd(db, sid, shadow=round(v - (0.011 if market == "crypto" else 0), 4)); break
 
 
-def hourly(db):
-    """After each 1h close: ask about trades that are in profit enough to move the stop to break-even. Losing ones are left alone."""
+def hourly(db, every=None):
+    """After each 1h close: ask about trades that are in profit enough to move the stop to break-even. Losing ones are left alone.
+    every="crypto": review all open crypto trades (at the 4h close while forex is open)."""
     due = []
     for prov, market, sym, side, fill, stop, take, why in db.execute("""select t.prov,t.market,t.sym,t.side,t.fill,t.stop,t.take,s.reason
             from trades t join signals s on s.id=t.sid where t.state='open' and t.fill is not null""").fetchall():
+        if every and market != every: continue
         if market == "forex" and (fx_closed() or rollover(entry=True)): continue
         try:
             text, price = S.snapshot(market, sym)
@@ -392,7 +394,7 @@ def hourly(db):
         except Exception as e:
             log("hourly data error", sym, str(e)[:150]); continue
         gap = (0.1 if sym.endswith("JPY") else 0.001) if market == "forex" else fill * 0.002
-        if (px - fill) * (1 if side == "buy" else -1) < gap: continue
+        if not every and (px - fill) * (1 if side == "buy" else -1) < gap: continue
         due.append((prov, market, sym, text, price, "%s %s filled at %s, stop %s, take %s. Idea: %s" % (sym, side, fill, stop, take, why)))
     if not due: return
     keys = S.keys()
@@ -475,6 +477,7 @@ def cycle(db):
                 except Exception as e: log("place error", str(e)[:200])
         sync(db); time.sleep(30)
     CUR[0] = None
+    if market == "forex": hourly(db, "crypto")      # open crypto trades stay managed after forex reopens
 
 
 def main():
