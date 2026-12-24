@@ -182,7 +182,7 @@ def ask_batch(db, keys, market, syms):
         q = "select count(*) from trades where prov='gemini' and market=? and state in('pending','open')"
         held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov='gemini' and t.market=? and t.sym=? and t.state='open'", (market, sym)).fetchone()
         busy = db.execute(q + " and sym=?", (market, sym)).fetchone()[0]
-        if held or busy or db.execute(q, (market,)).fetchone()[0] >= MAXN: continue
+        if not held and (busy or db.execute(q, (market,)).fetchone()[0] >= MAXN): continue
         try:
             text = S.snapshot(market, sym)[0]
         except Exception as e:
@@ -431,11 +431,15 @@ def cycle(db):
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
             if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0]:
                 busy.append(prov)
-        if not busy: continue
+        held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
+        if not busy and not held: continue
         try:
             text, price = S.snapshot(market, sym); prices[sym] = price
         except Exception as e:
             log(sym, "data error", e); continue
+        for prov in held:      # every 4h all open trades are reviewed, losing ones too
+            db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and sym=? and state='open'", (prov, sym)); db.commit()
+            manage(db, prov, market, sym, text, price, keys)
         for prov in busy:
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
