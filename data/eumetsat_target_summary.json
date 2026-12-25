@@ -1,25 +1,50 @@
 {
-  "timestamp": "2026-12-25T04:02:40Z",
-  "status": "system_only",
-  "reason": "локальных компактных масс нет, есть только система(ы) синоптического масштаба",
-  "cloud_forecast_timestamp": "2026-12-25T03:30:00.000Z",
-  "system": {
-    "target_id": 0,
-    "area_km2": 568.4,
-    "distance_km": 155.6,
-    "bearing_deg": 54.0,
-    "compass": "СВ",
-    "elongation_aspect_ratio": 3.78,
-    "elongation_axis_deg": 46.0,
-    "elongation_axis_compass": "СВ-ЮЗ",
-    "frontlike": true,
-    "window_spanning": false,
-    "phase_label": "безоблачно",
-    "cloud_fraction": 0.0,
-    "has_precip": false,
-    "has_lightning": false
-  },
+  "timestamp": "2026-12-25T04:08:23Z",
+  "status": "ok",
+  "cloud_forecast_timestamp": "2026-12-25T03:45:00.000Z",
+  "target_id": 0,
+  "target_area_km2": 273.5,
+  "target_distance_km": 173.4,
+  "target_bearing_deg": 51.0,
+  "target_compass": "СВ",
+  "system": null,
+  "local_candidates": [],
+  "local_suppressed_count": 2,
   "system_candidates": [],
-  "system_suppressed_count": 1,
-  "verdict": "Локальных облачных масс нет. Система синоптического масштаба (568км²) в 156км СВ (вытянута СВ-ЮЗ (46°), похоже на фронт)."
+  "system_suppressed_count": 0,
+  "frontal_tracks": [],
+  "target_phase": {
+    "label": "безоблачно",
+    "cloud_fraction": 0.0
+  },
+  "existence": {
+    "modules": {
+      "ir_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-25T03:40:00.000Z"
+      },
+      "geocolour_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-25T03:40:00.000Z"
+      },
+      "cloud_phase_type": {
+        "confirmed": false,
+        "timestamp": "2026-12-25T04:07:24Z"
+      }
+    },
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
+  },
+  "phenomena": {
+    "precip_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-25T04:07:43Z"
+    },
+    "lightning_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-25T04:07:46Z"
+    }
+  },
+  "verdict": "CLM отметил цель в 173км СВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание."
 }
