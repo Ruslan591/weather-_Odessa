@@ -481,6 +481,14 @@ def apply_order(db, row, s, model, price, price_of):
     db.commit(); log("order review", prov, sym, result)
 
 
+def by_symbol(raw, syms):
+    """Answer to a multi-order request; for one order the model may reply with a bare object."""
+    j = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+    res = j.get("results") or [j]
+    if len(syms) == 1 and len(res) == 1: return {syms[0]: res[0]}
+    return {x.get("symbol"): x for x in res}
+
+
 def review_orders(db, market, keys, price_of):
     """At each 4h close the model decides on every order that is still waiting."""
     sync(db)          # an order that has just filled or expired is not reviewed
@@ -507,7 +515,7 @@ def review_orders(db, market, keys, price_of):
                 if prov == "gemini":          # one request for all Gemini orders: 20 requests a day per model
                     S.SYSTEM = ORDERS + '\nSeveral orders at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per order.'
                     model, raw = ask_one(prov, keys, "\n\n".join("=== %s ===\n%s" % (d[1], d[3]) for d in mine) + extra)[:2]
-                    got = {x.get("symbol"): x for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]}
+                    got = by_symbol(raw, [d[1] for d in mine])
                     for d in mine:
                         if d[1] in got: apply_order(db, d[0], got[d[1]], model + sfx, d[2], price_of)
                 else:
