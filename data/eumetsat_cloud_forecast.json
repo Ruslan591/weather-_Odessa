@@ -1,20 +1,20 @@
 {
-  "timestamp": "2026-12-25T12:15:00.000Z",
+  "timestamp": "2026-12-25T12:45:00.000Z",
   "current_state": "overcast",
   "station_area_fraction": 1.0,
   "target_type": "clearing",
-  "distance_km_now": 284.8,
-  "bearing_deg": 154.0,
-  "compass": "ЮВ",
-  "blob_area_km2": 1224.0,
+  "distance_km_now": 93.8,
+  "bearing_deg": 95.0,
+  "compass": "В",
+  "blob_area_km2": 137.0,
   "target_id": 0,
-  "class": "system",
+  "class": "local",
   "verdict": "скорость посчитать не удалось (поле слишком однородно во всех кадрах)",
   "trend": {
     "density_fraction_now": 1.0,
     "density_delta": 0.0,
     "density_verdict": "без существенных изменений",
-    "height_ordinal_delta": -0.12,
+    "height_ordinal_delta": -0.06,
     "height_verdict": "без существенных изменений",
     "shape_aspect_ratio_now": 1.44,
     "shape_aspect_delta": 0.0,
@@ -30,22 +30,76 @@
   },
   "candidates": [
     {
-      "centroid_dx_km": 123.22,
-      "centroid_dy_km": -256.73,
-      "area_km2": 1223.6,
-      "class": "system",
+      "centroid_dx_km": 93.49,
+      "centroid_dy_km": -7.65,
+      "area_km2": 137.4,
+      "class": "local",
       "bbox_km": {
-        "dx_min": 122.26,
-        "dx_max": 191.3,
-        "dy_min": -277.6,
-        "dy_max": -246.99
+        "dx_min": 93.49,
+        "dx_max": 108.83,
+        "dy_min": -14.61,
+        "dy_max": 2.09
       },
-      "elongation_aspect_ratio": 2.91,
-      "elongation_axis_deg": 78.0,
-      "elongation_axis_compass": "В-З",
-      "frontlike": true,
+      "elongation_aspect_ratio": 1.93,
+      "elongation_axis_deg": 48.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
+      "frontlike": false,
       "window_spanning": false,
       "target_id": 0
+    },
+    {
+      "centroid_dx_km": 141.44,
+      "centroid_dy_km": -198.29,
+      "area_km2": 316.2,
+      "class": "system",
+      "bbox_km": {
+        "dx_min": 138.56,
+        "dx_max": 166.37,
+        "dy_min": -227.51,
+        "dy_max": -196.9
+      },
+      "elongation_aspect_ratio": 2.83,
+      "elongation_axis_deg": 136.0,
+      "elongation_axis_compass": "ЮВ-СЗ",
+      "frontlike": true,
+      "window_spanning": false,
+      "target_id": 1
+    },
+    {
+      "centroid_dx_km": 154.86,
+      "centroid_dy_km": -238.64,
+      "area_km2": 787.2,
+      "class": "system",
+      "bbox_km": {
+        "dx_min": 153.9,
+        "dx_max": 191.3,
+        "dy_min": -277.6,
+        "dy_max": -238.64
+      },
+      "elongation_aspect_ratio": 1.53,
+      "elongation_axis_deg": 123.0,
+      "elongation_axis_compass": "ЮВ-СЗ",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 2
+    },
+    {
+      "centroid_dx_km": 144.31,
+      "centroid_dy_km": -266.47,
+      "area_km2": 148.1,
+      "class": "local",
+      "bbox_km": {
+        "dx_min": 138.56,
+        "dx_max": 162.53,
+        "dy_min": -277.6,
+        "dy_max": -266.47
+      },
+      "elongation_aspect_ratio": 2.21,
+      "elongation_axis_deg": 99.0,
+      "elongation_axis_compass": "В-З",
+      "frontlike": false,
+      "window_spanning": false,
+      "target_id": 3
     }
   ],
   "method_note": "Персистентный буфер до 9 кадров Cloud Mask + CTH (шаг 15 мин, до 2 часов истории), хранится между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр вместо всех заново. Скорость усреднена по всем парам кадров буфера с реальным dt (phase correlation всего поля). Край облака/просвета ищется только среди связных областей >= 40px (~53км²) с учётом прозрачных no-data пикселей. Тренды плотности/высоты/формы — сравнение первого и последнего кадра БУФЕРА в радиусе 50км (окно растёт по мере наполнения буфера, см. buffer_status). Высота — ординальный индекс по цвету (не метры, официальной таблицы нет). Вероятность (только когда сейчас ясно/переменная облачность и есть значимое приближающееся поле) — эвристическая оценка по близости/размеру/уверенности в скорости, не физическая модель осадков. Линейная экстраполяция, годится на ~1 час."
