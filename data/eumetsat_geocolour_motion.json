@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-24T23:50:00.000Z",
+  "timestamp": "2026-12-25T00:00:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -15,33 +15,33 @@
   "valid": false,
   "verdict": "нет значимой облачности для оценки движения",
   "area_fraction_over_time": [
-    0.048,
     0.061,
     0.055,
     0.053,
     0.019,
-    0.007
+    0.007,
+    0.001
   ],
-  "area_trend_delta": -0.041,
+  "area_trend_delta": -0.06,
   "area_trend_verdict": "без существенных изменений",
   "station_state": "clear",
   "station_area_fraction": 0.0,
-  "cloud_mass_distance_km": 44.7,
-  "cloud_mass_bearing_deg": 94.0,
+  "cloud_mass_distance_km": 55.8,
+  "cloud_mass_bearing_deg": 76.0,
   "cloud_mass_compass": "В",
-  "cloud_mass_area_km2": 14309,
+  "cloud_mass_area_km2": 17174,
   "target_confirmation": {
     "confirmed": true,
     "target_id": 1,
     "target_area_km2": 173.5,
-    "roi_cloud_fraction": 1.0,
+    "roi_cloud_fraction": 0.851,
     "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.214,
+      "roi_cloud_fraction": 0.226,
       "confirmed": false
     }
   ],
@@ -49,14 +49,14 @@
     {
       "target_id": 1,
       "available": true,
-      "roi_cloud_fraction": 1.0,
+      "roi_cloud_fraction": 0.851,
       "confirmed": true
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_cloud_fraction": 0.535,
-      "confirmed": true
+      "roi_cloud_fraction": 0.326,
+      "confirmed": false
     }
   ],
   "method_note": "Буфер 6/6 кадров mtg_fd:rgb_geocolour (шаг 10 мин), круглосуточно (day/night GeoColour-композит, ночью облака синие от подсветки ИК, огни городов жёлтые — явно исключены из классификации облачности). Скорость/направление — phase correlation по сырой яркости с despeckle (огни городов вычищаются как точечные источники перед корреляцией). Area-fraction/позиция — АБСОЛЮТНАЯ HSV-классификация (не относительный перцентиль, как в ИК) — первая, не откалиброванная по реальным сценам версия. Прогноз смещения — линейная экстраполяция, не физическая модель атмосферы."
