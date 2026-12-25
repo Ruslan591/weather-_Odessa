@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-25T01:30:00.000Z",
+  "timestamp": "2026-12-25T01:40:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -12,24 +12,48 @@
     "local_trend_radius_km": 50,
     "state_radius_km": 12
   },
-  "valid": false,
-  "verdict": "нет значимой облачности для оценки движения",
+  "valid": true,
+  "speed_kmh": 0.1,
+  "direction_compass": "С",
+  "bearing_deg": 12.7,
+  "frame_pairs_used": 5,
+  "acceleration_kmh": -0.1,
+  "turning_deg": -34.2,
+  "acceleration_verdict": "скорость стабильна",
+  "turning_verdict": "меняет направление (против часовой)",
+  "forecast_displacement": {
+    "30min": {
+      "distance_km": 0.0,
+      "bearing_deg": 290.0,
+      "compass": "З"
+    },
+    "60min": {
+      "distance_km": 0.1,
+      "bearing_deg": 256.0,
+      "compass": "З"
+    },
+    "120min": {
+      "distance_km": 0.4,
+      "bearing_deg": 238.0,
+      "compass": "ЮЗ"
+    }
+  },
   "area_fraction_over_time": [
-    0.0,
     0.0,
     0.0,
     0.001,
     0.019,
-    0.028
+    0.028,
+    0.036
   ],
-  "area_trend_delta": 0.028,
+  "area_trend_delta": 0.036,
   "area_trend_verdict": "без существенных изменений",
   "station_state": "clear",
-  "station_area_fraction": 0.0,
-  "cloud_mass_distance_km": 18.4,
-  "cloud_mass_bearing_deg": 245.0,
+  "station_area_fraction": 0.009,
+  "cloud_mass_distance_km": 23.5,
+  "cloud_mass_bearing_deg": 222.0,
   "cloud_mass_compass": "ЮЗ",
-  "cloud_mass_area_km2": 211,
+  "cloud_mass_area_km2": 89,
   "target_confirmation": {
     "confirmed": null,
     "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
@@ -38,7 +62,7 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.261,
+      "roi_cloud_fraction": 0.26,
       "confirmed": false
     }
   ],
