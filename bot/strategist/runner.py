@@ -7,7 +7,16 @@ import strategist as S
 import fx_exec as F
 
 ACCS = {"groq": "92234291", "gemini": "92234294"}
-GEMINI = ["gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"]
+# every Gemini participant has its own model and account; the older flash models are a shared backup
+BACKUP = ["gemini-3.6-flash", "gemini-3.5-flash"]
+CHAIN = {"gemini": ["gemini-helium"] + BACKUP, "gemini2": ["gemini-4-hydrogen"] + BACKUP, "gemini3": ["gemini-3.8-flash"] + BACKUP}
+PAPER = ["gemini2", "gemini3"]      # no broker account: paper crypto only
+
+
+def is_gem(prov): return prov.startswith("gemini")
+
+
+def provs(market): return list(ACCS) + (PAPER if market == "crypto" else [])
 MAXN = 4
 api = F.Api()
 
@@ -175,8 +184,8 @@ CHUNK = 5
 
 
 def ask(prov, keys, text):
-    if prov == "gemini" and CUR[0]:
-        got = BATCH.pop(CUR[0], None)
+    if is_gem(prov) and CUR[0]:
+        got = BATCH.pop((prov, CUR[0]), None)
         if isinstance(got, tuple): return got
         raise RuntimeError(got or "no answer for this symbol in the batch")
     return ask_one(prov, keys, text)
@@ -198,7 +207,7 @@ def set_skip(db, prov, sym, s):
 
 def memo(db, prov, market, sym):
     """Gemini only: what it decided on this symbol in the last 24 h, and the cancel condition of its open trade."""
-    if prov != "gemini": return ""
+    if not is_gem(prov): return ""
     now = time.time(); since = now - 86400; ev = []
     ago = lambda x: "%.0f h ago" % ((now - x) / 3600)
     for sid, side, typ, entry, stop, take, t0, state, t_out, pnl, err, why, cancel in db.execute(
@@ -219,39 +228,38 @@ def memo(db, prov, market, sym):
         "- %s: %s" % ("now" if x >= now else ago(x), y) for x, y in sorted(ev)))
 
 
-def ask_batch(db, keys, market, syms):
+def ask_batch(db, keys, market, prov, syms):
     """One Gemini request for several symbols (free tier: 20 requests a day per model)."""
-    BATCH.clear()
     parts, want = [], []
     for sym in syms:
-        q = "select count(*) from trades where prov='gemini' and market=? and state in('pending','open')"
-        held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov='gemini' and t.market=? and t.sym=? and t.state='open'", (market, sym)).fetchone()
-        busy = db.execute(q + " and sym=?", (market, sym)).fetchone()[0]
-        if not held and (busy or db.execute(q, (market,)).fetchone()[0] >= MAXN or skipped(db, "gemini", sym)): continue
+        q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
+        held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov=? and t.market=? and t.sym=? and t.state='open'", (prov, market, sym)).fetchone()
+        busy = db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0]
+        if not held and (busy or db.execute(q, (prov, market)).fetchone()[0] >= MAXN or skipped(db, prov, sym)): continue
         try:
             text = S.snapshot(market, sym)[0]
         except Exception as e:
-            BATCH[sym] = "data error %s" % e; continue
+            BATCH[(prov, sym)] = "data error %s" % e; continue
         if held:
             text += "\nOPEN TRADE to manage: %s filled at %s, stop %s, take %s. Idea: %s" % held
-        parts.append("=== %s ===\n%s" % (sym, text + memo(db, "gemini", market, sym))); want.append(sym)
+        parts.append("=== %s ===\n%s" % (sym, text + memo(db, prov, market, sym))); want.append(sym)
     if not want: return
-    ver, _, rules = lessons(db, "gemini")
+    ver, _, rules = lessons(db, prov)
     keep = S.SYSTEM
     try:
         S.SYSTEM = (keep + "\n\nYou get several symbols at once. Judge each one separately. For a symbol with an OPEN TRADE decide instead: "
                     "action hold|update|close with stop, take, reason (the stop may only move in the direction of profit). " + STOP_RULES + " "
                     "Reply with ONE JSON object {\"results\":[{\"symbol\":\"...\", ...fields...}]} with one item per symbol.")
-        sent = "\n\n".join(parts) + "\n" + rules_text(db, "gemini")
-        model, raw, ti, to = ask_one("gemini", keys, sent)
+        sent = "\n\n".join(parts) + "\n" + rules_text(db, prov)
+        model, raw, ti, to = ask_one(prov, keys, sent)
         if ver: model += "/v%d" % ver
         for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
             sym = item.pop("symbol", None)
             if sym in want:
-                BATCH[sym] = (model, json.dumps(item, ensure_ascii=False), (ti or 0) // len(want), (to or 0) // len(want))
-        log("batch", " ".join(want), model, ti, to)
+                BATCH[(prov, sym)] = (model, json.dumps(item, ensure_ascii=False), (ti or 0) // len(want), (to or 0) // len(want))
+        log("batch", prov, " ".join(want), model, ti, to)
     except Exception as e:
-        for sym in want: BATCH[sym] = "batch: " + str(e)[:500]
+        for sym in want: BATCH[(prov, sym)] = "batch: " + str(e)[:500]
         log("batch error", str(e)[:300])
     finally:
         S.SYSTEM = keep
@@ -267,19 +275,19 @@ def quota_reset(now=None):
 
 
 def ask_one(prov, keys, text):
-    models = GEMINI if prov == "gemini" else [S.MODELS[0][1]]
+    models = CHAIN[prov] if is_gem(prov) else [S.MODELS[0][1]]
     models = [m for m in models if time.time() >= BLOCKED.get(m, 0)]
     if not models: raise RuntimeError("daily quota is used up on all models")
     errs = []
     for i, m in enumerate(models):
         try:
-            return (m,) + S.ask(prov, m, keys[prov.upper() + "_API_KEY"], text)
+            return (m,) + S.ask(prov, m, keys[("gemini" if is_gem(prov) else prov).upper() + "_API_KEY"], text)
         except Exception as e:
             body = e.read().decode("utf-8", "replace") if hasattr(e, "read") else ""
             q = re.findall(r'"quotaId": *"([^"]+)"|"message": *"([^"]{0,90})', body)
             errs.append("%s: %s %s" % (m, str(e)[:40], " ".join(x or y for x, y in q[:3])))
             log("model error", errs[-1])
-            if prov == "gemini" and getattr(e, "code", None) == 429 and re.search(r'"quotaId": *"[^"]*PerDay', body):
+            if is_gem(prov) and getattr(e, "code", None) == 429 and re.search(r'"quotaId": *"[^"]*PerDay', body):
                 BLOCKED[m] = quota_reset(); log("model skipped until quota reset", m)
             if i == len(models) - 1: raise RuntimeError(" | ".join(errs))
             time.sleep(3)
@@ -355,7 +363,7 @@ def order_story(db, sid):
 
 
 def review_unfilled(db, keys, size=10):
-    for prov in ACCS:
+    for prov in provs("crypto"):
         key = prov + ":orders"
         ver, upto, old = lessons(db, key)
         ids = [r[0] for r in db.execute("""select sid from trades where prov=? and state='canceled' and typ!='market' and fill is null
@@ -397,7 +405,7 @@ def trade_story(db, sid):
 
 
 def review(db, keys):
-    for prov in ACCS:
+    for prov in provs("crypto"):
         ver, upto, old = lessons(db, prov)
         closed = [r[0] for r in db.execute("select sid from trades where prov=? and state='closed' order by t_out, sid", (prov,))]
         if len(closed) < upto + 10: continue
@@ -528,14 +536,14 @@ def review_orders(db, market, keys, price_of):
         due.append((r[:11], sym, price, text + memo(db, prov, market, sym) + "\n" + tail))
     keep = S.SYSTEM
     try:
-        for prov in ACCS:
+        for prov in provs(market):
             mine = [d for d in due if d[0][1] == prov]
             if not mine: continue
             ver, _, rules = lessons(db, prov)
             extra = "\n" + rules_text(db, prov)
             sfx = "/v%d" % ver if ver else ""
             try:
-                if prov == "gemini":          # one request for all Gemini orders: 20 requests a day per model
+                if is_gem(prov):              # one request for all Gemini orders: 20 requests a day per model
                     S.SYSTEM = ORDERS + '\nSeveral orders at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per order.'
                     model, raw = ask_one(prov, keys, "\n\n".join("=== %s ===\n%s" % (d[1], d[3]) for d in mine) + extra)[:2]
                     got = by_symbol(raw, [d[1] for d in mine])
@@ -580,16 +588,16 @@ def hourly(db, every=None):
     if not due: return
     keys = S.keys()
     BATCH.clear()
-    gem = [d for d in due if d[0] == "gemini"]
-    if gem:          # one request for all Gemini trades: 20 requests a day
+    for gp in sorted({d[0] for d in due if is_gem(d[0])}):     # one request for all trades of a Gemini participant
+        gem = [d for d in due if d[0] == gp]
         keep = S.SYSTEM
         try:
             S.SYSTEM = MANAGE + '\nSeveral trades at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per trade.'
-            model, raw, ti, to = ask_one("gemini", keys, "\n\n".join("=== %s ===\n%s\nOPEN TRADE: %s" % (d[2], d[3], d[5]) for d in gem))
+            model, raw, ti, to = ask_one(gp, keys, "\n\n".join("=== %s ===\n%s\nOPEN TRADE: %s" % (d[2], d[3], d[5]) for d in gem))
             for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
-                BATCH[item.pop("symbol", None)] = (model, json.dumps(item, ensure_ascii=False), 0, 0)
+                BATCH[(gp, item.pop("symbol", None))] = (model, json.dumps(item, ensure_ascii=False), 0, 0)
         except Exception as e:
-            for d in gem: BATCH[d[2]] = "batch: " + str(e)[:300]
+            for d in gem: BATCH[(gp, d[2])] = "batch: " + str(e)[:300]
         finally:
             S.SYSTEM = keep
     for n, (prov, market, sym, text, price, _) in enumerate(due):
@@ -617,16 +625,16 @@ def cycle(db):
     try: review_orders(db, market, keys, price_of)
     except Exception as e: log("order review error", str(e)[:200])
     syms = S.FX if market == "forex" else S.CRYPTO
-    # rotation: symbols a model put aside leave no holes in its batches
-    held_g = {x[0] for x in db.execute("select sym from trades where prov='gemini' and market=? and state='open'", (market,))}
-    gem = [x for x in syms if x in held_g or not skipped(db, "gemini", x)]
-    syms = gem + [x for x in syms if x not in gem]
-    for i, sym in enumerate(syms):
-        CUR[0] = None
-        if i % CHUNK == 0 and i < len(gem): ask_batch(db, keys, market, gem[i:i + CHUNK])
+    BATCH.clear(); CUR[0] = None
+    parts = provs(market)
+    for gp in filter(is_gem, parts):      # symbols a participant put aside leave no holes in its batches
+        held = {x[0] for x in db.execute("select sym from trades where prov=? and market=? and state='open'", (gp, market))}
+        mine = [x for x in syms if x in held or not skipped(db, gp, x)]
+        for i in range(0, len(mine), CHUNK): ask_batch(db, keys, market, gp, mine[i:i + CHUNK])
+    for sym in syms:
         CUR[0] = sym
         busy = []
-        for prov in ACCS:
+        for prov in parts:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
             if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
                 busy.append(prov)
@@ -645,7 +653,7 @@ def cycle(db):
                 ver, _, rules = lessons(db, prov)
                 sent = text + memo(db, prov, market, sym) + rules_text(db, prov)
                 model, raw, ti, to = ask(prov, keys, sent)
-                if ver and prov != "gemini": model += "/v%d" % ver
+                if ver and not is_gem(prov): model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
                 px = price
                 if market == "forex" and s.get("action") != "none" and s.get("side") in ("buy", "sell"):
