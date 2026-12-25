@@ -690,8 +690,13 @@ def main():
             slot = str(int(time.time() - 180) // 14400)      # 3 minutes after the 4h close
             last = db.execute("select v from meta where k='slot'").fetchone()
             if not last or last[0] != slot:
+                # the slot counts as done only after the cycle: a restart in the middle runs it again, twice at most
+                r = db.execute("select v from meta where k='try'").fetchone()
+                n = int(r[0].split(":")[1]) if r and r[0].split(":")[0] == slot else 0
+                if n < 2:
+                    db.execute("insert or replace into meta values('try',?)", ("%s:%d" % (slot, n + 1),)); db.commit()
+                    cycle(db)
                 db.execute("insert or replace into meta values('slot',?)", (slot,)); db.commit()
-                cycle(db)
             hour = str(int(time.time() - 120) // 3600)      # 2 minutes after the 1h close
             last = db.execute("select v from meta where k='hour'").fetchone()
             if not last or last[0] != hour:
