@@ -192,9 +192,13 @@ def ask(prov, keys, text):
 
 
 def skipped(db, prov, sym):
-    """The model said when to come back to this symbol and that time has not come yet."""
-    r = db.execute("select v from meta where k=?", ("skip:%s:%s" % (prov, sym),)).fetchone()
-    return bool(r) and time.time() < float(r[0])
+    """A symbol rests only when every participant asked to come back later, so that all of them see the same situations.
+    After cancelling its own order a model still rests on that symbol alone ("cool")."""
+    def later(key):
+        r = db.execute("select v from meta where k=?", (key,)).fetchone()
+        return bool(r) and time.time() < float(r[0])
+    market = "crypto" if sym in S.CRYPTO else "forex"
+    return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market))
 
 
 def set_skip(db, prov, sym, s):
@@ -506,7 +510,7 @@ def apply_order(db, row, s, model, price, price_of):
     if act == "cancel":
         if drop():
             result = "canceled"; upd(db, sid, state="canceled", err="модель сняла заявку", t_out=now)
-            db.execute("insert or replace into meta values(?,?)", ("skip:%s:%s" % (prov, sym), str(now + 12600)))
+            db.execute("insert or replace into meta values(?,?)", ("cool:%s:%s" % (prov, sym), str(now + 12600)))
         else: result = "broker refused"
     db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (now, sid, model, result, stop, take, price, note))
     db.commit(); log("order review", prov, sym, result)
