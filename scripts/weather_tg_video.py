@@ -244,6 +244,8 @@ def nice_range(lo, hi, ticks=4):
 
 def axes(draw, hours, vmin, vmax, unit_fmt, color, ticks=4, bars=False):
     """Сетка, подписи по Y слева и часы снизу."""
+    span = vmax - vmin
+    ticks = next((t for t in (ticks, 5, 4, 3, 2) if abs(span / t - round(span / t)) < 1e-6), ticks)   # деления только с целым шагом (0..10 по 2, а не по 2,5)
     for k in range(ticks + 1):
         v = lerp(vmin, vmax, k / ticks)
         y = CH_Y1 - (CH_Y1 - CH_Y0) * k / ticks
@@ -1678,7 +1680,8 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                 for k, pt in enumerate(pats):
                     if pt.search(s):
                         day = k + 1
-                if day != base and re.search(r"цифра дня|за сутки|по частным|порыв|вчера", s, re.I):   # после «завтра» снова про прошедший день
+                day_hdr = "\n" in sp and any(pt.search(sp.split("\n")[0]) for pt in pats)   # абзац одного дня («Воскресенье, 27 декабря»): день держится до конца
+                if day != base and not day_hdr and re.search(r"цифра дня|за сутки|по частным|порыв|вчера", s, re.I):   # после «завтра» снова про прошедший день
                     day = base
                 tp = "sea" if sea_para else topic_of(s, prev if prev != "intro" else "temp")
                 if days_ok and i in sentence_only and MULTI_DAY.search(s):   # фраза про несколько дней сразу: обзор по дням, а не график одного дня
@@ -2093,7 +2096,7 @@ def facts_from(hours_day, extra, d, headline, date_str):
     T = [h["T"] for h in hours_day]
     P = [h["P"] if h["P"] is not None else (hours_day[0]["P"] or 1013) for h in hours_day]
     G = [max(h["G"] or 0, h["W"] or 0) for h in hours_day]
-    R = [h["R"] or 0.0 for h in hours_day]
+    R = [h["R"] if (h["R"] or 0.0) >= 0.1 else 0.0 for h in hours_day]   # как в тексте: час слабее 0,1 мм сухой (среднее моделей даёт «следы»)
     cl = [extra.get(h.strftime("%Y-%m-%dT%H")) for h in hrs]
     ok = all(e and e[0] is not None for e in cl)
     cloud = [e[0] for e in cl] if ok else [50] * len(hrs)
@@ -2208,7 +2211,7 @@ def review_data(kind, headline, now, hours, extra, log, st=None):
         sat, sun = rv.weekend_bounds(ln)
 
         def one(d):
-            a = datetime(d.year, d.month, d.day, 7, tzinfo=rv.KYIV)
+            a = datetime(d.year, d.month, d.day, 0, tzinfo=rv.KYIV)   # сутки целиком, как в тексте (порывы и температура ночи)
             b = a.replace(hour=23)
             hd = [h for h in hours if a <= h["dt"] <= b and h["T"] is not None]
             if len(hd) < 6:
