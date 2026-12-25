@@ -209,6 +209,9 @@ def snapshot(market, sym):
     if market == "crypto":
         for ctx in ("BTC", "ETH"):
             text.append("%s 4h closes: %s" % (ctx, " ".join("%.6g" % r[4] for r in candles(market, ctx, "4h")[-12:])))
+    if market == "crypto":
+        text.append("Account fee: 0.1% of the trade value at entry and again at exit (0.2% round trip). A stop at the entry price "
+                    "still loses the fee; a real break-even stop is 0.2% beyond the entry (above it for a buy, below it for a sell).")
     return "\n".join(text), data["1h"][-1][4]
 
 
