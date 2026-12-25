@@ -196,6 +196,29 @@ def set_skip(db, prov, sym, s):
     return "вернётся к паре через %g ч" % h if h > 4 else ""
 
 
+def memo(db, prov, market, sym):
+    """Gemini only: what it decided on this symbol in the last 24 h, and the cancel condition of its open trade."""
+    if prov != "gemini": return ""
+    now = time.time(); since = now - 86400; ev = []
+    ago = lambda x: "%.0f h ago" % ((now - x) / 3600)
+    for sid, side, typ, entry, stop, take, t0, state, t_out, pnl, err, why, cancel in db.execute(
+            """select t.sid,t.side,t.typ,t.price,t.stop,t.take,t.t,t.state,t.t_out,t.pnl,t.err,s.reason,s.cancel_if
+               from trades t join signals s on s.id=t.sid where t.prov=? and t.market=? and t.sym=?
+               and (t.t>=? or t.t_out>=? or t.state in('open','pending'))""", (prov, market, sym, since, since)).fetchall():
+        if t0 >= since: ev.append((t0, "placed %s %s entry %s stop %s take %s. %s" % (side, typ, entry, stop, take, str(why)[:250])))
+        by_model = False
+        for mt, result, price, note in db.execute("select t,result,price,note from manage where sid=? and result in('closed','canceled') and t>=?", (sid, since)):
+            by_model = True
+            ev.append((mt, "you %s the %s at price %s. %s" % ("closed" if result == "closed" else "cancelled", side, price, str(note)[:250])))
+        if not by_model and t_out and t_out >= since:
+            if state == "closed": ev.append((t_out, "the %s was closed by stop or take, result %+.2f USD" % (side, pnl or 0)))
+            elif state == "canceled": ev.append((t_out, "the %s order expired unfilled" % side))
+        if state == "open" and cancel: ev.append((now, "cancel condition you named for the open trade: %s" % cancel))
+    if not ev: return ""
+    return "\nYour own earlier decisions on %s (for information):\n%s" % (sym, "\n".join(
+        "- %s: %s" % ("now" if x >= now else ago(x), y) for x, y in sorted(ev)))
+
+
 def ask_batch(db, keys, market, syms):
     """One Gemini request for several symbols (free tier: 20 requests a day per model)."""
     BATCH.clear()
@@ -211,7 +234,7 @@ def ask_batch(db, keys, market, syms):
             BATCH[sym] = "data error %s" % e; continue
         if held:
             text += "\nOPEN TRADE to manage: %s filled at %s, stop %s, take %s. Idea: %s" % held
-        parts.append("=== %s ===\n%s" % (sym, text)); want.append(sym)
+        parts.append("=== %s ===\n%s" % (sym, text + memo(db, "gemini", market, sym))); want.append(sym)
     if not want: return
     ver, _, rules = lessons(db, "gemini")
     keep = S.SYSTEM
@@ -410,7 +433,7 @@ def manage(db, prov, market, sym, text, price, keys):
         S.SYSTEM = MANAGE
         tail = "\nYour open trade: %s filled at %s, stop %s, take %s. Your idea was: %s. %s" % (side, fill, stop, take, how, why)
         try:
-            model, raw = ask(prov, keys, text + tail)[:2]
+            model, raw = ask(prov, keys, text + memo(db, prov, market, sym) + tail)[:2]
         except Exception as e:
             if prov != "groq" or "429" not in str(e): raise
             full = dict(S.BARS)
@@ -502,7 +525,7 @@ def review_orders(db, market, keys, price_of):
             log("order data error", sym, str(ex)[:150]); continue
         tail = "PENDING ORDER: %s %s entry %s, stop %s, take %s, expires in %.1f h. Your idea was: %s. %s Your cancel condition: %s" % (
             side, typ, entry, stop, take, max(expire - time.time(), 0) / 3600, how, why, cancel or "none")
-        due.append((r[:11], sym, price, text + "\n" + tail))
+        due.append((r[:11], sym, price, text + memo(db, prov, market, sym) + "\n" + tail))
     keep = S.SYSTEM
     try:
         for prov in ACCS:
@@ -553,7 +576,7 @@ def hourly(db, every=None):
             log("hourly data error", sym, str(e)[:150]); continue
         gap = S.min_gap(sym, fill) if market == "forex" else fill * 0.002
         if not every and (px - fill) * (1 if side == "buy" else -1) < gap: continue
-        due.append((prov, market, sym, text, price, "%s %s filled at %s, stop %s, take %s. Idea: %s" % (sym, side, fill, stop, take, why)))
+        due.append((prov, market, sym, text + memo(db, prov, market, sym), price, "%s %s filled at %s, stop %s, take %s. Idea: %s" % (sym, side, fill, stop, take, why)))
     if not due: return
     keys = S.keys()
     BATCH.clear()
@@ -620,7 +643,7 @@ def cycle(db):
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
                 ver, _, rules = lessons(db, prov)
-                sent = text + rules_text(db, prov)
+                sent = text + memo(db, prov, market, sym) + rules_text(db, prov)
                 model, raw, ti, to = ask(prov, keys, sent)
                 if ver and prov != "gemini": model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
