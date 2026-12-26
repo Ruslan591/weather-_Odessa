@@ -1,1 +1,1 @@
-{"task_id": "claude-1798284190", "cmd": "(cd /opt/weather-tg; sed -i 's/^BUFFER_AUTO=.*/BUFFER_AUTO=false/' tg.env; grep '^BUFFER_AUTO' tg.env) 2>&1 ", "timeout": 120}
+{"task_id": "claude-1798284417", "cmd": "(cd /opt/weather-pipeline/repo; git fetch -q origin main; cd /opt/weather-tg; git -C /opt/weather-pipeline/repo show FETCH_HEAD:scripts/weather_tg_short.py > weather_tg_short.py; md5sum weather_tg_short.py; nohup timeout 500 python3 weather_tg_short.py --send > /tmp/short.log 2>&1 &) 2>&1 ", "timeout": 120}
