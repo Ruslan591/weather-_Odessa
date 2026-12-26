@@ -1,1 +1,1 @@
-{"task_id": "tt-1798323245", "cmd": "{ cd /opt/weather-tg; date; stat -c %y /opt/weather-pipeline/repo/.env; python3 -c \"import weather_tg_admin as a, weather_tg_buffer as b; k=b._repo_key(); print(bool(k), bool(k) and k.endswith(chr(51)+chr(86)+chr(68)+chr(87))); print(a.buffer_status())\"; tail -4 admin.log; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "tt-1798325927", "cmd": "{ cd /opt/weather-tg; sha256sum weather_tg_buffer.py weather_tg_video.py; grep ^BUFFER_AUTO tg.env; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
