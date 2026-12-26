@@ -8,6 +8,9 @@
 BTC и ETH в теневых трендах крипто-кода подменяются парами EURUSD и GBPUSD (ALIAS): тени на решения не влияют.
 Чистые функции без записи на диск; ошибки сети -> исключение (как у urllib в крипто-версии)."""
 import json, os, sqlite3, threading, time, urllib.parse, urllib.request
+try: import fx_sched as _fs
+except Exception:
+    class _fs: closed_by_schedule = staticmethod(lambda t=None: False)
 
 PAIRS = os.environ.get("FX_PAIRS", "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP").split()
 ALIAS = {"BTC": "EURUSD", "ETH": "GBPUSD"}
@@ -92,7 +95,7 @@ def _series(ys, tf):
     kl_ = _keylock.setdefault(key, threading.Lock())
     with kl_:
         c = _cache.get(key); now = time.time()
-        if c and now - c[0] < ttl: rows = c[1]
+        if c and now - c[0] < (max(ttl, 1800) if _fs.closed_by_schedule(now) else ttl): rows = c[1]
         else:
             with _sem: rows = _yahoo(ys, iv, rng)
             rows.sort(key=lambda r: r[0]); dd = []
@@ -155,6 +158,7 @@ def is_open(now=None):
     """Рынок форекса открыт: по времени (пт 22:00 - вс 22:00 UTC закрыт) и по свежести последней 1m свечи EURUSD (до 20 мин)."""
     t = time.gmtime(now or time.time()); wd = t.tm_wday; h = t.tm_hour + t.tm_min / 60.0
     if wd == 5 or (wd == 4 and h >= 22) or (wd == 6 and h < 22): return False
+    if _fs.closed_by_schedule(now): return False    # WK1226: prazdniki iz holidays.json
     try: rows = kl("EURUSD", "1m", 40)
     except Exception: return False
     if not rows: return False
