@@ -26,10 +26,10 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1080, 1920
 FPS = 25
 STAGE_Y, STAGE_H = 120, 900
-TEXT_TOP, TEXT_BOT = 1060, 1860
+TEXT_TOP, TEXT_BOT = 1060, 1640         # низ: в TikTok ник и хештеги закрывают нижнюю часть кадра
 READ_Y = 250                       # на какой высоте окна лежит читаемая строка
 LINE_H, FONT_PX = 80, 54
-TX0, TX1 = 70, W - 70
+TX0, TX1 = 70, W - 180                  # справа в TikTok столбец кнопок
 CROSS, ANIM = 0.45, 1.6            # кроссфейд сцен и длительность «въезда» графика, с
 BG_TOP, BG_BOT = (10, 22, 48), (18, 40, 78)
 # фоновая музыка: несколько треков, по очереди (смена каждые 3 часа); пути перечислены по приоритету (свой каталог на VPS, потом репозиторий)
@@ -274,8 +274,14 @@ class Scene:
     def head(self, d, label, big, unit, sub, color, p, span=None):
         d.text((54, 54), label, font=F(34, True), fill=color, anchor="lm")
         d.text((54 + d.textlength(label, font=F(34, True)) + 18, 54), "·  " + (span or self.data["span"]), font=F(30), fill=(150, 180, 220), anchor="lm")
-        d.text((54, 150), big, font=F(150, True), fill=(255, 255, 255), anchor="lm")
-        bw = d.textlength(big, font=F(150, True))
+        base_y = 150 + (F(150, True).getmetrics()[0] - F(150, True).getmetrics()[1]) // 2   # общая базовая линия
+        pre, num = ("до", big[3:]) if big.startswith("до ") else ("", big)
+        bw = 0
+        if pre:   # «до» мельче: хвост крупной «д» налезал на подпись
+            d.text((54, base_y), pre, font=F(90, True), fill=(255, 255, 255), anchor="ls")
+            bw = d.textlength(pre + " ", font=F(90, True))
+        d.text((54 + bw, base_y), num, font=F(150, True), fill=(255, 255, 255), anchor="ls")
+        bw += d.textlength(num, font=F(150, True))
         d.text((54 + bw + 16, 166), unit, font=F(54, True), fill=color, anchor="lm")
         d.text((56, 232), sub, font=F(36), fill=(200, 215, 240), anchor="lm")
 
@@ -1018,7 +1024,7 @@ class Scene:
 # ---------------------------------------------------------------- плашки «главные факты»
 def draw_chips(d, chips, t, seen, active):
     """chips: [(topic, label, value)]; seen[topic] = время первого показа."""
-    cw, chh, gap = 480, 74, 20
+    cw, chh, gap = 415, 74, 16   # правый край 900: дальше кнопки TikTok
     for k, (topic, lab, val) in enumerate(chips):
         t0 = seen.get(topic)
         if t0 is None or t < t0:
