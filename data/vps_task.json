@@ -1,1 +1,1 @@
-{"task_id": "claude-1798244780", "cmd": "(cd /opt/weather-tg; n=$(ls -d video_fixtures/auto_*_week | tail -1 | xargs basename); echo $n; nohup timeout 600 python3 weather_tg_video.py --replay $n --send > /tmp/replay_tiktok.log 2>&1 &) 2>&1 ", "timeout": 120}
+{"task_id": "claude-1798244929", "cmd": "(tail -8 /tmp/replay_tiktok.log) 2>&1 ", "timeout": 120}
