@@ -1,1 +1,1 @@
-{"task_id": "wk-1798267087068", "cmd": "{ cd /opt/trading-bot/fx; sed -n 978,1012p chan_orders.py; grep -n -A6 \"def manual_order_j\" chan_orders.py ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
+{"task_id": "wk-1798267205710", "cmd": "{ curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_deploy_roll1226.sh | bash && curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_test_roll1226.py | /opt/trading-bot/venv/bin/python - ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 150}
