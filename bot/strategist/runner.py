@@ -73,6 +73,14 @@ def flatten(db, now=None):
         log("rollover close", prov, sym, kind, st)
 
 
+def broker_closed():
+    """Weekend/holiday by the fx schedule: do not call the broker at all."""
+    import sys
+    if "/opt/trading-bot/fx" not in sys.path: sys.path.append("/opt/trading-bot/fx")
+    import fx_sched
+    return fx_sched.closed_by_schedule()
+
+
 def fx_closed():
     n = time.gmtime()
     if time.strftime("%m-%d", n) in EARLY and n.tm_hour >= 17: return True
@@ -116,6 +124,7 @@ def protect(db, sid, acc, deal):
 
 
 def sync_broker(db):
+    if broker_closed(): return    # WK1226b
     now = int(time.time())
     for prov, acc in ACCS.items():
         st, r = call("GET", "/api/v1/accounts/%s" % acc)
@@ -170,7 +179,7 @@ def sync_paper(db):
 
 
 def sync(db):
-    if rollover():
+    if rollover() and not broker_closed():
         try: flatten(db)
         except Exception as e: log("flatten error", str(e)[:200])
     for f in (sync_broker, sync_paper):
