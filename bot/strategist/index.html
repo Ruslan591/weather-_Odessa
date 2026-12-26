@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id), N={groq:'GPT-OSS',gemini:'Gemini'}, ACC
 let D, chart, live, F='';
 const md=s=>String(s||'').replace(/^[^:]*:/,'').replace(/\/v\d+$/,'');
 const M=location.pathname.startsWith('/binance')?'crypto':'forex';
-if(M=='crypto')Object.assign(N,{gemini:'Gemini Helium',gemini2:'Gemini Hydrogen',gemini3:'Gemini 3.8 Flash'});
+if(M=='crypto')Object.assign(N,{gemini:'Gemini Helium',gemini2:'Gemini Hydrogen'});
 document.querySelector(`#nav a[href="${M=='crypto'?'/binance':'/'}"]`).className='on';
 const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const when=t=>new Date(t*1000).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -57,7 +57,7 @@ async function load(){
     const money1=M=='forex'
       ?`${ACC[p]}<br>Средства <b class="${a.equity<D.start.forex?'r':'g'}">${a.equity??'?'} $</b>, старт ${D.start.forex} $, итог сделок ${money(sum('forex'))}`
       :`бумажный счёт<br>Баланс <b class="${cr<0?'r':'g'}">${(D.start.crypto+cr).toFixed(2)} $</b>, старт ${D.start.crypto} $`;
-    return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p)}${rules(p+':orders')}</small></div>`}).join('');
+    return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p+'@'+M)}${rules(p+'@'+M+':orders')}</small></div>`}).join('');
   const L=$('list'), was=[...L.querySelectorAll('details')].map(d=>d.open); L.innerHTML='';
   const names=[...new Set([...D.trades.map(t=>md(t.model)),...D.signals.map(s=>md(s.model))])].filter(n=>n&&!N[n]).sort();
   const stat=n=>{const a=D.trades.filter(t=>!n||md(t.model)==n), c=a.filter(t=>t.state=='closed'), o=a.filter(t=>t.state=='open');
