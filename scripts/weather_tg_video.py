@@ -285,7 +285,7 @@ class Scene:
         d.text((54 + bw, base_y), num, font=F(150, True), fill=(255, 255, 255), anchor="ls")
         bw += d.textlength(num, font=F(150, True))
         d.text((54 + bw + 16, 166), unit, font=F(54, True), fill=color, anchor="lm")
-        d.text((56, 232), sub, font=F(36), fill=(200, 215, 240), anchor="lm")
+        d.text((56, 244), sub, font=F(36), fill=(200, 215, 240), anchor="lm")
 
     def bands(self, d, n, bars, tl):
         """Полосы за днями, которые сейчас называет диктор («в понедельник порывы…», «Пятница самая дождливая»)."""
