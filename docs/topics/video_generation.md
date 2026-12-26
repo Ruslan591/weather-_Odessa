@@ -332,3 +332,10 @@ Gemini запускается только по триггеру ICON EU (`data/
 - Решение пользователя: в ТГ-канале вёрстка как раньше, для TikTok отдельный ужатый вариант.
 - В основной вариант возвращены прежние размеры. Ужатый (tiktok_layout) собирается отдельным процессом (--tiktok-job) после боевых выпусков и приходит в служебный канал с подписью «TikTok: …». Сводки radio не копируются (TIKTOK_KINDS); выключатель TIKTOK_COPY=false в .env. Бэкап weather_tg_video.py.bak_two1226.
 - Ключ Buffer: publish.buffer.com/settings/api → Personal Access → + New Key, срок выбрать 1 год (по умолчанию 30 дней).
+
+## 2026-12-26 (ночь): публикация в TikTok через Buffer
+- Ключ BUFFER_API_KEY (срок 1 год, до 26.12.2027) в /opt/weather-pipeline/repo/.env; канал odesa_meteo (tiktok) в Buffer подключён.
+- scripts/weather_tg_buffer.py: загрузка на uploads.buffer.com, createPost (shareNow, isAiGenerated=true), подпись и хештеги из кода. Вызывается из tiktok_job после отправки копии в служебный канал.
+- Проверено черновиком (saveToDraft): 6b2f1d433b7750b7eacaa8bf. Публичной публикации через API ещё не было.
+- Выключатели читаются из /opt/weather-tg/tg.env (не из .env репозитория): BUFFER_AUTO=true включает автопубликацию, TIKTOK_COPY=false отключает копии.
+- Открыто: [ ] пользователь проверяет черновик в Buffer и даёт добро на BUFFER_AUTO=true.
