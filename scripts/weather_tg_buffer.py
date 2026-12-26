@@ -61,7 +61,7 @@ def publish(env, path, text, draft=False):
         "Authorization": "Bearer " + key, "Tus-Resumable": "1.0.0", "Content-Type": "application/offset+octet-stream", "User-Agent": "weather-odessa/1.0",
         "Upload-Length": str(len(data)), "Upload-Metadata": "filename %s,organizationId %s" % (b64("weather.mp4"), b64(org))})
     asset = _send(req, 300)
-    inp = {"channelId": ch["id"], "text": text, "schedulingType": env.get("BUFFER_MODE") or "notification", "mode": "shareNow", "assets": [{"video": {"id": asset["id"], "metadata": {"thumbnailOffset": 9000}}}],   # обложка: кадр с графиком, а не тёмное начало
+    inp = {"channelId": ch["id"], "text": text, "schedulingType": env.get("BUFFER_MODE") or "notification", "mode": "shareNow", "assets": [{"video": {"id": asset["id"], "metadata": {"thumbnailOffset": 2500}}}],   # обложка: первая карточка с заголовком и крупными цифрами
           
            "metadata": {"tiktok": {"isAiGenerated": True}}}   # озвучка синтезирована ИИ
     if draft:
