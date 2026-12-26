@@ -6,6 +6,7 @@
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fx_exec as F
+import fx_sched
 D = F.D; ST = os.path.join(D, "sk_exec_state.json"); LED = os.path.join(D, "sk_exec_ledger.json"); VIEW = os.path.join(D, "sk_exec_view.json"); SKS = os.path.join(D, "sk_state.json")
 ACCS = {"30m": "92234292", "1h": "92234293", "4h": "92234295"}
 TFMS = {"15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 7200000, "4h": 14400000}
@@ -52,6 +53,7 @@ def main():
                 if x["id"] == m.get("real_deal"): return x
         return None
     while True:
+        if fx_sched.closed_by_schedule(): time.sleep(60); continue    # WK1226: rynok zakryt - k brokeru ne obrashchaemsya
         try:
             SK = F.jload(SKS, {}); view = {}
             for tf, acc in ACCS.items():
@@ -96,10 +98,11 @@ def main():
                                 if abs(ns - m["sent_stop"]) >= tk:
                                     stp, _ = call("PUT", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"]), {"stop_loss": ns, "take_profit": m["sent_tp"]}); log("%s #%s: стоп брокера -> %s: %s" % (tf, k, ns, stp))
                                     if stp == 200: m["sent_stop"] = ns
+                            elif time.time() - m.get("del_t", 0) <= 300: pass    # WK1226: povtor zakrytiya ne chashche raza v 5 min
                             elif k in cls:
-                                stp, _ = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("%s #%s: виртуальная закрыта (%s), закрытие у брокера: %s" % (tf, k, cls[k].get("why"), stp))
+                                m["del_t"] = time.time(); stp, _ = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("%s #%s: виртуальная закрыта (%s), закрытие у брокера: %s" % (tf, k, cls[k].get("why"), stp))
                             elif k not in pend:
-                                stp, _ = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("%s #%s: виртуальная позиция исчезла без закрытия, закрытие у брокера: %s" % (tf, k, stp))
+                                m["del_t"] = time.time(); stp, _ = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("%s #%s: виртуальная позиция исчезла без закрытия, закрытие у брокера: %s" % (tf, k, stp))
                 my = [x for x in led if x.get("tf") == tf]
                 view[tf] = {"acc": acc, "bal": mg.get("balance"), "eq": mg.get("equity"), "free": mg.get("free_margin"), "np": sum(1 for m in MT.values() if m.get("state") == "pending"), "no": sum(1 for m in MT.values() if m.get("state") == "open"),
                             "nc": len(my), "pnl": round(sum(float(x.get("r_pnl") or 0) for x in my), 3), "nf": sum(1 for m in MT.values() if m.get("state") == "failed")}
