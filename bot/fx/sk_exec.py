@@ -8,7 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fx_exec as F
 import fx_sched
 D = F.D; ST = os.path.join(D, "sk_exec_state.json"); LED = os.path.join(D, "sk_exec_ledger.json"); VIEW = os.path.join(D, "sk_exec_view.json"); SKS = os.path.join(D, "sk_state.json")
-ACCS = {"30m": "92234292", "1h": "92234293", "4h": "92234295"}
+ACCS = {"4h": "92234295"}
+DRAIN = {"30m": "92234292", "1h": "92234293"}      # cards removed 26.12: close what sk opened, once
 TFMS = {"15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 7200000, "4h": 14400000}
 MAXN = int(os.environ.get("SK_EXEC_MAX", "4")); VOL = 1000
 
@@ -16,6 +17,23 @@ MAXN = int(os.environ.get("SK_EXEC_MAX", "4")); VOL = 1000
 def log(m): print(time.strftime("%m-%d %H:%M:%S", time.gmtime()), "[sk_exec]", m, flush=True)
 def live_ok(): return not os.path.exists(os.path.join(D, "sk_exec_off"))
 def tick(t): return 0.001 if t.endswith("JPY") else 0.00001
+
+
+def drain(call, S, M):
+    """Cancel/close only the orders and deals recorded for a removed timeframe; then the account is never touched again."""
+    for tf, acc in DRAIN.items():
+        if tf in S.setdefault("drained", []) or time.time() - S.get("drain_t_" + tf, 0) < 300: continue
+        S["drain_t_" + tf] = time.time()
+        live = [m for m in M.get(tf, {}).values() if m.get("state") in ("pending", "open")]
+        left = []
+        for kind, key in (("orders", "real_order"), ("deals", "real_deal")):
+            st, r = call("GET", "/api/v1/accounts/%s/%s" % (acc, kind))
+            if st != 200 or not isinstance(r, dict): break
+            mine = {m.get(key) for m in live} - {None}
+            left += [(kind, x["id"]) for x in r.get("data") or [] if x["id"] in mine]
+        else:
+            for kind, x in left: log("drain %s %s %s -> %s" % (tf, kind, x, call("DELETE", "/api/v1/accounts/%s/%s/%s" % (acc, kind, x))[0]))
+            if not left: S["drained"].append(tf); log("drain %s: %s свободен" % (tf, acc))
 
 
 def main():
@@ -55,6 +73,7 @@ def main():
     while True:
         if fx_sched.closed_by_schedule(): time.sleep(60); continue    # WK1226: rynok zakryt - k brokeru ne obrashchaemsya
         try:
+            if live_ok(): drain(call, S, M)
             SK = F.jload(SKS, {}); view = {}
             for tf, acc in ACCS.items():
                 T = (SK.get("tfs") or {}).get(tf)
