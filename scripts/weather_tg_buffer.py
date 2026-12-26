@@ -34,9 +34,20 @@ def _gql(key, query, variables=None):
     return r["data"]
 
 
+def _repo_key(path="/opt/weather-pipeline/repo/.env"):   # ключ лежит в общем .env, а не в tg.env
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("BUFFER_API_KEY="):
+                    return line.split("=", 1)[1].strip().strip("\"'")
+    except OSError:
+        pass
+    return None
+
+
 def publish(env, path, text, draft=False):
     """Загрузить ролик и создать пост (сразу или черновиком). -> id поста. Повторов нет: иначе возможен двойной пост."""
-    key = env.get("BUFFER_API_KEY")
+    key = env.get("BUFFER_API_KEY") or _repo_key()
     if not key:
         raise RuntimeError("нет BUFFER_API_KEY")
     org = _gql(key, "{ account { organizations { id } } }")["account"]["organizations"][0]["id"]
