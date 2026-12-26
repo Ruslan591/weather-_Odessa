@@ -6,7 +6,7 @@
 <div style="display:flex;align-items:center;gap:8px;font-size:12px;opacity:.75"><span id="dot" style="width:10px;height:10px;border-radius:50%;background:#e55"></span><span id="conn">подключение…</span><span id="upd" style="margin-left:auto;margin-right:56px"></span></div>
 <h3>Модель-стратег</h3><div id="nav"><a href="/">Форекс</a><a href="/binance">Binance</a></div><div id="acc"></div><div id="mods"></div><div id="box"><div id="hd"><button id="x">✕</button><div id="ct"></div></div><div id="ch"></div></div><div id="list"></div>
 <script>
-const $=id=>document.getElementById(id), N={groq:'GPT-OSS',gemini:'Gemini Helium',gemini2:'Gemini Hydrogen'}, ACC={groq:'92234291',gemini:'92234294',gemini2:'92234292'};
+const $=id=>document.getElementById(id), N={groq:'GPT-OSS',gemini:'Gemini Helium',gemini2:'Gemini Hydrogen',qwen:'Qwen'}, ACC={groq:'92234291',gemini:'92234294',gemini2:'92234292',qwen:'92234293'};
 let D, chart, live, F='';
 const md=s=>String(s||'').replace(/^[^:]*:/,'').replace(/\/v\d+$/,'');
 const M=location.pathname.startsWith('/binance')?'crypto':'forex';
