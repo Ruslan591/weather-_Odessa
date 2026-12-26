@@ -26,10 +26,12 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1080, 1920
 FPS = 25
 STAGE_Y, STAGE_H = 120, 900
-TEXT_TOP, TEXT_BOT = 1060, 1640         # низ: в TikTok ник и хештеги закрывают нижнюю часть кадра
+TEXT_TOP, TEXT_BOT = 1060, 1860
 READ_Y = 250                       # на какой высоте окна лежит читаемая строка
 LINE_H, FONT_PX = 80, 54
-TX0, TX1 = 70, W - 180                  # справа в TikTok столбец кнопок
+TX0, TX1 = 70, W - 70
+CHIP_W, CHIP_GAP = 480, 20
+TIKTOK_KINDS = ("morning", "evening", "noon", "afternoon", "week", "rest", "weekend")   # сводки (radio) не копируем: их много, а рендер долгий
 CROSS, ANIM = 0.45, 1.6            # кроссфейд сцен и длительность «въезда» графика, с
 BG_TOP, BG_BOT = (10, 22, 48), (18, 40, 78)
 # фоновая музыка: несколько треков, по очереди (смена каждые 3 часа); пути перечислены по приоритету (свой каталог на VPS, потом репозиторий)
@@ -1024,7 +1026,7 @@ class Scene:
 # ---------------------------------------------------------------- плашки «главные факты»
 def draw_chips(d, chips, t, seen, active):
     """chips: [(topic, label, value)]; seen[topic] = время первого показа."""
-    cw, chh, gap = 415, 74, 16   # правый край 900: дальше кнопки TikTok
+    cw, chh, gap = CHIP_W, 74, CHIP_GAP
     for k, (topic, lab, val) in enumerate(chips):
         t0 = seen.get(topic)
         if t0 is None or t < t0:
@@ -1922,6 +1924,54 @@ def declick_voice(path, log=print):
             f[-ff:] *= ramp[::-1]
     wavfile.write(path, sr, np.clip(np.round(f * 32768.0), -32768, 32767).astype(np.int16))
     return len(bad)
+
+
+def tiktok_layout():
+    """Ужатая вёрстка для TikTok: справа у него столбец кнопок, снизу ник и хештеги."""
+    global TEXT_BOT, TX1, CHIP_W, CHIP_GAP
+    TEXT_BOT, TX1, CHIP_W, CHIP_GAP = 1640, W - 180, 415, 16
+
+
+def spawn_tiktok(shown, spoken, data, mp3, durs, title, log=print):
+    """Второй вариант ролика (для TikTok) отдельным процессом, чтобы не задерживать выпуск и тревоги. Уходит в служебный канал."""
+    import pickle
+    import time
+    jf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiktok_job_%d.pkl" % int(time.time() * 1000))
+    with open(jf, "wb") as f_:
+        pickle.dump({"shown": shown, "spoken": spoken, "data": data, "mp3": mp3, "durs": durs, "title": title}, f_)
+    lg = open(os.path.join(os.path.dirname(jf), "video_job.log"), "a")
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "--tiktok-job", jf], stdout=lg, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+    log("видео: вариант для TikTok отдан фоновому процессу")
+
+
+def tiktok_job(path):
+    import fcntl
+    import pickle
+    import shutil
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import weather_tg_channel as ch
+    job = pickle.load(open(path, "rb"))
+    os.remove(path)
+    lk = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "video.lock"), "w")
+    fcntl.flock(lk, fcntl.LOCK_EX)
+    os.nice(10)
+    env = ch.load_env()
+    chat = env.get("WEATHER_TG_ADMIN_CHAT_ID")
+    if not chat:
+        ch.log("видео TikTok: нет WEATHER_TG_ADMIN_CHAT_ID")
+        return 2
+    tiktok_layout()
+    tmpd = tempfile.mkdtemp(prefix="wtgvid_")
+    try:
+        audio, out = os.path.join(tmpd, "voice.mp3"), os.path.join(tmpd, "episode.mp4")
+        open(audio, "wb").write(job["mp3"])
+        render_video(out, job["shown"], job["spoken"], [audio], job["data"], log=ch.log, durs=job["durs"])
+        t_ = job["title"]
+        ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=sum(job["durs"]))
+        ch.log("видео TikTok: %s, отправлено: %s" % (t_, ok))
+        return 0 if ok is True else 3
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
 
 
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
@@ -2850,6 +2900,11 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
         render_video(out, shown, spoken, [audio], data, log=log, durs=durs)
         ok = tg_send_video(env, chat or env["WEATHER_TG_CHAT_ID"], out, "🎬 <b>%s</b>" % (title[:1].upper() + title[1:]), silent, duration=sum(durs))
         log("видео: %s, %s %s, %d КБ, %.0f с, отправлено: %s" % (title, engine, voice, os.path.getsize(out) // 1024, time.time() - t0, ok))
+        if ok is True and chat is None and kind in TIKTOK_KINDS and env.get("TIKTOK_COPY", "true").lower() != "false":   # только боевые выпуски
+            try:
+                spawn_tiktok(shown, spoken, data, mp3, durs, title, log)
+            except Exception as e:
+                log("видео: вариант для TikTok не запущен: %s" % str(e)[:100])
         return ok is True
     except Exception as e:
         log("видео: сбой %s: %s" % (type(e).__name__, str(e)[:160]))
@@ -2920,7 +2975,9 @@ def live(kind, out, no_ai, send, at=None):
 if __name__ == "__main__":
     a = sys.argv[1:]
     out = a[a.index("--out") + 1] if "--out" in a else "/tmp/episode.mp4"
-    if "--job" in a:
+    if "--tiktok-job" in a:
+        sys.exit(tiktok_job(a[a.index("--tiktok-job") + 1]))
+    elif "--job" in a:
         sys.exit(job_main(a[a.index("--job") + 1]))
     elif "--list" in a:
         for x in sorted(os.listdir(FIX_DIR)) if os.path.isdir(FIX_DIR) else []:
