@@ -1,1 +1,1 @@
-{"task_id": "claude-1798249387", "cmd": "(tail -4 /opt/weather-tg/video_job.log) 2>&1 ", "timeout": 120}
+{"task_id": "claude-1798249458", "cmd": "(cd /opt/weather-tg; grep -n '^ENV_FILE' weather_tg_channel.py; python3 -c 'import weather_tg_channel as c; e=c.load_env(); print(c.ENV_FILE, \"BUFFER_API_KEY\" in e, [k for k in e if \"BUFFER\" in k.upper()])'; grep -c BUFFER_API_KEY /opt/weather-pipeline/repo/.env; ls -a . | grep -i env) 2>&1 ", "timeout": 120}
