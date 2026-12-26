@@ -1970,7 +1970,8 @@ def tiktok_job(path):
         ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=sum(job["durs"]))
         ch.log("видео TikTok: %s, отправлено: %s" % (t_, ok))
         draft = bool(job.get("draft"))
-        if draft or env.get("BUFFER_AUTO", "").lower() == "true":   # автопубликация через Buffer
+        kinds = (env.get("BUFFER_KINDS") or "morning").split(",")   # по умолчанию одно напоминание в день
+        if draft or job.get("publish") or (env.get("BUFFER_AUTO", "").lower() == "true" and job.get("kind") in kinds):   # отправка через Buffer
             try:
                 import weather_tg_buffer as buf
                 pid = buf.publish(env, out, buf.caption(t_, job.get("kind", "")), draft=draft)
