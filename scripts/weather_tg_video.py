@@ -337,7 +337,7 @@ class Scene:
             lay, dense = line_layer(ts, vmin, vmax, CH_X1 - CH_X0, CH_Y1 - CH_Y0, C_TEMP)
             self.cache["layer"], self.cache["dense"] = lay, dense
         lay, dense = self.cache["layer"], self.cache["dense"]
-        big = lerp(ts[0], max(ts), p)
+        big = lerp(ts[0], ts[marks[0]] if marks else max(ts), p)   # у метеостанции крупно дневной максимум, а не тёплая полночь
         self.head(d, TOPIC_LABEL["temp"], tf(big) if p > 0.97 else ftemp(big), "°", D.get("tsub", "максимум днём · минимум %s°") % tf(D.get("tmin_all", min(ts))), C_TEMP, p)
         axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
         self.bands(d, len(ts), False, tl)
@@ -2046,7 +2046,10 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
                     if m_ and "tmin_all" not in dd_:
                         dd_["tmin_all"] = float(m_.group(1).replace("−", "-").replace("–", "-").replace(",", "."))
                     break
-    objs = [Scene(s["topic"], day_data(s.get("day", 0))) for s in scenes]
+    def scene_data(s_):
+        d_ = day_data(s_.get("day", 0))
+        return data if d_.get("marks") and s_["topic"] != "temp" else d_   # на графике метеостанции есть только температура: ветер, осадки и прочее берём из городских данных
+    objs = [Scene(s["topic"], scene_data(s)) for s in scenes]
     for o_, s_ in zip(objs, scenes):
         o_.dur = s_["t1"] - s_["t0"]
         o_.marks = s_.get("marks")
@@ -2468,11 +2471,11 @@ def gmc_alt(gmc, ln, extra, data, head, dstr):
     # (днём) и самым холодным (ночью) сроком, кривую ведём плавно без выбросов (PCHIP), в опорных точках она округлая
     pts, marks = dict(ser), []
     for target, lo_, hi_, pick_ in ((gmc["tmax"], 8, 20, max), (gmc["tmin"], 0, 8, min)):
-        cand = [x for x in ser if lo_ <= x[0] <= hi_]
+        cand = [x for x in ser if lo_ <= x[0] <= hi_ and all(abs(x[0] - m_) >= 1.5 for m_ in marks)]   # минимум не должен затирать точку максимума
         if not cand:
             return None
         k = int(round(pick_(cand, key=lambda x: x[1])[0]))
-        for t_ in [t_ for t_ in pts if abs(t_ - k) < 1.5]:
+        for t_ in [t_ for t_ in pts if abs(t_ - k) < 1.5 and t_ not in marks]:
             del pts[t_]
         pts[float(k)] = target
         marks.append(k)
