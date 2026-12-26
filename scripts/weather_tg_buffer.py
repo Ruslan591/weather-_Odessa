@@ -8,8 +8,8 @@ import urllib.request
 
 API = "https://api.buffer.com"
 UPLOAD = "https://uploads.buffer.com/uploads"
-TAGS = "#погодаодесса #прогнозпогоды #одесса"
-TAGS_KIND = {"weekend": "#погоданавыходныеодесса #погодаодесса #прогнозпогоды", "week": "#погоданаделюодесса #погодаодесса #прогнозпогоды"}
+TAGS = "#погодаодесса #одесса #прогнозпогоды"
+TAGS_KIND = {"weekend": "#погодаодесса #одесса #погоданавыходные #прогнозпогоды", "week": "#погодаодесса #одесса #погодананеделю #прогнозпогоды"}
 
 
 def caption(title, kind):
@@ -61,7 +61,8 @@ def publish(env, path, text, draft=False):
         "Authorization": "Bearer " + key, "Tus-Resumable": "1.0.0", "Content-Type": "application/offset+octet-stream", "User-Agent": "weather-odessa/1.0",
         "Upload-Length": str(len(data)), "Upload-Metadata": "filename %s,organizationId %s" % (b64("weather.mp4"), b64(org))})
     asset = _send(req, 300)
-    inp = {"channelId": ch["id"], "text": text, "schedulingType": "automatic", "mode": "shareNow", "assets": [{"video": {"id": asset["id"]}}],
+    inp = {"channelId": ch["id"], "text": text, "schedulingType": "automatic", "mode": "shareNow", "assets": [{"video": {"id": asset["id"], "metadata": {"thumbnailOffset": 9000}}}],   # обложка: кадр с графиком, а не тёмное начало
+          
            "metadata": {"tiktok": {"isAiGenerated": True}}}   # озвучка синтезирована ИИ
     if draft:
         inp["saveToDraft"] = True
