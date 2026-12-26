@@ -224,12 +224,34 @@ def keys():
     return out
 
 
+QWEN_LAST = [0.0]
+
+
+def ask_qwen(model, key, text):
+    """Groq free tier: 1000 output tokens a minute for this model. One call a minute; if the thinking did not fit, again without it."""
+    for effort, limit in (("low", 1000), ("none", 900)):
+        time.sleep(max(0, QWEN_LAST[0] + 62 - time.time()))
+        try:
+            r = http("https://api.groq.com/openai/v1/chat/completions",
+                     {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+                      "max_completion_tokens": limit, "reasoning_effort": effort, "reasoning_format": "hidden"},
+                     {"Authorization": "Bearer " + key})
+        finally:
+            QWEN_LAST[0] = time.time()
+        c = r["choices"][0]
+        if c.get("finish_reason") == "stop" and c["message"].get("content"): break
+    else:
+        raise RuntimeError("answer did not fit into the output limit")
+    u = r.get("usage", {})
+    return c["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
+
+
 def ask(provider, model, key, text):
-    if provider in ("groq", "qwen"):
+    if provider == "qwen": return ask_qwen(model, key, text)
+    if provider == "groq":
         r = http("https://api.groq.com/openai/v1/chat/completions",
                  {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
-                  **({"max_completion_tokens": 2000, "reasoning_effort": "medium"} if provider == "groq" else
-                     {"max_completion_tokens": 2500, "reasoning_effort": "medium", "reasoning_format": "hidden"})}, {"Authorization": "Bearer " + key})
+                  "max_completion_tokens": 2000, "reasoning_effort": "medium"}, {"Authorization": "Bearer " + key})
         u = r.get("usage", {})
         return r["choices"][0]["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
     r = http("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
