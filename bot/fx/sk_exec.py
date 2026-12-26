@@ -67,9 +67,11 @@ def main():
                 R_ord = {o["id"]: o for o in ro.get("data") or []}; R_deal = {x["id"]: x for x in rd.get("data") or []}; free = mg.get("free_margin") or 0
                 pend = {str(p["id"]): p for p in T["pend"]}; opn = {str(p["id"]): p for p in T["open"]}; cls = {str(x["id"]): x for x in T["closed"][-300:]}
                 n_real = sum(1 for m in MT.values() if m.get("state") in ("pending", "open"))
+                mode = fx_sched.close_mode()
+                if mode and live_ok(): F.close_before_break(call, acc, R_ord, R_deal, mode, S.setdefault("brk", {}), log)
                 if live_ok():
                     for k, p in pend.items():                                              # 1. новые виртуальные заявки -> брокеру
-                        if k in MT or n_real >= MAXN or free < 3.0: continue
+                        if k in MT or n_real >= MAXN or free < 3.0 or fx_sched.rollover(True): continue
                         MT[k] = place(acc, tf, p)
                         if MT[k]["state"] == "pending": n_real += 1
                     known = {mm.get("real_deal") for mm in MT.values() if mm.get("real_deal")}
