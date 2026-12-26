@@ -29,6 +29,7 @@ def db():
 def main():
     tok = open(TOKF).read().strip(); con = db(); quiet = [False]; last_fresh = [time.time()]; acc = None; cur = {}; seen = {}; gap = GAP; n_ok = 0; t_clean = 0; t_log = 0
     while True:
+        if fx_sched.closed_by_schedule(): time.sleep(60); continue    # WK1226b: rynok zakryt - brokera ne oprashivaem
         try:
             if acc is None:
                 L = api("/api/v1/accounts", tok)["data"]; acc = [a["id"] for a in L if a.get("name", "").startswith(ACC)][0]; log("fx-quotes: счёт найден, пар %d" % len(PAIRS))
