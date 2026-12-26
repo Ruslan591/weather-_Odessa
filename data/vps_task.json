@@ -1,1 +1,1 @@
-{"task_id": "wk-1798267041514", "cmd": "{ cd /opt/trading-bot/fx; sed -n 805,835p chan_orders.py; grep -nE \"propose\\(|cancelled|def save|def load|flock|lock\" chan_orders.py | head -40; grep -nE \"def api_action|cancel\" pos.py | head -20; grep -n -A12 \"def flatten\" sk_engine.py | head -3 ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
+{"task_id": "wk-1798267087068", "cmd": "{ cd /opt/trading-bot/fx; sed -n 978,1012p chan_orders.py; grep -n -A6 \"def manual_order_j\" chan_orders.py ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
