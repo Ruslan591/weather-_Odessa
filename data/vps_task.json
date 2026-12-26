@@ -1,1 +1,1 @@
-{"task_id": "claude-1798284417", "cmd": "(cd /opt/weather-pipeline/repo; git fetch -q origin main; cd /opt/weather-tg; git -C /opt/weather-pipeline/repo show FETCH_HEAD:scripts/weather_tg_short.py > weather_tg_short.py; md5sum weather_tg_short.py; nohup timeout 500 python3 weather_tg_short.py --send > /tmp/short.log 2>&1 &) 2>&1 ", "timeout": 120}
+{"task_id": "claude-1798284571", "cmd": "(cat /tmp/short.log | tail -12; pgrep -af 'python3 weather_tg_short' | grep -v pgrep | head -2) 2>&1 ", "timeout": 120}
