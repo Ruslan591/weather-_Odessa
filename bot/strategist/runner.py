@@ -6,11 +6,11 @@ sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trad
 import strategist as S
 import fx_exec as F
 
-ACCS = {"groq": "92234291", "gemini": "92234294"}
+ACCS = {"groq": "92234291", "gemini": "92234294", "gemini2": "92234292"}
 # every Gemini participant has its own model and account; the older flash models are a shared backup
 BACKUP = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash"]
 CHAIN = {"gemini": ["gemini-helium"] + BACKUP, "gemini2": ["gemini-4-hydrogen"] + BACKUP}
-PAPER = ["gemini2"]      # no broker account: paper crypto only
+PAPER = []      # participants without a broker account (paper crypto only)
 
 
 def is_gem(prov): return prov.startswith("gemini")
