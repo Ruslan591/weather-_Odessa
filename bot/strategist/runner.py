@@ -8,9 +8,9 @@ import fx_exec as F
 
 ACCS = {"groq": "92234291", "gemini": "92234294"}
 # every Gemini participant has its own model and account; the older flash models are a shared backup
-BACKUP = ["gemini-3.6-flash", "gemini-3.5-flash"]
-CHAIN = {"gemini": ["gemini-helium"] + BACKUP, "gemini2": ["gemini-4-hydrogen"] + BACKUP, "gemini3": ["gemini-3.8-flash"] + BACKUP}
-PAPER = ["gemini2", "gemini3"]      # no broker account: paper crypto only
+BACKUP = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash"]
+CHAIN = {"gemini": ["gemini-helium"] + BACKUP, "gemini2": ["gemini-4-hydrogen"] + BACKUP}
+PAPER = ["gemini2"]      # no broker account: paper crypto only
 
 
 def is_gem(prov): return prov.startswith("gemini")
@@ -257,13 +257,13 @@ def ask_batch(db, keys, market, prov, syms):
             text += "\nOPEN TRADE to manage: %s filled at %s, stop %s, take %s. Idea: %s" % held
         parts.append("=== %s ===\n%s" % (sym, text + memo(db, prov, market, sym))); want.append(sym)
     if not want: return
-    ver, _, rules = lessons(db, prov)
+    ver, _, rules = lessons(db, book(prov, market))
     keep = S.SYSTEM
     try:
         S.SYSTEM = (keep + "\n\nYou get several symbols at once. Judge each one separately. For a symbol with an OPEN TRADE decide instead: "
                     "action hold|update|close with stop, take, reason (the stop may only move in the direction of profit). " + STOP_RULES + " "
                     "Reply with ONE JSON object {\"results\":[{\"symbol\":\"...\", ...fields...}]} with one item per symbol.")
-        sent = "\n\n".join(parts) + "\n" + rules_text(db, prov)
+        sent = "\n\n".join(parts) + "\n" + rules_text(db, prov, market)
         model, raw, ti, to = ask_one(prov, keys, sent)
         if ver: model += "/v%d" % ver
         for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
@@ -321,6 +321,11 @@ keep only conclusions supported by several trades. Do not discuss position size.
 Write every rule in Russian, as a complete sentence of at most 300 characters. The key "lessons" stays in English."""
 
 
+def book(prov, market, orders=False):
+    """Lessons are kept per model and per market: forex and crypto conclusions never mix."""
+    return "%s@%s%s" % (prov, market, ":orders" if orders else "")
+
+
 def lessons(db, prov):
     return db.execute("select ver, upto, text from lessons where prov=? order by ver desc limit 1", (prov,)).fetchone() or (0, 0, "")
 
@@ -334,9 +339,9 @@ Write every rule in Russian, as a complete sentence of at most 300 characters. T
 AFTER = 86400          # an unfilled order is judged a day after it was removed
 
 
-def rules_text(db, prov):
+def rules_text(db, prov, market):
     out = ""
-    for key, title in ((prov, "past trades"), (prov + ":orders", "unfilled orders")):
+    for key, title in ((book(prov, market), "past trades"), (book(prov, market, True), "unfilled orders")):
         ver, _, rules = lessons(db, key)
         if ver: out += "\nYour own rules from your %s:\n%s" % (title, rules)
     return out
@@ -376,12 +381,12 @@ def order_story(db, sid):
 
 
 def review_unfilled(db, keys, size=10):
-    for prov in provs("crypto"):
-        key = prov + ":orders"
+    for market, prov in [(m, p) for m in ("forex", "crypto") for p in provs(m)]:
+        key = book(prov, market, True)
         ver, upto, old = lessons(db, key)
-        ids = [r[0] for r in db.execute("""select sid from trades where prov=? and state='canceled' and typ!='market' and fill is null
+        ids = [r[0] for r in db.execute("""select sid from trades where prov=? and market=? and state='canceled' and typ!='market' and fill is null
             and t_out is not null and t_out<=? and (err='модель сняла заявку' or (err is null and t_out>=expire-60))
-            order by t_out, sid""", (prov, int(time.time()) - AFTER))]
+            order by t_out, sid""", (prov, market, int(time.time()) - AFTER))]
         if len(ids) < upto + size: continue
         keep = S.SYSTEM
         try:
@@ -418,9 +423,10 @@ def trade_story(db, sid):
 
 
 def review(db, keys):
-    for prov in provs("crypto"):
-        ver, upto, old = lessons(db, prov)
-        closed = [r[0] for r in db.execute("select sid from trades where prov=? and state='closed' order by t_out, sid", (prov,))]
+    for market, prov in [(m, p) for m in ("forex", "crypto") for p in provs(m)]:
+        key = book(prov, market)
+        ver, upto, old = lessons(db, key)
+        closed = [r[0] for r in db.execute("select sid from trades where prov=? and market=? and state='closed' order by t_out, sid", (prov, market))]
         if len(closed) < upto + 10: continue
         keep = S.SYSTEM
         try:
@@ -428,8 +434,8 @@ def review(db, keys):
             S.SYSTEM = REVIEW
             model, raw, ti, to = ask(prov, keys, text)
             rules = [str(x)[:600] for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["lessons"]][:5]
-            db.execute("insert into lessons values(?,?,?,?,?,?)", (prov, ver + 1, upto + 10, int(time.time()), model, "\n".join("- " + x for x in rules)))
-            db.commit(); log("lessons", prov, "v%d" % (ver + 1), rules)
+            db.execute("insert into lessons values(?,?,?,?,?,?)", (key, ver + 1, upto + 10, int(time.time()), model, "\n".join("- " + x for x in rules)))
+            db.commit(); log("lessons", key, "v%d" % (ver + 1), rules)
         except Exception as e:
             log("review error", prov, str(e)[:200])
         finally:
@@ -552,8 +558,8 @@ def review_orders(db, market, keys, price_of):
         for prov in provs(market):
             mine = [d for d in due if d[0][1] == prov]
             if not mine: continue
-            ver, _, rules = lessons(db, prov)
-            extra = "\n" + rules_text(db, prov)
+            ver, _, rules = lessons(db, book(prov, market))
+            extra = "\n" + rules_text(db, prov, market)
             sfx = "/v%d" % ver if ver else ""
             try:
                 if is_gem(prov):              # one request for all Gemini orders: 20 requests a day per model
@@ -663,8 +669,8 @@ def cycle(db):
         for prov in busy:
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
-                ver, _, rules = lessons(db, prov)
-                sent = text + memo(db, prov, market, sym) + rules_text(db, prov)
+                ver, _, rules = lessons(db, book(prov, market))
+                sent = text + memo(db, prov, market, sym) + rules_text(db, prov, market)
                 model, raw, ti, to = ask(prov, keys, sent)
                 if ver and not is_gem(prov): model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
