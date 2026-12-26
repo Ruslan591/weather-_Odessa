@@ -1932,13 +1932,13 @@ def tiktok_layout():
     TEXT_BOT, TX1, CHIP_W, CHIP_GAP = 1640, W - 180, 415, 16
 
 
-def spawn_tiktok(shown, spoken, data, mp3, durs, title, log=print):
+def spawn_tiktok(shown, spoken, data, mp3, durs, title, log=print, kind="", draft=False):
     """Второй вариант ролика (для TikTok) отдельным процессом, чтобы не задерживать выпуск и тревоги. Уходит в служебный канал."""
     import pickle
     import time
     jf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiktok_job_%d.pkl" % int(time.time() * 1000))
     with open(jf, "wb") as f_:
-        pickle.dump({"shown": shown, "spoken": spoken, "data": data, "mp3": mp3, "durs": durs, "title": title}, f_)
+        pickle.dump({"shown": shown, "spoken": spoken, "data": data, "mp3": mp3, "durs": durs, "title": title, "kind": kind, "draft": draft}, f_)
     lg = open(os.path.join(os.path.dirname(jf), "video_job.log"), "a")
     subprocess.Popen([sys.executable, os.path.abspath(__file__), "--tiktok-job", jf], stdout=lg, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
     log("видео: вариант для TikTok отдан фоновому процессу")
@@ -1969,6 +1969,14 @@ def tiktok_job(path):
         t_ = job["title"]
         ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=sum(job["durs"]))
         ch.log("видео TikTok: %s, отправлено: %s" % (t_, ok))
+        draft = bool(job.get("draft"))
+        if draft or env.get("BUFFER_AUTO", "").lower() == "true":   # автопубликация через Buffer
+            try:
+                import weather_tg_buffer as buf
+                pid = buf.publish(env, out, buf.caption(t_, job.get("kind", "")), draft=draft)
+                ch.log("Buffer: %s %s (%s)" % ("черновик" if draft else "пост", pid, t_))
+            except Exception as e:
+                ch.log("Buffer: сбой %s: %s" % (type(e).__name__, str(e)[:200]))
         return 0 if ok is True else 3
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
@@ -2902,7 +2910,7 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
         log("видео: %s, %s %s, %d КБ, %.0f с, отправлено: %s" % (title, engine, voice, os.path.getsize(out) // 1024, time.time() - t0, ok))
         if ok is True and chat is None and kind in TIKTOK_KINDS and env.get("TIKTOK_COPY", "true").lower() != "false":   # только боевые выпуски
             try:
-                spawn_tiktok(shown, spoken, data, mp3, durs, title, log)
+                spawn_tiktok(shown, spoken, data, mp3, durs, title, log, kind=kind)
             except Exception as e:
                 log("видео: вариант для TikTok не запущен: %s" % str(e)[:100])
         return ok is True
