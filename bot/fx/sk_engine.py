@@ -119,15 +119,18 @@ def manage_bar(S, T, C, sym, tf, t, o, h, l, c, k):
         if p["bars"] >= C["hold_bars"]: close_pos(S, T, p, float(c[k]), t[k] + tm, "время", C)
 
 
-def flatten(S, C, now):
-    """Перед выходными (окно fx_sched.flatten_window) закрываем виртуальные позиции, которые в плюсе после спреда; sk_exec закроет и брокерские."""
+def flatten(S, C, now, mode):
+    """fx_sched.close_mode: снимаем виртуальные заявки и закрываем позиции ("all" - все, "profit" - в плюсе после спреда); sk_exec делает то же у брокера."""
     ch = False
     for tf, T in S["tfs"].items():
+        if T["pend"]: T["pend"].clear(); ch = True
         for p in list(T["open"]):
             try: px = float(mod.pos.price(p["sym"] + "USDT"))
             except Exception: continue
             sd = p["dir"]; pip = sk.pip_of(p["sym"]); spr = (C["spr_maj"] if p["sym"] in MAJ else C["spr_oth"]) * pip
-            if (px - p["fp"]) * sd > spr: close_pos(S, T, p, px, now, "выходные: в плюсе", C); ch = True; print("flatten", tf, p["id"], p["sym"], px, flush=True)
+            win = (px - p["fp"]) * sd > spr
+            if mode == "profit" and not win: continue
+            close_pos(S, T, p, px, now, "перед перерывом: в плюсе" if win else "перед перерывом: всё", C); ch = True; print("flatten", mode, tf, p["id"], p["sym"], px, flush=True)
     return ch
 
 
@@ -155,7 +158,9 @@ def step(S, C0, tf, sym, now):
     except Exception as e: print("signals", sym, tf, repr(e)); sgs = []
     for sg in sgs:
         if sg["key"] in T["seen"]: continue
-        T["seen"][sg["key"]] = int(t[i]); T["signals"] += 1; S["seq"] += 1
+        T["seen"][sg["key"]] = int(t[i])
+        if fx_sched.rollover(True, now / 1000.0): continue      # перед ролловером новые заявки не ставим
+        T["signals"] += 1; S["seq"] += 1
         T["pend"].append({"id": S["seq"], "key": sg["key"], "sym": sym, "sc": sg["sc"], "dir": sg["dir"], "entry": sg["entry"], "stop": sg["stop"], "tp": (sg["entry"] + sg["dir"] * C["tp_r"] * abs(sg["entry"] - sg["stop"])) if abs(C["tp_r"] - 2.0) > 1e-9 else sg["tp"], "tgt": sg["tgt"], "atr": sg["atr"],
                           "t_sig": int(t[i]), "t_ev": sg["t_ev"], "lvl": sg["lvl"], "draw": sg["draw"], "status": "pend"})
     if len(T["seen"]) > 3000:
@@ -173,7 +178,8 @@ def run():
                 try: ch = step(S, C, tf, sym, now) or ch
                 except Exception as e: print("step", tf, sym, repr(e)[:120], flush=True)
         try:
-            if fx_sched.flatten_window(now / 1000.0): ch = flatten(S, C, now) or ch
+            mode = fx_sched.close_mode(now / 1000.0)
+            if mode: ch = flatten(S, C, now, mode) or ch
         except Exception as e: print("flatten err", repr(e)[:150], flush=True)
         if ch: save(S)
         time.sleep(10)
