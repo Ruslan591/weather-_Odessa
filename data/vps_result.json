@@ -1,7 +1,7 @@
 {
-  "task_id": "ms17983061797",
+  "task_id": "ms17983062377",
   "returncode": 0,
-  "stdout": "active\nactive\nDec 26 17:30:02 weather-odessa-vps systemd[1]: Stopping strategist.service - model strategist strategist...\nDec 26 17:30:02 weather-odessa-vps systemd[1]: strategist.service: Deactivated successfully.\nDec 26 17:30:02 weather-odessa-vps systemd[1]: Stopped strategist.service - model strategist strategist.\nDec 26 17:30:02 weather-odessa-vps systemd[1]: strategist.service: Consumed 2.964s CPU time, 13.9M memory peak, 0B memory swap peak.\nDec 26 17:30:02 weather-odessa-vps systemd[1]: Started strategist.service - model strategist strategist.\n\n12-26 17:30:24 model error qwen/qwen3.8-27b: HTTP Error 429: Too Many Requests Request too large for model `qwen/qwen3.8-27b` in organization `org_01mah1wv0je0ardedrqfxm\n 9, in error\n    return self._call_chain(*args)\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/urllib/request.py\", line 492, in _call_chain\n    result = func(*args)\n             ^^^^^^^^^^^\n  File \"/usr/lib/python3.12/urllib/request.py\", line 639, in http_error_default\n    raise HTTPError(req.full_url, code, msg, hdrs, fp)\nurllib.error.HTTPError: HTTP Error 429: Too Many Requests\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/opt/trading-bot/strategist/runner.py\", line 308, in ask_one\n    if i == len(models) - 1: raise RuntimeError(\" | \".join(errs))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: qwen/qwen3.8-27b: HTTP Error 429: Too Many Requests Request too large for model `qwen/qwen3.8-27b` in organization `org_01mah1wv0je0ardedrqfxm\n\n",
+  "stdout": "('crypto', 'ADA') chars 4308\n3382 2500\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-26T17:30:24Z"
+  "completed_at_utc": "2026-12-26T17:31:08Z"
 }
