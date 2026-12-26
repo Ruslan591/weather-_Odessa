@@ -39,6 +39,23 @@ def jsave(p, d):
 def rnd(x, tick): return round(round(x / tick) * tick, 8)
 
 
+def close_before_break(call, acc, R_ord, R_deal, mode, marks, log):
+    """Перед ролловером/ранним закрытием: снять все заявки счёта; закрыть все сделки ("all") или плюсовые по котировке брокера ("profit")."""
+    def due(k):
+        if time.time() - marks.get(k, 0) < 60: return False
+        marks[k] = time.time(); return True
+    for oid in list(R_ord):
+        if due(oid): st, _ = call("DELETE", "/api/v1/accounts/%s/orders/%s" % (acc, oid)); log("перед перерывом: снята заявка %s: %s" % (oid, st))
+    for did, x in list(R_deal.items()):
+        if x.get("status") != "open" or not due(did): continue
+        if mode == "profit":
+            st, q = call("GET", "/api/v1/accounts/%s/instruments/%s/quote" % (acc, x["ticker"])); q = (q.get("data") if isinstance(q, dict) else None) or {}
+            if st != 200 or not q.get("bid_price") or not q.get("ask_price"): continue
+            sd = 1 if x.get("side") == "buy" else -1; px = float(q["bid_price"] if sd > 0 else q["ask_price"])
+            if sd * (px - float(x["open_price"])) <= 0: continue
+        st, _ = call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, did)); log("перед перерывом (%s): сделка %s %s, закрытие: %s" % (mode, did, x.get("ticker"), st))
+
+
 def main():
     api = Api(); st, d = api.call("GET", "/api/v1/accounts"); A = [a for a in (d.get("data") if isinstance(d, dict) else []) or [] if a.get("name", "").startswith(ACC) and a.get("type") == "demo"]
     if not A: log("демо-счёт %s не найден: выход" % ACC); sys.exit(1)
@@ -92,11 +109,13 @@ def main():
                 if m_.get("real_order") in R_ord: m_.pop("miss_t", None); continue
                 m_.setdefault("miss_t", time.time())
                 if time.time() - m_["miss_t"] > 60 and k_ not in P_ids and OST.get(k_) != "pending": m_["state"] = "gone"; log("FIX: pending %s -> gone (net ordera i bumazhnoj pozicii)" % k_)
+            mode_ = fx_sched.close_mode()
+            if mode_ and live_ok(): close_before_break(api.call, acc, R_ord, R_deal, mode_, S.setdefault("brk", {}), log)
             n_real = sum(1 for m in M.values() if m.get("state") in ("pending", "open"))
             for o in orders_p:                                                    # 1. новые бумажные ордера -> лимитные ордера брокера
                 k = str(o["id"]); m = M.get(k)
                 if o.get("status") == "pending" and not m:
-                    if n_real >= MAXN or free < 2.6: continue
+                    if n_real >= MAXN or free < 2.6 or fx_sched.rollover(True): continue
                     t = o["sym"].replace("USDT", ""); sp = inst(t); side = "buy" if o["side"] == "long" else "sell"
                     form = {"ticker": t, "side": side, "type": "limit", "volume": int(sp["vol"]), "price": rnd(o["price"], sp["tick"]), "stop_loss": rnd(o["stop"], sp["tick"]), "take_profit": rnd(o["tp"], sp["tick"]), "expiration": int(o["expire_t"] / 1000)}
                     try:
@@ -139,14 +158,6 @@ def main():
                     sp = inst(rd_["ticker"])
                     try: own_manage(p, m, rd_, sp)
                     except Exception as e: log("ошибка own_manage: %s" % str(e)[:160])
-                    try:       # перед выходными: сделку брокера в плюсе закрываем по рынку
-                        if fx_sched.flatten_window() and rd_.get("status") == "open" and live_ok() and time.time() - m.get("flat_t", 0) > 20:
-                            m["flat_t"] = time.time(); sd_ = 1 if rd_.get("side") == "buy" else -1
-                            stq, qq = api.call("GET", "/api/v1/accounts/%s/instruments/%s/quote" % (acc, rd_["ticker"])); qq = (qq.get("data") if isinstance(qq, dict) else None) or {}
-                            if stq == 200 and qq.get("bid_price") and qq.get("ask_price"):
-                                px_ = float(qq["bid_price"]) if sd_ > 0 else float(qq["ask_price"])
-                                if sd_ * (px_ - float(rd_["open_price"])) > 0: stp, _ = api.call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("выходные: сделка брокера %s в плюсе (%s -> %s), закрыта: %s" % (m["real_deal"], rd_["open_price"], px_, stp))
-                    except Exception as e: log("ошибка flatten: %s" % str(e)[:160])
                     if COPY_PAPER and p.get("status") == "open":
                         ns, nt = rnd(p["stop"], sp["tick"]), rnd(p["tp"], sp["tick"])
                         if rd_.get("status") == "open" and (abs(ns - m["sent_stop"]) >= sp["tick"] or abs(nt - m["sent_tp"]) >= sp["tick"]) and live_ok():
