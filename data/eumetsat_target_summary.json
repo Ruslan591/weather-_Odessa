@@ -1,42 +1,37 @@
 {
-  "timestamp": "2026-12-26T07:47:30Z",
-  "status": "suppressed_known_false_positive",
-  "cloud_forecast_timestamp": "2026-12-26T07:15:00.000Z",
-  "suppressed_target": {
-    "signature": "180_-90",
-    "area_km2": 77.4,
-    "distance_km": 200.9,
-    "bearing_deg": 117.0,
-    "compass": "ЮВ",
-    "not_confirmed_streak": 5,
-    "total_not_confirmed": 21,
-    "excluded_since": "2026-12-26T03:48:04Z"
-  },
+  "timestamp": "2026-12-26T07:53:28Z",
+  "status": "ok",
+  "cloud_forecast_timestamp": "2026-12-26T07:30:00.000Z",
+  "target_id": 1,
+  "target_area_km2": 68.0,
+  "target_distance_km": 301.2,
+  "target_bearing_deg": 29.0,
+  "target_compass": "СВ",
   "system": {
     "target_id": 0,
-    "area_km2": 196356.5,
+    "area_km2": 203196.1,
     "distance_km": 1.6,
     "bearing_deg": 64.0,
     "compass": "СВ",
-    "elongation_aspect_ratio": 1.49,
+    "elongation_aspect_ratio": 1.44,
     "elongation_axis_deg": 177.0,
     "elongation_axis_compass": "Ю-С",
     "frontlike": false,
     "window_spanning": true,
     "phase_label": "плотная водяная",
-    "cloud_fraction": 0.964,
+    "cloud_fraction": 0.96,
     "has_precip": false,
     "has_lightning": false
   },
   "local_candidates": [
     {
       "target_id": 1,
-      "area_km2": 77.4,
-      "distance_km": 200.9,
-      "bearing_deg": 117.0,
-      "compass": "ЮВ",
-      "elongation_aspect_ratio": 1.99,
-      "elongation_axis_deg": 52.0,
+      "area_km2": 68.0,
+      "distance_km": 301.2,
+      "bearing_deg": 29.0,
+      "compass": "СВ",
+      "elongation_aspect_ratio": 2.09,
+      "elongation_axis_deg": 60.0,
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "phase_label": null,
@@ -51,11 +46,11 @@
   "system_candidates": [
     {
       "target_id": 0,
-      "area_km2": 196356.5,
+      "area_km2": 203196.1,
       "distance_km": 1.6,
       "bearing_deg": 64.0,
       "compass": "СВ",
-      "elongation_aspect_ratio": 1.49,
+      "elongation_aspect_ratio": 1.44,
       "elongation_axis_deg": 177.0,
       "elongation_axis_compass": "Ю-С",
       "frontlike": false,
@@ -69,6 +64,35 @@
     }
   ],
   "system_suppressed_count": 0,
-  "verdict": "Известный шумовой объект в 201км ЮВ (~77км²) — подавлено (не подтверждался 5 раз подряд). Отдельно: система синоптического масштаба (196356км²) в 2км СВ (площадь/форма ненадёжны — объект упирается в границы окна обзора, плотная водяная).",
-  "frontal_tracks": []
+  "frontal_tracks": [],
+  "existence": {
+    "modules": {
+      "ir_motion": {
+        "confirmed": false,
+        "timestamp": "2026-12-26T07:30:00.000Z"
+      },
+      "geocolour_motion": {
+        "confirmed": true,
+        "timestamp": "2026-12-26T07:30:00.000Z"
+      },
+      "cloud_phase_type": {
+        "confirmed": null,
+        "timestamp": "2026-12-26T07:52:27Z"
+      }
+    },
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 1,
+    "consensus": "disputed"
+  },
+  "phenomena": {
+    "precip_forecast": {
+      "confirmed": null,
+      "timestamp": "2026-12-26T07:42:05Z"
+    },
+    "lightning_forecast": {
+      "confirmed": false,
+      "timestamp": "2026-12-26T07:53:02Z"
+    }
+  },
+  "verdict": "Цель в 301км СВ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (203196км²) в 2км СВ (площадь/форма ненадёжны — объект упирается в границы окна обзора, плотная водяная)."
 }
