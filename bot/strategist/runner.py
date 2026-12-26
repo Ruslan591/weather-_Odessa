@@ -6,7 +6,7 @@ sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trad
 import strategist as S
 import fx_exec as F
 
-ACCS = {"groq": "92234291", "gemini": "92234294", "gemini2": "92234292"}
+ACCS = {"groq": "92234291", "gemini": "92234294", "gemini2": "92234292", "qwen": "92234293"}
 # every Gemini participant has its own model and account; the older flash models are a shared backup
 BACKUP = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash"]
 CHAIN = {"gemini": ["gemini-helium"] + BACKUP, "gemini2": ["gemini-4-hydrogen"] + BACKUP}
@@ -14,6 +14,9 @@ PAPER = []      # participants without a broker account (paper crypto only)
 
 
 def is_gem(prov): return prov.startswith("gemini")
+
+
+GROQ = {"groq": S.MODELS[0][1], "qwen": "qwen/qwen3.8-27b"}      # Groq limits are counted per model
 
 
 def provs(market): return list(ACCS) + (PAPER if market == "crypto" else [])
@@ -288,13 +291,13 @@ def quota_reset(now=None):
 
 
 def ask_one(prov, keys, text):
-    models = CHAIN[prov] if is_gem(prov) else [S.MODELS[0][1]]
+    models = CHAIN[prov] if is_gem(prov) else [GROQ[prov]]
     models = [m for m in models if time.time() >= BLOCKED.get(m, 0)]
     if not models: raise RuntimeError("daily quota is used up on all models")
     errs = []
     for i, m in enumerate(models):
         try:
-            return (m,) + S.ask(prov, m, keys[("gemini" if is_gem(prov) else prov).upper() + "_API_KEY"], text)
+            return (m,) + S.ask(prov, m, keys["GEMINI_API_KEY" if is_gem(prov) else "GROQ_API_KEY"], text)
         except Exception as e:
             body = e.read().decode("utf-8", "replace") if hasattr(e, "read") else ""
             q = re.findall(r'"quotaId": *"([^"]+)"|"message": *"([^"]{0,90})', body)
@@ -462,7 +465,7 @@ def manage(db, prov, market, sym, text, price, keys):
         try:
             model, raw = ask(prov, keys, text + memo(db, prov, market, sym) + tail)[:2]
         except Exception as e:
-            if prov != "groq" or "429" not in str(e): raise
+            if prov not in GROQ or "429" not in str(e): raise
             full = dict(S.BARS)
             try:
                 S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0]
@@ -625,7 +628,7 @@ def hourly(db, every=None):
         manage(db, prov, market, sym, text, price, keys)
         CUR[0] = None
         sync(db)
-        if prov == "groq" and n < len(due) - 1: time.sleep(30)
+        if prov in GROQ and n < len(due) - 1: time.sleep(30)
 
 
 def cycle(db):
