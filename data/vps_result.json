@@ -1,7 +1,7 @@
 {
-  "task_id": "ms17983042191",
-  "returncode": 0,
-  "stdout": "cfg {\n \"tf_exit\": {\n  \"5m\": {\n   \"tp_r\": 3.0,\n   \"be_r\": 0.75,\n   \"lock_r\": 0.5,\n   \"trail_atr\": 0.0\n  }\n }\n}\nactive\nactive\nactive\n\ntfs ['4h']\n265:    st = {\"t\": \"state\", \"sk\": sk_cards(), \"skf\": sk_feed(), \"acc\": s.get(\"account\"), \"open\": [dict({k: p.get(k) for k in OPEN_F}, ch=CHANS.get(p.get(\"order_id\")), ev=_real_ev(p)) for p in (s.get(\"open\") or [])], \"pend\": pend, \"watch\": watch,\n461:# ---------- SK: тени стратегии пользователя (sk_state.json пишет sk-engine-fx) ----------\n462:SKF = os.path.join(os.environ.get(\"POS_DIR\", \"/opt/trading-bot/positions_fx\"), \"sk_state.json\"); _SKC = [None, None]\n477:    try: return json.load(open(os.path.join(os.path.dirname(SKF), \"sk_exec_view.json\")))\n\nEnvironment=PYTHONUNBUFFERED=1\nEnvironment=SKC_DIR=/opt/trading-bot/skc/data\nExecStart=/opt/trading-bot/venv/bin/python /opt/trading-bot/skc/skc_engine.py\n\n",
+  "task_id": "ms17983042447",
+  "returncode": 1,
+  "stdout": "/opt/trading-bot/skc/data/skc_trades.json 173582 ['t', 'items']\n/opt/trading-bot/skc/data/skc_card.json 7371 ['bal', 'pnl', 'taken', 'closed', 'wins', 'open', 'skipped', 'skip_rule', 'skip_slots', 'maxc']\nTraceback (most recent call last):\n  File \"<stdin>\", line 7, in <module>\nTypeError: object of type 'int' has no len()\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-26T16:57:12Z"
+  "completed_at_utc": "2026-12-26T16:58:02Z"
 }
