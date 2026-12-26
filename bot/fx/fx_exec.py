@@ -6,6 +6,7 @@
 ордер на брокера уходит только в формате form-urlencoded (JSON даёт 400 с пустым телом, но ордер всё равно проходит); после любой ошибки POST сначала сверяем список ордеров и усыновляем найденный, слепых повторов нет.
 Состояние: exec_state.json (связь бумажный ордер -> ордер/сделка брокера, журнал сверки exec_ledger.json). Токен в логи не попадает."""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fx_sched
 HERE = os.path.dirname(os.path.abspath(__file__)); E = os.environ.get
 D = E("POS_DIR", "/opt/trading-bot/positions_fx"); TOKF = E("FX_TOKEN_FILE", os.path.join(HERE, "rst_token.txt")); ACC = E("FX_ACC", "92233851")
 MODE = E("FX_EXEC_MODE", "dry"); MAXN = int(E("FX_EXEC_MAX", "3")); CLOSE_BY_PAPER = E("FX_CLOSE_BY_PAPER", "0") == "1"; COPY_PAPER = E("FX_COPY_PAPER_STOP", "0") == "1"; BASE = "https://api.stockstrader.com"; ST = os.path.join(D, "exec_state.json"); LED = os.path.join(D, "exec_ledger.json")
@@ -78,11 +79,19 @@ def main():
         if stp == 200: b["stop"] = m["sent_stop"] = ns
 
     while True:
+        if fx_sched.closed_by_schedule(): time.sleep(60); continue    # WK1226: rynok zakryt - k brokeru ne obrashchaemsya
         try:
             orders_p = jload(os.path.join(D, "orders.json"), []); pos_p = jload(os.path.join(D, "positions.json"), [])
             st1, ro = api.call("GET", "/api/v1/accounts/%s/orders" % acc); st2, rd = api.call("GET", "/api/v1/accounts/%s/deals" % acc); st3, ra = api.call("GET", "/api/v1/accounts/%s" % acc)
             if st1 != 200 or st2 != 200: log("API чтение %s/%s: пропуск цикла" % (st1, st2)); time.sleep(10); continue
             R_ord = {o["id"]: o for o in ro.get("data") or []}; R_deal = {x["id"]: x for x in rd.get("data") or []}; free = ((ra.get("data") or {}).get("margin") or {}).get("free_margin", 0) if st3 == 200 else 0
+            OST = {str(o_.get("id")): o_.get("status") for o_ in orders_p}
+            P_ids = {str(p.get("order_id")) for p in pos_p}                      # FIX1216: zavisshie pending (ordera net u brokera, bumagi net) ne dolzhny zanimat slot
+            for k_, m_ in M.items():
+                if m_.get("state") != "pending": continue
+                if m_.get("real_order") in R_ord: m_.pop("miss_t", None); continue
+                m_.setdefault("miss_t", time.time())
+                if time.time() - m_["miss_t"] > 60 and k_ not in P_ids and OST.get(k_) != "pending": m_["state"] = "gone"; log("FIX: pending %s -> gone (net ordera i bumazhnoj pozicii)" % k_)
             n_real = sum(1 for m in M.values() if m.get("state") in ("pending", "open"))
             for o in orders_p:                                                    # 1. новые бумажные ордера -> лимитные ордера брокера
                 k = str(o["id"]); m = M.get(k)
@@ -90,9 +99,24 @@ def main():
                     if n_real >= MAXN or free < 2.6: continue
                     t = o["sym"].replace("USDT", ""); sp = inst(t); side = "buy" if o["side"] == "long" else "sell"
                     form = {"ticker": t, "side": side, "type": "limit", "volume": int(sp["vol"]), "price": rnd(o["price"], sp["tick"]), "stop_loss": rnd(o["stop"], sp["tick"]), "take_profit": rnd(o["tp"], sp["tick"]), "expiration": int(o["expire_t"] / 1000)}
+                    try:
+                        _sq = api.call("GET", "/api/v1/accounts/%s/instruments/%s/quote" % (acc, t))[1]; _q = (_sq.get("data") if isinstance(_sq, dict) else None) or {}
+                        _bid, _ask = float(_q.get("bid_price") or 0), float(_q.get("ask_price") or 0)
+                    except Exception: _bid = _ask = 0.0
+                    if _bid and _ask and live_ok():                                  # FIXQ1218: лимит на рынке/вплотную: сдвиг на мин. дистанцию или рынок (если не хуже плана)
+                        _pip = 0.01 if t.endswith("JPY") else 0.0001; _md = 0.5 * _pip + sp["tick"]; _px = form["price"]; _sl = form["stop_loss"]; _tpx = form["take_profit"]; _act = None
+                        if side == "sell":
+                            if _px <= _bid: _act = "mkt" if (_sl - _bid >= 2 * _pip and _bid - _tpx >= 2 * _pip) else "skip"
+                            elif _px - _bid < _md: form["price"] = rnd(_bid + _md, sp["tick"]); _act = "shift"
+                        else:
+                            if _px >= _ask: _act = "mkt" if (_ask - _sl >= 2 * _pip and _tpx - _ask >= 2 * _pip) else "skip"
+                            elif _ask - _px < _md: form["price"] = rnd(_ask - _md, sp["tick"]); _act = "shift"
+                        if _act: log("QUOTE-FIX %s %s %s bid %s ask %s plan %s -> %s %s" % (k, t, side, _bid, _ask, _px, _act, form["price"]))
+                        if _act == "skip": M[k] = {"state": "failed", "t": time.time(), "form": form, "err": "skip: market past stop or target"}; continue
+                        if _act == "mkt": form["type"] = "market"
                     if not live_ok(): log("DRY: поставил бы %s" % json.dumps(form)); M[k] = {"state": "dry", "t": time.time()}; continue
                     M[k] = {"state": "placing", "t": time.time(), "form": form}; jsave(ST, S)
-                    stp, r = api.call("POST", "/api/v1/accounts/%s/orders" % acc, form); rid = ((r.get("data") or {}).get("order_id")) if isinstance(r, dict) else None
+                    stp, r = api.call("POST", "/api/v1/accounts/%s/orders" % acc, {kk: vv for kk, vv in form.items() if not (form.get("type") == "market" and kk in ("price", "expiration"))}); rid = ((r.get("data") or {}).get("order_id")) if isinstance(r, dict) else None
                     if stp != 200 or not rid:                                      # ошибка: ордер мог пройти (так было с JSON); ищем среди активных
                         time.sleep(2); _, ro2 = api.call("GET", "/api/v1/accounts/%s/orders" % acc)
                         for x in (ro2.get("data") or []) if isinstance(ro2, dict) else []:
@@ -115,6 +139,14 @@ def main():
                     sp = inst(rd_["ticker"])
                     try: own_manage(p, m, rd_, sp)
                     except Exception as e: log("ошибка own_manage: %s" % str(e)[:160])
+                    try:       # перед выходными: сделку брокера в плюсе закрываем по рынку
+                        if fx_sched.flatten_window() and rd_.get("status") == "open" and live_ok() and time.time() - m.get("flat_t", 0) > 20:
+                            m["flat_t"] = time.time(); sd_ = 1 if rd_.get("side") == "buy" else -1
+                            stq, qq = api.call("GET", "/api/v1/accounts/%s/instruments/%s/quote" % (acc, rd_["ticker"])); qq = (qq.get("data") if isinstance(qq, dict) else None) or {}
+                            if stq == 200 and qq.get("bid_price") and qq.get("ask_price"):
+                                px_ = float(qq["bid_price"]) if sd_ > 0 else float(qq["ask_price"])
+                                if sd_ * (px_ - float(rd_["open_price"])) > 0: stp, _ = api.call("DELETE", "/api/v1/accounts/%s/deals/%s" % (acc, m["real_deal"])); log("выходные: сделка брокера %s в плюсе (%s -> %s), закрыта: %s" % (m["real_deal"], rd_["open_price"], px_, stp))
+                    except Exception as e: log("ошибка flatten: %s" % str(e)[:160])
                     if COPY_PAPER and p.get("status") == "open":
                         ns, nt = rnd(p["stop"], sp["tick"]), rnd(p["tp"], sp["tick"])
                         if rd_.get("status") == "open" and (abs(ns - m["sent_stop"]) >= sp["tick"] or abs(nt - m["sent_tp"]) >= sp["tick"]) and live_ok():
@@ -125,6 +157,15 @@ def main():
                     if rd_.get("status") == "closed" and p.get("status") != "open":
                         led.append({"paper_id": p["id"], "sym": p["sym"], "side": p["side"], "paper_in": p["entry"], "paper_out": p.get("exit"), "paper_pnl": p.get("pnl_usd"), "real_in": rd_.get("open_price"), "real_out": rd_.get("close_price"), "real_pnl": rd_.get("profit"), "reason": p.get("reason"), "t": int(time.time())})
                         m["state"] = "closed"; log("сверка #%s: бумага %s -> %s ($%s), брокер %s -> %s ($%s)" % (p["id"], round(p["entry"], 5), p.get("exit"), p.get("pnl_usd"), rd_.get("open_price"), rd_.get("close_price"), rd_.get("profit")))
+            if time.time() - S.get("orph_t", 0) > 60 and live_ok():                  # FIX1216: sdelki brokera bez bumazhnoj pary (bumaga ne voshla, brokera zadelo) -> v ledger
+                S["orph_t"] = time.time(); hf = max(1797326000, int(time.time()) - 3 * 86400)
+                sth, rh = api.call("GET", "/api/v1/accounts/%s/deals?history_from=%d&history_to=%d&limit=500" % (acc, hf, int(time.time()) + 60))
+                if sth == 200 and isinstance(rh, dict):
+                    known = {mm.get("real_deal") for mm in M.values() if mm.get("real_deal")}; orph = S.setdefault("orph", [])
+                    for x in sorted(rh.get("data") or [], key=lambda z: z.get("close_time") or 0):
+                        if x["id"] in known or x["id"] in orph or x.get("status") in ("open", "closing"): continue
+                        led.append({"paper_id": None, "sym": x["ticker"] + "USDT", "side": "long" if x.get("side") == "buy" else "short", "paper_in": None, "paper_out": None, "paper_pnl": None, "real_in": x.get("open_price"), "real_out": x.get("close_price"), "real_pnl": x.get("profit"), "reason": "broker_only", "t": int(x.get("close_time") or time.time()), "deal": x["id"], "dur_s": int((x.get("close_time") or 0) - (x.get("open_time") or 0))})
+                        orph.append(x["id"]); log("broker_only %s %s %s -> %s pnl %s" % (x["id"], x["ticker"], x.get("open_price"), x.get("close_price"), x.get("profit")))
             jsave(ST, S); jsave(LED, led[-500:])
         except Exception as e: log("ошибка цикла: %s" % str(e)[:200])
         time.sleep(5)
