@@ -260,6 +260,48 @@ def save_state(s):
         json.dump(s, f)
 
 
+def buffer_status(key=None):
+    """Проверка ключа Buffer и канала TikTok. Ключ нигде не печатается."""
+    import weather_tg_buffer as buf
+    key = key or buf._repo_key()
+    if not key:
+        return False, "ключа Buffer на сервере нет"
+    try:
+        org = buf._gql(key, "{ account { organizations { id } } }")["account"]["organizations"][0]["id"]
+        chans = buf._gql(key, "query($o: OrganizationId!) { channels(input: {organizationId: $o}) { name service isDisconnected } }", {"o": org})["channels"]
+    except Exception as e:
+        return False, "Buffer не принял ключ: %s" % str(e)[:150]
+    tt = ["%s (%s)" % (c["name"], "отключён" if c["isDisconnected"] else "подключён") for c in chans if c["service"] == "tiktok"]
+    return True, "ключ работает; TikTok: %s" % (", ".join(tt) or "канала нет")
+
+
+def save_buffer_key(key, path="/opt/weather-pipeline/repo/.env"):
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [l for l in f.read().splitlines() if not l.startswith("BUFFER_API_KEY=")]
+    except FileNotFoundError:
+        lines = []
+    tmp = path + ".bak_tmp"   # *.bak* в .gitignore
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines + ["BUFFER_API_KEY=" + key]) + "\n")
+    os.replace(tmp, path)
+
+
+def buffer_command(message_id, arg):
+    """/buffer — статус; /buffer КЛЮЧ — проверить, сохранить на сервере и стереть сообщение."""
+    note = ""
+    if arg and not tg("deleteMessage", chat_id=ADMIN, message_id=message_id).get("ok"):
+        note = "\nСообщение с ключом не удалось стереть, удали его вручную."
+    ok, text = buffer_status(arg or None)
+    if arg:
+        if ok:
+            save_buffer_key(arg)
+            text = "новый ключ сохранён, " + text
+        else:
+            text += " (прежний ключ не менялся)"
+    send("Buffer: " + html.escape(text) + note)
+
+
 def handle(u, state, last_press):
     cq = u.get("callback_query")
     if cq:
@@ -281,7 +323,10 @@ def handle(u, state, last_press):
     cp = u.get("channel_post") or u.get("message")
     if cp and str((cp.get("chat") or {}).get("id")) == str(ADMIN):
         t = (cp.get("text") or "").strip().lower()
-        if t.startswith(("/panel", "/menu", "/start")):
+        words = (cp.get("text") or "").split()
+        if words and words[0].lower().split("@")[0] == "/buffer":
+            buffer_command(cp.get("message_id"), words[1] if len(words) > 1 else "")
+        elif t.startswith(("/panel", "/menu", "/start")):
             post_panel(state)
             tg("deleteMessage", chat_id=ADMIN, message_id=cp.get("message_id"))
 
