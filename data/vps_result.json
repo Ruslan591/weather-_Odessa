@@ -1,7 +1,7 @@
 {
-  "task_id": "wk-1798266221157",
+  "task_id": "wk-1798266423638",
   "returncode": 0,
-  "stdout": "/opt/trading-bot/fx/fx_quotes.py ok\n/opt/trading-bot/strategist/runner.py ok\n/opt/trading-bot/strategist/runner.py ok\n/opt/trading-bot/strategist/runner.py ok\nactive\nactive\nactive\nactive\nAFTER\n1\n",
+  "stdout": "TOTAL 0\n\n\ndef spread_info(sym):\n    \"\"\"Current bid/ask and recorded spreads. Candles are mid prices, so the model needs this separately.\"\"\"\n    try:\n        if sym == \"US500\":\n            sys.path.insert(0, \"/opt/trading-bot/fx\")\n            import fx_exec\n            r = fx_exec.Api().call(\"GET\", \"/api/v1/accounts/92234291/instruments/US500/quote\")[1][\"data\"]\n            bid, ask, t = float(r[\"bid_price\"]), float(r[\"ask_price\"]), int(r[\"ask_bid_price_time\"])\n            hist = []\n        else:\n            c = sqlite3.connect(\"file:%s?mode=ro\" % QDB, uri=True, timeout=5)\n            t, bid, ask = c.execute(\"select t,bid,ask from last where sym=?\", (sym,)).fetchone()\n            hist = c.execute(\"select t,sp/n from bars where sym=? and n>0 and t>? order by t\", (sym, int(time.time()) - 14 * 86400)).fetchall()\n            c.close()\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-26T06:26:52Z"
+  "completed_at_utc": "2026-12-26T06:31:42Z"
 }
