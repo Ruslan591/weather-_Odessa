@@ -1,1 +1,1 @@
-{"task_id": "tt-1798327265", "cmd": "{ cd /opt/weather-tg; tail -n1 /tmp/fixm.log /tmp/fixt.log; ls -l fix1227_*.mp4; D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 fix1227_main.mp4); ffmpeg -v error -y -i fix1227_main.mp4 -vf fps=8/$D,scale=190:-1,tile=4x2 -frames:v 1 -q:v 12 /tmp/s.jpg; wc -c /tmp/s.jpg; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 100}
+{"task_id": "tt-1798327343", "cmd": "{ base64 -w0 /tmp/s.jpg; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
