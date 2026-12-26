@@ -13,7 +13,7 @@ TFMS = {"5m": 300000, "15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 720000
 P28 = "EURUSD GBPUSD AUDUSD NZDUSD USDJPY USDCAD USDCHF EURGBP EURJPY GBPJPY EURCHF EURAUD EURCAD EURNZD GBPCHF GBPAUD GBPCAD GBPNZD AUDJPY AUDCHF AUDCAD AUDNZD NZDJPY NZDCHF NZDCAD CADJPY CADCHF CHFJPY".split()
 MAJ = set("EURUSD GBPUSD AUDUSD NZDUSD USDJPY USDCAD USDCHF EURGBP EURJPY GBPJPY".split())
 USDV = {"USD": 1.0, "EUR": 1.07, "GBP": 1.27, "AUD": 0.64, "NZD": 0.58, "CAD": 0.72, "CHF": 1.10, "JPY": 1 / 162.0}
-DEF = {"tfs": ["5m", "15m", "30m", "1h", "2h", "4h"], "pairs_5m": list(mod.PAIRS0), "pairs": P28, "start": 100.0, "lev": 500, "be_r": 1.0, "lock_r": 0.7, "trail_atr": 1.5,
+DEF = {"tfs": ["4h"], "pairs_5m": list(mod.PAIRS0), "pairs": P28, "start": 100.0, "lev": 500, "be_r": 1.0, "lock_r": 0.7, "trail_atr": 1.5,
        "tp_r": 2.0, "hold_bars": 96, "spr_maj": 1.3, "spr_oth": 2.0, "lag_ms": 5000}
 
 
