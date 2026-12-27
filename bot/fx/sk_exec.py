@@ -30,7 +30,7 @@ def drain(call, S, M):
             st, r = call("GET", "/api/v1/accounts/%s/%s" % (acc, kind))
             if st != 200 or not isinstance(r, dict): break
             mine = {m.get(key) for m in live} - {None}
-            left += [(kind, x["id"]) for x in r.get("data") or [] if x["id"] in mine]
+            left += [(kind, x["id"]) for x in r.get("data") or [] if x["id"] in mine and x.get("status") not in ("closed", "canceled", "trade")]
         else:
             for kind, x in left: log("drain %s %s %s -> %s" % (tf, kind, x, call("DELETE", "/api/v1/accounts/%s/%s/%s" % (acc, kind, x))[0]))
             if not left: S["drained"].append(tf); log("drain %s: %s свободен" % (tf, acc))
