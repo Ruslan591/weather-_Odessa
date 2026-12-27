@@ -688,6 +688,25 @@ def ens_window(hours, now):
     return hours[idx: idx + 25]
 
 
+def obs_wet_hours(hours, sy, now, ahead_h=3):
+    """Копия часов: если метеостанция в свежий срок отмечает осадки (ww 50-99), ближайшие часы не считаются сухими."""
+    try:
+        if not hours or not sy or not 50 <= int(sy.get("ww")) <= 99 or (now - sy["time"]).total_seconds() > 3.5 * 3600:
+            return hours
+    except (TypeError, ValueError, KeyError):
+        return hours
+    end = now + timedelta(hours=ahead_h)
+    return [dict(h, R=max(h["R"] or 0.0, FC_MIN_MM)) if now < h["dt"] <= end else h for h in hours]
+
+
+def latest_wet_hours(hours, now):
+    try:
+        return obs_wet_hours(hours, synop.fetch_latest(now, log=log), now)
+    except Exception as e:
+        log("морось по наблюдениям: сбой %s" % type(e).__name__)
+        return hours
+
+
 def rain_outlook(hours, now, horizon_h=24):
     """Первый эпизод осадков по Ансамблю: начало, конец, пик, сумма, остаток."""
     seq = []
@@ -719,6 +738,8 @@ def rain_outlook(hours, now, horizon_h=24):
         return None
     imax = max(range(len(ep)), key=lambda i: ep[i][2])
     pm = ep[imax][2]
+    if pm <= FC_MIN_MM:   # одна морось: о ней говорят тексты, отдельного предупреждения нет
+        return None
     lo = hi = imax
     while lo > 0 and ep[lo - 1][2] >= 0.9 * pm:
         lo -= 1
@@ -1182,6 +1203,7 @@ def pws_period_note(ok, sy):
 
 
 def build_radio(ok, sy, hours, ro, fo, raining, now, peak, melting=False, wet_ground=False):
+    hours = obs_wet_hours(hours, sy, now)
     """Выпуск ГМЦ в формате «радиоэфир» (см. weather_tg_radio). Бросает исключение при сбое, вызывающий откатывается на карточку."""
     import weather_tg_radio as radio
     import weather_tg_outlook as outl
@@ -1608,7 +1630,7 @@ def main():
     if digest_meta and (force_ol or not digest_meta["fb"]) and hours and "--no-outlook" not in args:   # порывы на станциях не повод пропускать: блока про них в сводке нет
         try:
             import weather_tg_outlook as outl
-            ol = outl.outlook_lines(hours, now, state, log, use_ai=(not dry or "--ai" in args))
+            ol = outl.outlook_lines(obs_wet_hours(hours, sy, now), now, state, log, use_ai=(not dry or "--ai" in args))
             if ol:
                 if force_ol:
                     digest_meta["fb"] = (digest_meta["fb"] or []) + [esc(x) for x in ol]

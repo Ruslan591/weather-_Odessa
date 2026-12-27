@@ -957,7 +957,7 @@ def seg_sentences(f, cur_wind, cur_wave, rng):
     elif f.get("snow"):
         ph = "возможен небольшой снег"
     else:
-        ph = dry_word(rng, ["осадков не ожидается", "без осадков", "сухо"])
+        ph = "местами возможна морось" if f.get("rain_sum", 0) > 0 else dry_word(rng, ["осадков не ожидается", "без осадков", "сухо"])
     S.append(("%s, %s." % (sky, ph)) if sky else cap(ph) + ".")
     if prof and prof["trend"] and not prof.get("change") and f.get("cl_h1") is not None:
         S.append("%s облачность %s." % (cap(end_label(f["cl_h1"])), "уплотнится" if prof["trend"] == "up" else "поредеет"))

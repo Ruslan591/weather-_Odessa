@@ -224,13 +224,17 @@ def precip_word(d):
 
 def rain_phrase(d):
     """Осадки одной фразой: «дождь около 15:00–18:00, до 1,2 мм» или None."""
-    if not d["groups"] or d["rain"] < 0.5:
+    if not d["groups"]:
         return None
     w = precip_word(d)
     gs = d["groups"][:2]
     per = " и ".join("%s–%s" % (hhmm(g["first"]), hhmm(g["last"])) if (g["last"] - g["first"]) >= timedelta(hours=2)
                      else "около %s" % hhmm(g["last"] - timedelta(minutes=30)) for g in gs)
     peak = max(g["peak"] for g in d["groups"])
+    if peak <= 0.2:
+        return "%s %s" % ("слабый снег" if d["snow"] else "слабая морось", per)
+    if d["rain"] < 0.5:
+        return None
     kind = "небольшой %s" % w if d["rain"] < 1.0 else ("сильный %s" % w if (peak >= 4.0 or d["rain"] >= 15.0) else w)
     return "%s %s, всего ~%s мм" % (kind, per, mm_txt(d["rain"]))
 
@@ -439,6 +443,7 @@ def build_morning(st, hours, now, ist=None):
     rng = random.Random(ln.strftime("%Y-%m-%d") + "m")
     a = ln.replace(hour=7, minute=0, second=0, microsecond=0)
     b = ln.replace(hour=23, minute=0, second=0, microsecond=0)
+    hours = ch.latest_wet_hours(hours, now)
     d = dayfc(hours, a, b)
     if not d:
         return None, None, None

@@ -32,6 +32,7 @@ RAW = "https://raw.githubusercontent.com/ruslan591/weather-_Odessa/main/data/"
 HOURLY = ("temperature_2m,pressure_msl,wind_speed_10m,wind_gusts_10m,wind_direction_10m,"
           "precipitation,showers,weather_code")
 MIN_MODELS = 3
+DRIZZLE_MM = 0.1
 
 FIELD_MAP = {"temperature_2m": "temp", "pressure_msl": "pressure", "wind_speed_10m": "wind",
              "wind_gusts_10m": "wind", "wind_direction_10m": "windDir"}
@@ -191,6 +192,9 @@ def model_weights(mw, succeeded, now_local):
         return {"byParam": None, "equal": equal}
     by_param = {}
     for pk, fields in PARAM_FIELDS.items():
+        if pk == "precip":   # рейтинга по осадкам нет (27.12): сравнивались час модели и сумма станции за 6-12 ч
+            by_param.update({f: equal for f in fields})
+            continue
         top3 = consensus_top3(mw, pk, succeeded, now_local)
         for f in fields:
             by_param[f] = top3 or equal
@@ -332,6 +336,10 @@ def compute_ensemble(now_local, cache_dir, model_source=None, log=print):
         def ab(v, key):
             return apply_bias(v, key, bias["overall"], bias["byHorizon"], horizon_h, bias["byHourUTC"], hour_utc)
         rain = h.get("rain")
+        vals = [all_hours[m][i].get("rain") for m in succeeded if i < len(all_hours[m])]
+        vals = [v for v in vals if v is not None]
+        if rain is not None and rain < DRIZZLE_MM and vals and 2 * sum(1 for v in vals if v >= DRIZZLE_MM) >= len(vals):
+            rain = DRIZZLE_MM   # половина моделей и больше видит морось: среднее не должно её стирать
         out.append({
             "dt": t.replace(tzinfo=KYIV),
             "T": ab(h["temperature_2m"], "temp"),

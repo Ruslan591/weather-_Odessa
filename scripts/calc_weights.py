@@ -249,6 +249,8 @@ def compute_mae_per_model(records):
     return result
 
 def top3_for_param(model_mae, param, all_models):
+    if param == "precip":   # 27.12: модели за час против суммы станции за 6-12 ч, рейтинг не имеет смысла; веса равные
+        return []
     scored = []
     for mid in all_models:
         if mid in model_mae and param in model_mae[mid]:

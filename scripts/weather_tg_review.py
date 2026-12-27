@@ -321,6 +321,7 @@ def build_afternoon(hours, now, state, log, use_ai, obs_st=None):
     if not ob:
         log("review: мало наблюдений станций, выпуск 16:00 пропущен")
         return None
+    hours = ch.latest_wet_hours(hours, now)
     extra = outl.fetch_extra(log)
     mid = lambda d: datetime(d.year, d.month, d.day, tzinfo=KYIV)
     t1 = mid(ln.date()) + timedelta(days=1)
@@ -368,6 +369,7 @@ def build_noon(hours, now, state, log, use_ai):
     """Прогноз в 12:00: остаток сегодня, завтра, послезавтра (почасовой Ансамбль)."""
     ln = now.astimezone(KYIV)
     mid = lambda d: datetime(d.year, d.month, d.day, tzinfo=KYIV)
+    hours = ch.latest_wet_hours(hours, now)
     extra = outl.fetch_extra(log)
     t0 = ln.date()
     spec = [("сегодня до конца суток", ln.replace(minute=0, second=0, microsecond=0), mid(t0) + timedelta(days=1)),

@@ -503,7 +503,7 @@ class Scene:
                 if hh > 2:
                     rounded(d, [x0, CH_Y1 - hh, x0 + bw * 0.72, CH_Y1], 6, fill=C_RAIN + (235,))
         else:
-            self.head(d, TOPIC_LABEL["rain"], "0", "мм", ("осадков не было" if D.get("past") else "осадков не ожидается"), C_RAIN, p)
+            self.head(d, TOPIC_LABEL["rain"], "0", "мм", ("осадков не было" if D.get("past") else "местами морось" if any(x > 0.05 for x in r) else "осадков не ожидается"), C_RAIN, p)
             cx, cy = 540, 470
             q = ease(p * 1.3)
             rr = 120 * q
@@ -2206,7 +2206,7 @@ def facts_from(hours_day, extra, d, headline, date_str):
     tiles = [("МАКС. ТЕМПЕРАТУРА", max(T), "°", C_TEMP), ("ПОРЫВЫ ДО", round(gm), "м/с", C_WIND),
              ("ОСАДКИ", round(tot, 1) if tot >= 0.5 else "нет", "мм" if tot >= 0.5 else "", C_RAIN), ("ДАВЛЕНИЕ", round(sum(P) / len(P)), "гПа", C_PRESS)]
     chips = [("temp", "Максимум", ftemp(max(T)) + "°"), ("wind", "Порывы", fnum(gm) + " м/с"),
-             ("rain", "Осадки", (fnum(tot, 1) + " мм") if tot >= 0.5 else "без осадков"), ("press", "Давление", fnum(sum(P) / len(P)) + " гПа")]
+             ("rain", "Осадки", (fnum(tot, 1) + " мм") if tot >= 0.5 else ("морось" if tot > 0 else "без осадков")), ("press", "Давление", fnum(sum(P) / len(P)) + " гПа")]
     return {"hours": hrs, "T": T, "P": P, "G": G, "R": R, "cloud": cloud, "cloud_lm": lm, "cloud_hi": hi, "rh": rh, "sky": sky,
             "span": "%02d:00–%02d:00" % (hrs[0].hour, hrs[-1].hour), "date": date_str, "headline_lines": hl, "tiles": tiles, "chips": chips, "ptrend": ptrend}
 
@@ -2625,6 +2625,10 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         if len(hday) < 6:
             raise RuntimeError("мало часов прогноза для графиков (%d)" % len(hday))
         data = facts_from(hday, extra, d, head, dstr)
+    if re.search(r"морос", text):   # текст говорит о мороси: плашки не должны показывать «нет»
+        for d_ in [data] + list(data.get("alts") or []):
+            d_["chips"] = [(c[0], c[1], "морось") if c[0] == "rain" and c[2] in ("без осадков", "нет") else c for c in d_.get("chips", [])]
+            d_["tiles"] = [("ОСАДКИ", "морось", "", t[3]) if t[0] == "ОСАДКИ" and t[1] == "нет" else t for t in d_.get("tiles", [])]
     spoken_all = tts.voice_text(text)
     spoken = [p.strip() for p in re.split(r"\n\s*\n", spoken_all) if p.strip()]
     shown_raw = text.split("<blockquote")[0]

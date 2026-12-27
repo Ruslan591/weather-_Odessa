@@ -284,7 +284,7 @@ def facts_text(segs, sea_line):
         elif f["snow"]:
             p.append("возможен снег")
         else:
-            p.append("осадков не ожидается")
+            p.append("возможна слабая морось" if f["rain_sum"] > 0 else "осадков не ожидается")
         if f["fog"]:
             vk = "менее 0,1 км" if f["vis_min"] < 100 else ("до %.1f км" % (f["vis_min"] / 1000.0)).replace(".", ",")
             p.append("туман %s, видимость %s" % (_span([f["fog"][0], f["fog"][-1]]), vk))
