@@ -8,7 +8,7 @@ function weatherAlerts(hours) {
         const gust    = h.wind_gusts_10m ?? wind;
         const vis     = Math.max(0, h.visibility ?? 10000);
         const code    = h.weather_code ?? 0;
-        const rain    = (h.rain ?? 0) + (h.showers ?? 0);
+        const rain    = (h.rain ?? 0);
         const rh      = h.relative_humidity_2m ?? 50;
         const dew     = h.dew_point_2m ?? null;
         const cloud   = h.cloud_cover ?? 0;
@@ -311,7 +311,7 @@ function weatherAlerts(hours) {
     // --- Длительные осадки (>=18ч подряд >= 0.3 мм/ч) ---
     { let rc = 0, rs = null;
       hours.forEach(h => {
-        const r = (h.rain ?? 0) + (h.showers ?? 0);
+        const r = (h.rain ?? 0);
         if (r >= 0.3) { if (!rs) rs = h.time; rc++; }
         else { if (rc >= 18) alerts.push({ time: rs, icon: "🌧️",
             title: "Длительные осадки", sub: `${rc}ч подряд`, level: "orange" });
@@ -369,7 +369,7 @@ function goodWeatherWindows(hours, minHours = 3) {
         const wind  = h.wind_speed_10m ?? 0;
         const gust  = h.wind_gusts_10m ?? wind;
         const cloud = h.cloud_cover ?? 100;
-        const rain  = (h.rain ?? 0) + (h.showers ?? 0);
+        const rain  = (h.rain ?? 0);
         const code  = h.weather_code ?? 0;
         const t     = h.temperature_2m ?? 0;
         const vis   = h.visibility ?? 0;
