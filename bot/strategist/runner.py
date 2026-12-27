@@ -19,9 +19,14 @@ def is_gem(prov): return prov.startswith("gemini")
 GROQ = {"groq": S.MODELS[0][1], "qwen": "qwen/qwen3.8-27b"}      # Groq limits are counted per model
 
 
-QWEN_FEW = "EURUSD GBPUSD USDJPY AUDUSD USDCAD".split()
-QWEN_FEW_UNTIL = 1798502400      # 29.12 00:00 UTC: daily token quota recovers, then all pairs again
 def provs(market): return list(ACCS) + (PAPER if market == "crypto" else [])
+
+
+# Temporary (Groq daily token quota): until this moment qwen looks only at the symbols where GPT has just placed a trade.
+FOLLOW_UNTIL = 1798502400      # 2026-12-29 00:00 UTC
+
+
+def follows(prov): return prov == "qwen" and time.time() < FOLLOW_UNTIL
 MAXN = 4
 api = F.Api()
 
@@ -212,7 +217,7 @@ def skipped(db, prov, sym):
         r = db.execute("select v from meta where k=?", (key,)).fetchone()
         return bool(r) and time.time() < float(r[0])
     market = "crypto" if sym in S.CRYPTO else "forex"
-    return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market))
+    return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market) if not follows(p))
 
 
 def set_skip(db, prov, sym, s):
@@ -657,10 +662,10 @@ def cycle(db):
         for i in range(0, len(mine), CHUNK): ask_batch(db, keys, market, gp, mine[i:i + CHUNK])
     for sym in syms:
         CUR[0] = sym
-        busy = []
+        busy, idea = [], None      # idea: the trade GPT has just placed on this symbol
         for prov in parts:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
-            if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym) and not (prov == "qwen" and market == "forex" and time.time() < QWEN_FEW_UNTIL and sym not in QWEN_FEW):
+            if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
                 busy.append(prov)
         held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
         if not busy and not held: continue
@@ -672,10 +677,15 @@ def cycle(db):
             db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and sym=? and state='open'", (prov, sym)); db.commit()
             manage(db, prov, market, sym, text, price, keys)
         for prov in busy:
+            if follows(prov) and not idea: continue
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
                 ver, _, rules = lessons(db, book(prov, market))
                 sent = text + memo(db, prov, market, sym) + rules_text(db, prov, market)
+                if follows(prov):
+                    sent += ("\n\nAnother model has just placed a trade on this symbol: side %s, order type %s, entry %s, stop %s, take %s. "
+                             "Decide yourself whether to open a trade here on your own account (your own levels) or not."
+                             % tuple(idea.get(k) for k in ("side", "order_type", "entry", "stop", "take")))
                 model, raw, ti, to = ask(prov, keys, sent)
                 if ver and not is_gem(prov): model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
@@ -686,7 +696,7 @@ def cycle(db):
                 if ok and market == "forex" and s.get("action") != "none" and rollover(entry=True):
                     ok, note = False, "перед ролловером новые сделки не открываем"
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
-                if status == "none": note = set_skip(db, prov, sym, s)
+                if status == "none" and not follows(prov): note = set_skip(db, prov, sym, s)
             except Exception as e:
                 status, note = "error", str(e)[:600]
             cur = db.execute("insert into signals values(null,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -694,6 +704,7 @@ def cycle(db):
                               s.get("entry"), s.get("stop"), s.get("take"), s.get("ttl_hours"), str(s.get("cancel_if", "")),
                               str(s.get("approach", "")), str(s.get("reason", "")), price, r, status, note, ti, to, text, raw))
             db.commit(); log(sym, prov, model, status, note)
+            if status == "accepted" and prov == "groq": idea = s
             if status == "accepted":
                 try: place(db, cur.lastrowid, prov, market, sym, s, price)
                 except Exception as e: log("place error", str(e)[:200])
