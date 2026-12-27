@@ -2634,6 +2634,16 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
     return shown, spoken, data
 
 
+def video_cover(path, at=2.5):
+    """JPEG-кадр первой карточки ролика. -> bytes или None."""
+    import subprocess
+    try:
+        p = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at), "-i", path, "-frames:v", "1", "-q:v", "4", "-f", "mjpeg", "-"], capture_output=True, timeout=60)
+        return p.stdout or None
+    except Exception:
+        return None
+
+
 def tg_send_video(env, chat, path, caption, silent, duration=None):
     """sendVideo в чат. -> True или строка с причиной."""
     import json
@@ -2647,6 +2657,10 @@ def tg_send_video(env, chat, path, caption, silent, duration=None):
         fields.append(("duration", str(int(duration))))
     parts = [("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode() for k, v in fields]
     parts.append(("--%s\r\nContent-Disposition: form-data; name=\"video\"; filename=\"weather.mp4\"\r\nContent-Type: video/mp4\r\n\r\n" % b).encode() + open(path, "rb").read() + b"\r\n")
+    cover = video_cover(path)
+    if cover:   # обложка с уже набежавшими цифрами: без неё Telegram берёт первый кадр с «0°»
+        parts.insert(-1, ("--%s\r\nContent-Disposition: form-data; name=\"cover\"\r\n\r\nattach://coverfile\r\n" % b).encode())
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"coverfile\"; filename=\"cover.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n" % b).encode() + cover + b"\r\n")
     parts.append(("--%s--\r\n" % b).encode())
     req = urllib.request.Request("https://api.telegram.org/bot%s/sendVideo" % env["WEATHER_TG_TOKEN"], data=b"".join(parts), headers={"Content-Type": "multipart/form-data; boundary=" + b})
     try:
