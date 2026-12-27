@@ -2,6 +2,7 @@
 """Пост «Прогноз на 8–14 дней: <даты>»: страница на Telegraph + анонс в канале (Instant View). Раз в неделю, воскресенье 09:30 по Киеву.
 
   python3 weather_tg_2weeks.py [--dry] [--force] [--no-ai] [--no-publish] [--page-only] [--no-chart] [--setup]
+  python3 weather_tg_2weeks.py --video [--test]   # ролик по последней опубликованной странице (--test: только в служебный канал)
 
 Страница: общий обзор второй недели (дни 8–14, встык за «Погодой на неделю») и «чего ждать и насколько надёжно». Первой недели нет: её закрывают краткосрочный прогноз и «на неделю».
 Без ссылок на сайт. Данные: дневной прогноз ECMWF, GFS, GEM (Open-Meteo, 16 суток), текст «Тенденция» с сайта
@@ -89,6 +90,38 @@ def announce(env, text, url, silent=True):
         return (j.get("result", {}).get("message_id") or True) if j.get("ok") else False
 
 
+# ---------- видео ----------
+def page_texts(url):
+    """(заголовок, обзор, «чего ждать») с опубликованной страницы Telegraph."""
+    path = url.rstrip("/").rsplit("/", 1)[-1]
+    pg = telegraph_call("getPage/" + path, {"return_content": "true"})
+    paras = ["".join(x for x in n.get("children", []) if isinstance(x, str)) for n in pg["content"] if n.get("tag") == "p"]
+    return pg["title"], paras[1], paras[2]   # [0] дата, [-1] пояснение курсивом
+
+
+def send_video(env, url, test=False):
+    """Озвученный ролик к посту. test: в служебный канал (без копии для TikTok и Buffer)."""
+    import weather_tg_video as vid
+    now = datetime.now(timezone.utc)
+    title, overview, outlook = page_texts(url)
+    text = "🗓 <b>%s</b>\n\n%s\n\n%s" % (rv.esc(title), rv.esc(overview), rv.esc(outlook))
+    chat = env.get("WEATHER_TG_ADMIN_CHAT_ID") if test else None
+    if test and not chat:
+        ch.log("2weeks: нет WEATHER_TG_ADMIN_CHAT_ID")
+        return False
+    return vid.send_issue_video(env, text, vid.review_parts(text), None, now.astimezone(KYIV), True, ch.log, chat=chat,
+                                title="прогноз на 8–14 дней", kind="prelim", now=now)
+
+
+def spawn_video():
+    """Рендер отдельным процессом: пост и состояние не ждут ролик."""
+    import subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "video_job.log"), "a") as lg:
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--video"], cwd=here, stdout=lg, stderr=subprocess.STDOUT,
+                         start_new_session=True, close_fds=True)
+
+
 # ---------- сборка ----------
 def second_week(ln):
     """Вторая неделя встык за «Погодой на неделю»: пн–вс через одну неделю от ближайшего понедельника."""
@@ -163,6 +196,12 @@ def main():
     if "--setup" in flags:
         setup_account(ch.log)
         return 0
+    if "--video" in flags:
+        sent = [v for k, v in sorted(load_state().items()) if k.startswith("sent_")]
+        if not sent:
+            ch.log("2weeks: опубликованной страницы нет, ролик не из чего собрать")
+            return 1
+        return 0 if send_video(env, sent[-1], "--test" in flags) else 3
     force, dry = "--force" in flags, "--dry" in flags
     if not force and (ln.hour != SEND_HOUR or ln.weekday() != 6):   # только воскресенье 09:30
         return 0
@@ -203,6 +242,11 @@ def main():
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False, indent=1)
     ch.log("2weeks: опубликовано %s (%s)" % (url, src))
+    if ai.env_flag("CHANNEL_VIDEO"):
+        try:
+            spawn_video()
+        except Exception as e:
+            ch.log("2weeks: ролик не запущен (%s)" % type(e).__name__)
     return 0
 
 
