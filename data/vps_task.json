@@ -1,1 +1,1 @@
-{"task_id": "tt-c6582cd6", "cmd": "cd /opt/weather-tg; iconv -c -f utf-8 -t utf-8 /tmp/prelim_test.log; pgrep -af 'weather_tg_2weeks'; d=$(ls -dt video_fixtures/*prelim | head -1); echo $d; ls $d; python3 -c \"import pickle;x=pickle.load(open('$d/fixture.pkl','rb'));print(x['spoken']);print(x['data']['span'],x['data']['tiles'])\" | iconv -c -f utf-8 -t utf-8", "timeout": 50}
+{"task_id": "tt-d486fa36", "cmd": "cd /opt/weather-tg; cat prelim*.json | iconv -c -f utf-8 -t utf-8", "timeout": 50}
