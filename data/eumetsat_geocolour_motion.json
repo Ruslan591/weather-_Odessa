@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-27T04:30:00.000Z",
+  "timestamp": "2026-12-27T04:40:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -13,65 +13,83 @@
     "state_radius_km": 12
   },
   "valid": true,
-  "speed_kmh": 30.8,
+  "speed_kmh": 30.4,
   "direction_compass": "СЗ",
-  "bearing_deg": 296.8,
+  "bearing_deg": 295.2,
   "frame_pairs_used": 5,
-  "acceleration_kmh": -3.3,
-  "turning_deg": -3.2,
+  "acceleration_kmh": -1.9,
+  "turning_deg": 2.6,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 13.4,
-      "bearing_deg": 292.0,
-      "compass": "З"
+      "distance_km": 14.1,
+      "bearing_deg": 299.0,
+      "compass": "СЗ"
     },
     "60min": {
-      "distance_km": 25.0,
-      "bearing_deg": 290.0,
-      "compass": "З"
+      "distance_km": 27.1,
+      "bearing_deg": 300.0,
+      "compass": "СЗ"
     },
     "120min": {
-      "distance_km": 42.7,
-      "bearing_deg": 283.0,
-      "compass": "З"
+      "distance_km": 50.0,
+      "bearing_deg": 305.0,
+      "compass": "СЗ"
     }
   },
   "area_fraction_over_time": [
-    0.028,
     0.033,
     0.05,
     0.056,
     0.061,
-    0.06
+    0.06,
+    0.068
   ],
-  "area_trend_delta": 0.032,
+  "area_trend_delta": 0.035,
   "area_trend_verdict": "без существенных изменений",
   "station_state": "variable",
-  "station_area_fraction": 0.506,
+  "station_area_fraction": 0.473,
   "cloud_mass_distance_km": 0.8,
   "cloud_mass_bearing_deg": 325.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 398,
+  "cloud_mass_area_km2": 455,
   "target_confirmation": {
-    "confirmed": false,
-    "target_id": 2,
-    "target_area_km2": 56.0,
-    "roi_cloud_fraction": 0.476,
-    "verdict": "GeoColour НЕ подтверждает: в ROI CLM-цели облачность не преобладает — возможно расхождение слоёв"
+    "confirmed": true,
+    "target_id": 3,
+    "target_area_km2": 85.4,
+    "roi_cloud_fraction": 0.897,
+    "verdict": "GeoColour подтверждает: в ROI CLM-цели преобладает облачность"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_cloud_fraction": 0.336,
+      "roi_cloud_fraction": 0.371,
+      "confirmed": false
+    },
+    {
+      "target_id": 2,
+      "available": true,
+      "roi_cloud_fraction": 0.044,
       "confirmed": false
     },
     {
       "target_id": 5,
       "available": true,
-      "roi_cloud_fraction": 0.714,
+      "roi_cloud_fraction": 0.406,
+      "confirmed": false
+    },
+    {
+      "target_id": 9,
+      "available": true,
+      "roi_cloud_fraction": 0.873,
+      "confirmed": true
+    },
+    {
+      "target_id": 10,
+      "available": true,
+      "roi_cloud_fraction": 0.834,
       "confirmed": true
     }
   ],
@@ -83,21 +101,39 @@
       "confirmed": false
     },
     {
-      "target_id": 2,
-      "available": true,
-      "roi_cloud_fraction": 0.476,
-      "confirmed": false
-    },
-    {
       "target_id": 3,
       "available": true,
-      "roi_cloud_fraction": 0.738,
+      "roi_cloud_fraction": 0.897,
       "confirmed": true
     },
     {
       "target_id": 4,
       "available": true,
-      "roi_cloud_fraction": 0.76,
+      "roi_cloud_fraction": 0.947,
+      "confirmed": true
+    },
+    {
+      "target_id": 6,
+      "available": true,
+      "roi_cloud_fraction": 0.067,
+      "confirmed": false
+    },
+    {
+      "target_id": 7,
+      "available": true,
+      "roi_cloud_fraction": 0.905,
+      "confirmed": true
+    },
+    {
+      "target_id": 8,
+      "available": true,
+      "roi_cloud_fraction": 0.548,
+      "confirmed": true
+    },
+    {
+      "target_id": 11,
+      "available": true,
+      "roi_cloud_fraction": 0.846,
       "confirmed": true
     }
   ],
