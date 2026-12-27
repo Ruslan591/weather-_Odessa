@@ -376,7 +376,7 @@ def rain_headline(rng, d, now):
 def morning_headline(rng, d, fo, rain_txt, now=None):
     if fo and fo["kind"] == "cold":
         return pick(rng, ["Холодный фронт идёт на Одессу", "К вечеру Одессу накроет холодный фронт"])
-    if rain_txt and d["rain"] >= 0.5:
+    if rain_txt and d["rain"] >= 0.5 and max(g["peak"] for g in d["groups"]) > 0.2:   # морось в заголовке «дождём» не называем
         return rain_headline(rng, d, now or datetime.now(timezone.utc))
     if d["gmax"] and d["gmax"]["G"] >= 12:
         return "Ветреный день: порывы до %s м/с" % ch.f0(d["gmax"]["G"])
