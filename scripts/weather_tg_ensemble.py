@@ -33,6 +33,7 @@ HOURLY = ("temperature_2m,pressure_msl,wind_speed_10m,wind_gusts_10m,wind_direct
           "precipitation,showers,weather_code")
 MIN_MODELS = 3
 DRIZZLE_MM = 0.1
+DRIZZLE_WINDOW_H = 2
 
 FIELD_MAP = {"temperature_2m": "temp", "pressure_msl": "pressure", "wind_speed_10m": "wind",
              "wind_gusts_10m": "wind", "wind_direction_10m": "windDir"}
@@ -336,8 +337,11 @@ def compute_ensemble(now_local, cache_dir, model_source=None, log=print):
         def ab(v, key):
             return apply_bias(v, key, bias["overall"], bias["byHorizon"], horizon_h, bias["byHourUTC"], hour_utc)
         rain = h.get("rain")
-        vals = [all_hours[m][i].get("rain") for m in succeeded if i < len(all_hours[m])]
-        vals = [v for v in vals if v is not None]
+        vals = []   # по каждой модели максимум за +-2 часа: морось у моделей приходится на разные часы
+        for m in succeeded:
+            near_ = [x.get("rain") for x in all_hours[m][max(0, i - DRIZZLE_WINDOW_H):i + DRIZZLE_WINDOW_H + 1] if x.get("rain") is not None]
+            if near_:
+                vals.append(max(near_))
         if rain is not None and rain < DRIZZLE_MM and vals and 2 * sum(1 for v in vals if v >= DRIZZLE_MM) >= len(vals):
             rain = DRIZZLE_MM   # половина моделей и больше видит морось: среднее не должно её стирать
         out.append({
