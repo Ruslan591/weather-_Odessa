@@ -18,7 +18,7 @@ function comfortLevel(h){
     const feel = h.apparent_temperature;
     const w    = h.wind_speed_10m;
     const gust = h.wind_gusts_10m ?? w;
-    const r    = (h.rain ?? 0) + (h.showers ?? 0);
+    const r    = (h.rain ?? 0);
     const snow = h.snowfall ?? 0;
     const rh   = h.relative_humidity_2m ?? 50;
     const vis  = Math.max(0, h.visibility ?? 10000);
@@ -374,7 +374,7 @@ function aggregatePeriod(hrs){
     const feels  = hrs.map(h => h.apparent_temperature).filter(v => v != null);
     const winds  = hrs.map(h => h.wind_speed_10m).filter(v => v != null);
     const gusts  = hrs.map(h => h.wind_gusts_10m).filter(v => v != null);
-    const precip = hrs.reduce((s,h) => s + (h.rain||0) + (h.showers||0), 0);
+    const precip = hrs.reduce((s,h) => s + (h.rain||0), 0);
     const snow   = hrs.reduce((s,h) => s + (h.snowfall||0), 0);
     const prob   = Math.max(...hrs.map(h => h.precip_prob ?? 0));
     const cloud  = Math.round(hrs.reduce((s,h) => s + (h.cloud_cover||0), 0) / hrs.length);
@@ -408,7 +408,7 @@ function aggregatePeriod(hrs){
 
 function aggregateDay(dayHours){
     const temps  = dayHours.map(h => h.temperature_2m).filter(v => v != null);
-    const precip = dayHours.reduce((s,h)=>s+(h.rain||0)+(h.showers||0), 0);
+    const precip = dayHours.reduce((s,h)=>s+(h.rain||0), 0);
     const snow   = dayHours.reduce((s,h)=>s+(h.snowfall||0), 0);
     const cloud  = Math.round(dayHours.reduce((s,h)=>s+(h.cloud_cover||0),0)/dayHours.length);
     const code   = Math.max(...dayHours.map(h => h.weather_code ?? 0));
@@ -438,7 +438,7 @@ function renderHourCard(h){
     const wx      = weatherCode(h.weather_code, hr, h.cloud_cover, h.rain, h.snowfall);
     const { comfort, color: c } = comfortLevel(h);
     const windDeg = h.wind_direction_10m ?? 0;
-    const precip  = (h.rain||0) + (h.showers||0);
+    const precip  = (h.rain||0);
     const precipPct = Math.min(100, precip / 10 * 100);
     const probPct = h.precip_prob ?? 0;
     const cloudPct= h.cloud_cover ?? 0;
