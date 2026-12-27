@@ -1,1 +1,1 @@
-{"task_id": "tt-1798336696", "cmd": "{ cd /opt/weather-tg; ls -l --time-style=+%m-%d_%H:%M *.py *.bak* | awk '$6>=\"12-26_20\"{print $6, $7}'; ls weather_tg_channel.py*; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
+{"task_id": "tt-1798336757", "cmd": "{ curl -sf https://raw.githubusercontent.com/ruslan591/weather-_Odessa/10ac0e949d76958c766edfb1c904f4448d9d60c3/scripts/diag_cmp_1227.py | python3 -; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 90}
