@@ -1,40 +1,37 @@
 {
-  "timestamp": "2026-12-27T09:08:04Z",
+  "timestamp": "2026-12-27T09:22:34Z",
   "mode": "day",
   "unclassified_fraction_now": 1.0,
   "verdict": "недостаточно классифицированных пикселей в локальной области",
   "target_confirmation": {
     "confirmed": null,
     "reason": "мало классифицированных пикселей в ROI цели CLM (облачно, но цвет неуверенный, либо вне окна)",
-    "target_id": 1
-  },
-  "system_analysis": {
-    "available": false,
-    "reason": "мало классифицированных пикселей в ROI системы (облачно, но цвет неуверенный, либо вне окна)",
     "target_id": 0
   },
+  "system_analysis": {
+    "available": true,
+    "target_id": 4,
+    "area_km2": 1838.7,
+    "roi_cloud_fraction": 0.115,
+    "roi_dominant_phase_ordinal": 0.0,
+    "roi_dominant_phase_label": "безоблачно",
+    "roi_dominant_type_label": "плотная/высокая"
+  },
   "system_analysis_all": [
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_cloud_fraction": 0.115,
+      "roi_dominant_phase_label": "безоблачно",
+      "roi_dominant_type_label": "плотная/высокая"
+    }
+  ],
+  "local_analysis_all": [
     {
       "target_id": 0,
       "available": false,
       "reason": "мало классифицированных пикселей в ROI (облачно, но цвет неуверенный, либо вне окна)"
     },
-    {
-      "target_id": 4,
-      "available": true,
-      "roi_cloud_fraction": 0.083,
-      "roi_dominant_phase_label": "безоблачно",
-      "roi_dominant_type_label": "плотная/высокая"
-    },
-    {
-      "target_id": 6,
-      "available": true,
-      "roi_cloud_fraction": 1.0,
-      "roi_dominant_phase_label": "смешанная фаза",
-      "roi_dominant_type_label": "низкая/средняя"
-    }
-  ],
-  "local_analysis_all": [
     {
       "target_id": 1,
       "available": false,
@@ -52,10 +49,15 @@
     },
     {
       "target_id": 5,
+      "available": false,
+      "reason": "мало классифицированных пикселей в ROI (облачно, но цвет неуверенный, либо вне окна)"
+    },
+    {
+      "target_id": 6,
       "available": true,
       "roi_cloud_fraction": 1.0,
       "confirmed": true,
-      "roi_dominant_phase_label": "смешанная фаза",
+      "roi_dominant_phase_label": "безоблачно",
       "roi_dominant_type_label": "низкая/средняя"
     },
     {
@@ -68,14 +70,6 @@
     },
     {
       "target_id": 8,
-      "available": true,
-      "roi_cloud_fraction": 1.0,
-      "confirmed": true,
-      "roi_dominant_phase_label": "безоблачно",
-      "roi_dominant_type_label": "низкая/средняя"
-    },
-    {
-      "target_id": 9,
       "available": false,
       "reason": "мало классифицированных пикселей в ROI (облачно, но цвет неуверенный, либо вне окна)"
     }
