@@ -143,6 +143,19 @@ def make_base():
     return img
 
 
+TG_NAME = "@odesa_meteo"
+END_TAIL = 2.8   # сек после озвучки: финальная карточка с именем канала
+
+
+def end_card():
+    img = make_base()
+    d = ImageDraw.Draw(img)
+    d.text((W // 2, H // 2 - 170), "Погода Одессы в Telegram", font=F(56, True), fill=(255, 255, 255), anchor="mm")
+    d.text((W // 2, H // 2), TG_NAME, font=F(104, True), fill=(255, 214, 120), anchor="mm")
+    d.text((W // 2, H // 2 + 160), "Подписывайтесь", font=F(48), fill=(120, 190, 255), anchor="mm")
+    return img
+
+
 def rounded(draw, box, r, fill=None, outline=None, width=2):
     draw.rounded_rectangle(box, r, fill=fill, outline=outline, width=width)
 
@@ -2089,7 +2102,8 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
                 log("видео: слова абзаца %d не сопоставлены (%s)" % (i_, e))
         log("видео: подсветка по словам озвучки: абзацы %s" % (sorted(wtimes) or "нет"))
     music = pick_music(log)
-    tail = 1.6
+    tail = END_TAIL
+    card = end_card()
     vid_len = total + tail
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", voice]
     if music:
@@ -2145,6 +2159,8 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         win_rgb = win.convert("RGB")
         win_rgb = Image.composite(win_rgb, win_bg, fade)
         frame.paste(win_rgb, (0, TEXT_TOP))
+        if t > total + 0.2:
+            frame = Image.blend(frame, card, ease(min(1.0, (t - total - 0.2) / 0.5)))
         try:
             ff.stdin.write(frame.tobytes())
         except BrokenPipeError:
@@ -2709,7 +2725,8 @@ def render_wordless(out, shown, data, log=print):
         scenes.append({"t0": t0, "t1": t0 + WL_SEC[tp] * k_sec, "topic": tp, "day": k})
         t0 += WL_SEC[tp] * k_sec
     topics = [t for t in WL_ORDER if any(s["topic"] == t for s in scenes)]
-    tail = 1.2
+    tail = END_TAIL
+    card = end_card()
     total = t0
     vid_len = total + tail
     log("видео без слов: %.1f с, сцены: %s" % (vid_len, ", ".join("%s %.0f–%.0f" % (s["topic"], s["t0"], s["t1"]) for s in scenes)))
@@ -2766,6 +2783,8 @@ def render_wordless(out, shown, data, log=print):
         # общий прогресс
         d.rounded_rectangle([40, 1700, W - 40, 1708], 4, fill=(255, 255, 255, 30))
         d.rounded_rectangle([40, 1700, 40 + (W - 80) * min(1.0, t / total), 1708], 4, fill=C_INTRO + (230,))
+        if t > total + 0.2:
+            frame = Image.blend(frame, card, ease(min(1.0, (t - total - 0.2) / 0.5)))
         try:
             ff.stdin.write(frame.tobytes())
         except BrokenPipeError:
