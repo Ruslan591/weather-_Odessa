@@ -31,7 +31,7 @@ READ_Y = 250                       # на какой высоте окна ле�
 LINE_H, FONT_PX = 80, 54
 TX0, TX1 = 70, W - 70
 CHIP_W, CHIP_GAP = 480, 20
-TIKTOK_KINDS = ("morning", "evening", "noon", "afternoon", "week", "rest", "weekend")   # сводки (radio) не копируем: их много, а рендер долгий
+TIKTOK_KINDS = ("morning", "evening", "noon", "afternoon", "week", "rest", "weekend", "prelim")   # сводки (radio) не копируем: их много, а рендер долгий
 CROSS, ANIM = 0.45, 1.6            # кроссфейд сцен и длительность «въезда» графика, с
 BG_TOP, BG_BOT = (10, 22, 48), (18, 40, 78)
 # фоновая музыка: несколько треков, по очереди (смена каждые 3 часа); пути перечислены по приоритету (свой каталог на VPS, потом репозиторий)
@@ -2260,8 +2260,8 @@ class DayPt(datetime):
         self._label = v
 
 
-REVIEW_TITLES = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз", "afternoon": "прогноз на вечер и ночь"}
-REVIEW_LABELS = {"weekend": "ВЫХОДНЫЕ", "rest": "ДО КОНЦА НЕДЕЛИ", "week": "ПОГОДА НА НЕДЕЛЮ", "noon": "ДНЕВНОЙ ПРОГНОЗ", "afternoon": "ВЕЧЕР И НОЧЬ"}
+REVIEW_TITLES = {"weekend": "прогноз на выходные", "rest": "погода до конца недели", "week": "обзор недели", "noon": "дневной прогноз", "afternoon": "прогноз на вечер и ночь", "prelim": "прогноз на 8–14 дней"}
+REVIEW_LABELS = {"weekend": "ВЫХОДНЫЕ", "rest": "ДО КОНЦА НЕДЕЛИ", "week": "ПОГОДА НА НЕДЕЛЮ", "noon": "ДНЕВНОЙ ПРОГНОЗ", "afternoon": "ВЕЧЕР И НОЧЬ", "prelim": "ПОГОДА НА 8–14 ДНЕЙ"}
 
 
 def afternoon_alts(hd, extra, headline, dayfc=None):
@@ -2358,8 +2358,12 @@ def review_data(kind, headline, now, hours, extra, log, st=None):
         data.update({"label": REVIEW_LABELS[kind], "alts": ds[1:], "day_pats": [r"\bзавтра", r"послезавтра"], "sentence_only": {1}})
         return data
     daily = rv.fetch_daily(log)
-    if kind == "week":
-        a, b = rv.week_bounds(ln)
+    if kind in ("week", "prelim"):
+        if kind == "week":
+            a, b = rv.week_bounds(ln)
+        else:
+            import weather_tg_2weeks as tw
+            a, b = tw.second_week(ln)
         days = [a + timedelta(days=i) for i in range(7)]
     else:
         d0 = ln.date()
@@ -2861,7 +2865,7 @@ def replay(name, send):
     d = os.path.join(FIX_DIR, name)
     fx = pickle.load(open(os.path.join(d, "fixture.pkl"), "rb"))
     shown, spoken, data = fx["shown"], fx["spoken"], fx["data"]
-    if fx.get("kind") in ("week", "rest", "weekend"):
+    if fx.get("kind") in ("week", "rest", "weekend", "prelim"):
         data.setdefault("clause_split", True)
     if fx.get("kind") == "afternoon" and len(data.get("alts") or []) == 1 and data["alts"][0].get("span", "").startswith("ДАЛЕЕ"):
         try:
