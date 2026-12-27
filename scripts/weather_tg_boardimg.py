@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Картинка закреплённого «табло» канала (светлый фон, градиентная шкала ощущаемой).
+"""Картинка закреплённого «табло» канала (тёмный фон, градиентная шкала ощущаемой).
 render(info, lines) -> PNG bytes. info: time, t, f, cat, fv (ощущаемая, число), dist (строка или None),
 lines: готовые строки (без эмодзи и тегов), foot: подпись курсивом. Pillow + DejaVu Sans."""
 import io
@@ -8,7 +8,8 @@ from PIL import Image, ImageDraw, ImageFont
 FD = "/usr/share/fonts/truetype/dejavu/"
 S = 2
 W = 1080
-INK, DIM, BLUE = (28, 36, 48), (92, 104, 120), (30, 98, 200)
+INK, DIM, BLUE = (232, 232, 232), (150, 150, 150), (154, 212, 255)   # тёмная тема, цвета как на сайте
+BG, CARD, EDGE = (18, 18, 18), (30, 30, 30), (68, 68, 68)   # рамки светлее сайтовых, чтобы не сливаться с фоном чата
 STOPS = [(0, (120, 60, 200)), (.12, (60, 90, 230)), (.33, (70, 170, 255)), (.5, (90, 210, 150)),
          (.62, (250, 214, 80)), (.78, (255, 150, 50)), (1, (230, 50, 50))]
 
@@ -54,17 +55,13 @@ def render(info, lines, foot):
     for s in lines:
         body += wrap(s, f32, tw)
     foot_l = wrap(foot, f24, tw)
-    H = 380 + 70 * len(body) + 10 + 36 * len(foot_l) + 60
-    img = Image.new("RGB", (W * S, H * S))
+    H = 450 + 70 * len(body) + 10 + 36 * len(foot_l) + 50   # подпись не должна вылезать за карточку
+    img = Image.new("RGB", (W * S, H * S), BG)
     d = ImageDraw.Draw(img)
-    top, bot = (214, 232, 247), (247, 236, 222)
-    for y in range(H * S):
-        u = y / (H * S)
-        d.line([(0, y), (W * S, y)], fill=tuple(int(top[k] + (bot[k] - top[k]) * u) for k in range(3)))
-
+    d.rectangle([0, 0, W * S - 1, H * S - 1], outline=EDGE, width=3 * S)
     def T(x, y, s, f, c=INK, a="la"):
         d.text((x * S, y * S), s, font=f, fill=c, anchor=a)
-    d.rounded_rectangle([28 * S, 28 * S, (W - 28) * S, (H - 28) * S], radius=36 * S, fill=(255, 255, 255), outline=(205, 214, 226), width=2 * S)
+    d.rounded_rectangle([28 * S, 28 * S, (W - 28) * S, (H - 28) * S], radius=36 * S, fill=CARD, outline=EDGE, width=3 * S)
     T(x0, 64, "Одесса сейчас · %s" % info["time"], F(40, True))
     fb = F(84, True)
     T(x0, 142, info["t"], fb, BLUE)
@@ -83,11 +80,11 @@ def render(info, lines, foot):
     img.paste(bar, (bx * S, by * S), mask)
     for v in range(-20, 41, 10):
         xx = bx + (v + 20) / 60 * bw
-        d.line([(xx * S, (by + bh + 4) * S), (xx * S, (by + bh + 14) * S)], fill=(150, 160, 174), width=2 * S)
+        d.line([(xx * S, (by + bh + 4) * S), (xx * S, (by + bh + 14) * S)], fill=(100, 100, 100), width=2 * S)
         T(xx, by + bh + 34, ("%+d" % v).replace("-", "−") if v else "0", F(20), DIM, "ma")
     fv = max(-20.0, min(40.0, info["fv"]))
     mx = bx + (fv + 20) / 60 * bw
-    d.ellipse([(mx - 17) * S, (by + bh / 2 - 17) * S, (mx + 17) * S, (by + bh / 2 + 17) * S], fill=(255, 255, 255), outline=INK, width=4 * S)
+    d.ellipse([(mx - 17) * S, (by + bh / 2 - 17) * S, (mx + 17) * S, (by + bh / 2 + 17) * S], fill=(255, 255, 255), outline=BG, width=4 * S)
     T(min(max(mx, x0 + 60), x0 + tw - 60), by - 14, info["cat"], F(28, True), INK, "ms")
     y = 450
     for s in body:
