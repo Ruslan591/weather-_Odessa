@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Page with both model accounts. Listens on localhost:18131 (SSH tunnel)."""
-import json, os, sqlite3, sys, time, urllib.parse
+import gzip, hashlib, json, os, sqlite3, sys, threading, time, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
 import strategist as S
@@ -64,18 +64,43 @@ SHADOW = {}
 
 
 def add_shadow(out):
-    """Unfinished "without management" results, recalculated once a minute."""
-    ids = {r["sid"] for r in rows("select distinct sid from manage where result in('updated','closed')")}
+    """Unfinished "without management" results come from the cache filled by shadow_loop."""
     for t in out:
-        if t["sid"] not in ids or t["shadow"] is not None or not t["fill"] or not t["stop0"]: continue
         got = SHADOW.get(t["sid"])
-        if not got or time.time() - got[0] > 60:
-            try:
-                got = SHADOW[t["sid"]] = (time.time(), S.shadow_calc(t["market"], t["sym"], t["side"], t["fill"], t["stop0"], t["take0"], t["t_in"], mid))
-            except Exception:
-                continue
-        v, done = got[1]
-        t["shadow" if done else "shadow_now"] = round(v, 2)
+        if got and t["shadow"] is None:
+            v, done = got
+            t["shadow" if done else "shadow_now"] = round(v, 2)
+    return out
+
+
+def shadow_loop():
+    """Recalculated once a minute in the background so a page request never waits for it."""
+    while True:
+        try:
+            for t in rows("select * from trades where shadow is null and sid in(select sid from manage where result in('updated','closed'))"):
+                if not t["fill"] or not t["stop0"] or (t["sid"] in SHADOW and SHADOW[t["sid"]][1]): continue
+                try:
+                    SHADOW[t["sid"]] = S.shadow_calc(t["market"], t["sym"], t["side"], t["fill"], t["stop0"], t["take0"], t["t_in"], mid)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        time.sleep(60)
+
+
+def api(have):
+    """Sends a section only if the page does not have this version yet; prices of open trades always."""
+    tr = add_shadow(trades()); live = {}
+    for t in tr:
+        v = {k: t.pop(k) for k in ("now", "float", "shadow_now") if k in t}
+        if v: live[t["sid"]] = v
+    data = {"acc": rows("select * from acc"), "manage": rows("select * from manage order by t"),
+            "lessons": rows("select prov,ver,upto,t,text from lessons order by ver"), "trades": tr,
+            "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")}
+    out = {"h": {}, "live": live, "start": S.START}
+    for k, v in data.items():
+        h = out["h"][k] = hashlib.sha1(json.dumps(v, sort_keys=True).encode()).hexdigest()[:10]
+        if have.get(k) != h: out[k] = v
     return out
 
 
@@ -86,9 +111,7 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); ct = "application/json"
         try:
             if u.path == "/api":
-                body = json.dumps({"acc": rows("select * from acc"), "start": S.START, "manage": rows("select * from manage order by t"), "lessons": rows("select prov,ver,upto,t,text from lessons order by ver"),
-                    "trades": add_shadow(trades()),
-                    "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")})
+                body = json.dumps(api(dict(x.split(":", 1) for x in q.get("have", "").split(",") if ":" in x)), ensure_ascii=False)
             elif u.path == "/tick":
                 if q["market"] == "crypto":
                     p = float(S.http("https://api.binance.com/api/v3/ticker/price?symbol=%sUSDT" % q["sym"])["price"])
@@ -102,7 +125,12 @@ class H(BaseHTTPRequestHandler):
             code = 200
         except Exception as e:
             code, body = 500, json.dumps({"error": str(e)[:200]})
-        self.send_response(code); self.send_header("Content-Type", ct); self.end_headers(); self.wfile.write(body.encode())
+        data = body.encode()
+        self.send_response(code); self.send_header("Content-Type", ct)
+        if len(data) > 1000 and "gzip" in self.headers.get("Accept-Encoding", ""):
+            data = gzip.compress(data, 6); self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 
 
+threading.Thread(target=shadow_loop, daemon=True).start()
 ThreadingHTTPServer(("127.0.0.1", 18131), H).serve_forever()
