@@ -23,7 +23,7 @@ def provs(market): return list(ACCS) + (PAPER if market == "crypto" else [])
 
 
 # Temporary (Groq daily token quota): until this moment qwen looks only at the symbols where GPT has just placed a trade.
-FOLLOW_UNTIL = 1798502400      # 2026-12-29 00:00 UTC
+FOLLOW_UNTIL = 0               # switched off 28.12: qwen decides on its own on all symbols
 
 
 def follows(prov): return prov == "qwen" and time.time() < FOLLOW_UNTIL
