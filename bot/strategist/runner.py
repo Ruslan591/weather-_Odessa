@@ -19,6 +19,8 @@ def is_gem(prov): return prov.startswith("gemini")
 GROQ = {"groq": S.MODELS[0][1], "qwen": "qwen/qwen3.8-27b"}      # Groq limits are counted per model
 
 
+QWEN_FEW = "EURUSD GBPUSD USDJPY AUDUSD USDCAD".split()
+QWEN_FEW_UNTIL = 1798502400      # 29.12 00:00 UTC: daily token quota recovers, then all pairs again
 def provs(market): return list(ACCS) + (PAPER if market == "crypto" else [])
 MAXN = 4
 api = F.Api()
@@ -658,7 +660,7 @@ def cycle(db):
         busy = []
         for prov in parts:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
-            if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
+            if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym) and not (prov == "qwen" and market == "forex" and time.time() < QWEN_FEW_UNTIL and sym not in QWEN_FEW):
                 busy.append(prov)
         held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
         if not busy and not held: continue
