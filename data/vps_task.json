@@ -1,1 +1,1 @@
-{"task_id": "q-1798412335", "cmd": "journalctl -u sk-exec-fx --since '-6min' --no-pager | grep drain | tail -6 | iconv -c -f UTF-8 -t UTF-8; python3 -c 'import json;print(json.load(open(\"/opt/trading-bot/positions_fx/sk_exec_state.json\")).get(\"drained\"))' 2>&1; grep -n '^D = \\|^D=' /opt/trading-bot/fx/fx_exec.py", "timeout": 60}
+{"task_id": "q-1798412973", "cmd": "md5sum /opt/trading-bot/strategist/runner.py; date -u; journalctl -u strategist --since '-10min' --no-pager | grep -v systemd | tail -5 | cut -b1-160 | iconv -c -f UTF-8 -t UTF-8", "timeout": 60}
