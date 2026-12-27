@@ -1,1 +1,1 @@
-{"task_id": "tt-75274e02", "cmd": "cd /opt/weather-tg; md5sum weather_tg_2weeks.py weather_tg_video.py weather_tg_review.py weather_tg_buffer.py; grep -n 2weeks *.py | head", "timeout": 50}
+{"task_id": "tt-03ad46e3", "cmd": "cd /opt/weather-tg; cp -p tg.env tg.env.bak_kinds1227; sed -i '/^BUFFER_KINDS=/d' tg.env; [ -n \"$(tail -c1 tg.env)\" ] && echo >> tg.env; echo 'BUFFER_KINDS=morning,evening,noon,afternoon,week,rest,weekend,prelim' >> tg.env; grep '^BUFFER_' tg.env; cat twoweeks_state.json", "timeout": 50}
