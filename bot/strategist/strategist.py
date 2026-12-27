@@ -228,19 +228,21 @@ QWEN_LAST = [0.0]
 
 
 def ask_qwen(model, key, text):
-    """Groq free tier: 1000 output tokens and 200K tokens a day for this model. No thinking: it often did not fit and cost a second request."""
-    time.sleep(max(0, QWEN_LAST[0] + 62 - time.time()))
-    try:
+    """Groq: 1000 output tokens a minute, 200K tokens a day. A longer answer is let through, then we wait accordingly.
+    Without thinking only if the answer did not fit into 2500."""
+    for effort, limit in (("low", 2500), ("none", 1000)):
+        time.sleep(max(0, QWEN_LAST[0] - time.time()))         # QWEN_LAST = earliest time of the next request
+        QWEN_LAST[0] = time.time() + 62
         r = http("https://api.groq.com/openai/v1/chat/completions",
                  {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
-                  "max_completion_tokens": 1000, "reasoning_effort": "none", "reasoning_format": "hidden"},
+                  "max_completion_tokens": limit, "reasoning_effort": effort, "reasoning_format": "hidden"},
                  {"Authorization": "Bearer " + key})
-    finally:
-        QWEN_LAST[0] = time.time()
-    c = r["choices"][0]
-    if c.get("finish_reason") != "stop" or not c["message"].get("content"):
+        u = r.get("usage", {})
+        QWEN_LAST[0] = time.time() + max(62, (u.get("completion_tokens") or limit) * 0.06 + 5)
+        c = r["choices"][0]
+        if c.get("finish_reason") == "stop" and c["message"].get("content"): break
+    else:
         raise RuntimeError("answer did not fit into the output limit")
-    u = r.get("usage", {})
     return c["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
 
 
