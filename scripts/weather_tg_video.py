@@ -2002,7 +2002,7 @@ def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
     t_ = temp(tiles[0][1]) + "°"
     if low:
         t_ = temp(low[1]).rstrip("°") + "…" + t_
-    put(1000, t_, 300, (255, 214, 120))
+    put(1000, t_, 200, (255, 214, 120))
     for y, (lab, v, unit, col) in zip((1230, 1330), tiles[1:3]):
         put(y, "%s %s %s" % (lab.capitalize(), val(v), unit), 72, col)
     put(1500, TG_NAME, 60, (120, 190, 255))
