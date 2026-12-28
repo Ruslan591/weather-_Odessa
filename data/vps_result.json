@@ -1,7 +1,7 @@
 {
-  "task_id": "q-1798456158",
+  "task_id": "q-1798456228",
   "returncode": 0,
-  "stdout": "00:09 EURUSD non 3607 1170; 00:10 GBPUSD non 3606 1322; 00:12 USDJPY non 3614 738; 00:13 AUDUSD err None None; 00:14 USDCAD non 3620 1220; 00:15 USDCHF err None None; 00:16 NZDUSD err None None; 00:17 EURJPY non 3610 752; 00:18 GBPJPY err None None; 00:19 EURGBP non 3737 799; 00:20 US500 err None None; 04:09 EURUSD non 3603 2367; 04:11 USDJPY acc 3614 2374; 04:14 AUDUSD non 3846 2063; 04:16 USDCHF non 3650 1487; 04:17 NZDUSD err None None; 04:18 EURJPY err None None; 04:22 GBPJPY non 3574 104; 04:23 US500 err None None; 08:15 EURUSD non 3578 123; 08:16 GBPUSD non 3605 1657; 08:18 AUDUSD err None None; 08:19 USDCAD non 3618 999; 08:20 USDCHF err None None; 08:21 NZDUSD non 3860 1533; 08:23 EURJPY err None None; 08:24 GBPJPY err None None; 08:25 EURGBP err None None; 08:26 US500 non 3581 2029; \n EURGBP 3875\nOK stop 3752 1025\n",
+  "stdout": "active\n30:def http(url, data=None, headers=None):\n31-    h = {\"User-Agent\": \"strategist/1.0\", \"Content-Type\": \"application/json\"}; h.update(headers or {})\n32-    r = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=h), timeout=240)\n33-    return json.loads(r.read())\n34-\n35-\n36-VOL = {\"US500\": 0.01}          # minimum order volume, default 1000 units\n37-_MID = {}\n38-\n39-\n40-def tick(sym): return 0.01 if sym == \"US500\" else 0.001 if sym.endswith(\"JPY\") else 0.00001\n41-\n42-\n43-def min_gap(sym, price):\n44-    \"\"\"Smallest allowed distance of a stop from the price (forex account).\"\"\"\n45-    return price * 0.001 if sym == \"US500\" else 0.1 if sym.endswith(\"JPY\") else 0.001\n46-\n47-\n48-def broker_mid(sym):\n49-    \"\"\"Mid price from the broker, cached for 3 s.\"\"\"\n50-    got = _MID.get(sym)\n51-    if got and time.time() - got[0] < 3: return got[1]\n52-    sys.path.insert(0, \"/opt/trading-bot/fx\")\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-28T11:10:04Z"
+  "completed_at_utc": "2026-12-28T11:11:09Z"
 }
