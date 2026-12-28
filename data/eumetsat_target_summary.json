@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-28T07:07:43Z",
+  "timestamp": "2026-12-28T07:12:24Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-28T06:45:00.000Z",
   "target_id": 0,
@@ -27,6 +27,24 @@
   "local_suppressed_count": 4,
   "system_candidates": [
     {
+      "target_id": 1,
+      "area_km2": 5441.3,
+      "distance_km": 78.6,
+      "bearing_deg": 230.0,
+      "compass": "ЮЗ",
+      "elongation_aspect_ratio": 6.79,
+      "elongation_axis_deg": 26.0,
+      "elongation_axis_compass": "СВ-ЮЗ",
+      "frontlike": true,
+      "window_spanning": false,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
+      "has_precip": false,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    },
+    {
       "target_id": 7,
       "area_km2": 376.3,
       "distance_km": 310.4,
@@ -45,7 +63,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "system_suppressed_count": 3,
+  "system_suppressed_count": 2,
   "frontal_tracks": [
     {
       "track_id": 4831,
@@ -136,19 +154,19 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-28T06:40:00.000Z"
+        "timestamp": "2026-12-28T06:50:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-28T06:40:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-28T06:50:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": true,
         "timestamp": "2026-12-28T07:07:18Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
+    "votes_confirmed": 2,
+    "votes_not_confirmed": 1,
     "consensus": "disputed"
   },
   "phenomena": {
@@ -161,5 +179,5 @@
       "timestamp": "2026-12-28T07:07:32Z"
     }
   },
-  "verdict": "Цель в 60км З, безоблачно — каналы расходятся: cloud_phase_type подтверждают, ir_motion/geocolour_motion нет. Почти не движется. Отдельно: система синоптического масштаба (5441км²) в 79км ЮЗ (вытянута СВ-ЮЗ (26°), похоже на фронт)."
+  "verdict": "Цель в 60км З, безоблачно — каналы расходятся: geocolour_motion/cloud_phase_type подтверждают, ir_motion нет. Почти не движется. Отдельно: система синоптического масштаба (5441км²) в 79км ЮЗ (вытянута СВ-ЮЗ (26°), похоже на фронт)."
 }
