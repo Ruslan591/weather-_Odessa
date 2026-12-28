@@ -251,7 +251,7 @@ def ask(provider, model, key, text):
     if provider == "groq":
         r = http("https://api.groq.com/openai/v1/chat/completions",
                  {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
-                  "max_completion_tokens": 2000, "reasoning_effort": "medium"}, {"Authorization": "Bearer " + key})
+                  "max_completion_tokens": 3500, "reasoning_effort": "medium"}, {"Authorization": "Bearer " + key})
         u = r.get("usage", {})
         return r["choices"][0]["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
     r = http("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
