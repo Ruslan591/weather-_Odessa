@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-28T05:24:46Z",
+  "timestamp": "2026-12-28T05:27:27Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-28T04:45:00.000Z",
-  "target_id": 1,
-  "target_area_km2": 68.0,
-  "target_distance_km": 95.7,
-  "target_bearing_deg": 239.0,
-  "target_compass": "ЮЗ",
+  "target_id": 4,
+  "target_area_km2": 240.2,
+  "target_distance_km": 160.7,
+  "target_bearing_deg": 360.0,
+  "target_compass": "С",
   "system": {
     "target_id": 2,
     "area_km2": 11523.0,
@@ -76,6 +76,23 @@
       "geocolour_confirmed": true
     },
     {
+      "target_id": 18,
+      "area_km2": 72.1,
+      "distance_km": 265.0,
+      "bearing_deg": 352.0,
+      "compass": "С",
+      "elongation_aspect_ratio": 3.06,
+      "elongation_axis_deg": 15.0,
+      "elongation_axis_compass": "С-Ю",
+      "frontlike": false,
+      "phase_label": "безоблачно",
+      "type_label": "безоблачно",
+      "has_precip": false,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    },
+    {
       "target_id": 19,
       "area_km2": 105.4,
       "distance_km": 267.8,
@@ -93,7 +110,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 11,
+  "local_suppressed_count": 10,
   "system_candidates": [
     {
       "target_id": 2,
@@ -105,6 +122,24 @@
       "elongation_axis_deg": 113.0,
       "elongation_axis_compass": "ЮВ-СЗ",
       "frontlike": false,
+      "window_spanning": false,
+      "phase_label": "безоблачно",
+      "type_label": "безоблачно",
+      "has_precip": false,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
+    },
+    {
+      "target_id": 3,
+      "area_km2": 7596.2,
+      "distance_km": 126.3,
+      "bearing_deg": 229.0,
+      "compass": "ЮЗ",
+      "elongation_aspect_ratio": 3.43,
+      "elongation_axis_deg": 19.0,
+      "elongation_axis_compass": "С-Ю",
+      "frontlike": true,
       "window_spanning": false,
       "phase_label": "безоблачно",
       "type_label": "безоблачно",
@@ -150,7 +185,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "system_suppressed_count": 3,
+  "system_suppressed_count": 2,
   "frontal_tracks": [
     {
       "track_id": 4818,
@@ -164,10 +199,10 @@
       "area_km2": 7596.2,
       "axis_deg": 19.0,
       "aspect_ratio": 3.43,
-      "velocity_kmh": 6.1,
+      "velocity_kmh": 6.8,
       "movement_bearing_deg": 90.0,
       "movement_bearing_compass": "В",
-      "axis_rotation_deg": 11.0,
+      "axis_rotation_deg": 17.0,
       "tile": "near",
       "ahead_station": {
         "name": "SULINA",
@@ -203,10 +238,44 @@
       "current_target_id": 3,
       "has_precip": false,
       "has_lightning": false,
-      "ahead_obs": null,
-      "behind_obs": null,
-      "front_type": null,
-      "front_type_confidence": null
+      "ahead_obs": {
+        "obs_time": "2026-12-28T04:00:00Z",
+        "raw": "15360,2026,12,28,04,00,AAXX 28041 15360 25462 83304 10012 20010 30137 40155 58009 886// 333 55300 20000 59053 60005 91006 90710 91106==",
+        "temp": 1.2,
+        "station_pressure": 1013.7,
+        "sea_pressure": 1015.5,
+        "pressure_tendency_code": "8",
+        "pressure_tendency_value": -0.9,
+        "total_cloud_okta": 8,
+        "wind_dir_deg": 330,
+        "wind_speed_ms": 4,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": null,
+        "present_weather_label": null,
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "behind_obs": {
+        "obs_time": "2026-12-28T03:00:00Z",
+        "raw": "33885,2026,12,28,03,00,AAXX 28031 33885 41594 80000 10006 20005 30022 40167 57007 71022 85540 333 55000 555 20006 7993/=",
+        "temp": 0.6,
+        "station_pressure": 1002.2,
+        "sea_pressure": 1016.7,
+        "pressure_tendency_code": "7",
+        "pressure_tendency_value": -0.7,
+        "total_cloud_okta": 8,
+        "wind_dir_deg": null,
+        "wind_speed_ms": 0,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": 10,
+        "present_weather_label": "явление ww=10",
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "front_type": "cold",
+      "front_type_confidence": "station"
     }
   ],
   "also_suppressed_nearby": {
@@ -246,5 +315,5 @@
       "timestamp": "2026-12-28T05:24:32Z"
     }
   },
-  "verdict": "CLM отметил цель в 96км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (11523км²) в 118км СЗ."
+  "verdict": "CLM отметил цель в 161км С, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (11523км²) в 118км СЗ."
 }
