@@ -2009,12 +2009,17 @@ def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
     return img
 
 
-def add_cover(video, data, tmpd):
+def add_cover(video, data, tmpd, cut=0.0, sec=COVER_SEC):
     """Накладывает обложку на начало ролика. -> путь нового файла."""
     png, out = os.path.join(tmpd, "cover.png"), os.path.join(tmpd, "episode_cover.mp4")
     cover_card(data).save(png)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", png, "-filter_complex", "[0:v][1:v]overlay=enable='lt(t,%s)',format=yuv420p" % COVER_SEC,
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "copy", "-movflags", "+faststart", out], check=True, timeout=600)
+    fc = "[0:v]trim=start=%.3f,setpts=PTS-STARTPTS[b];[b][1:v]overlay=enable='lt(t,%s)',format=yuv420p[v]" % (cut, sec)
+    af = ["-map", "0:a", "-c:a", "copy"]
+    if cut:   # быстрое начало: вступительный заголовок вырезан из картинки и звука
+        fc += ";[0:a]atrim=start=%.3f,asetpts=PTS-STARTPTS,afade=t=in:d=0.15[a]" % cut
+        af = ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", png, "-filter_complex", fc, "-map", "[v]", *af,
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", out], check=True, timeout=600)
     return out
 
 
@@ -2041,13 +2046,16 @@ def tiktok_job(path):
         open(audio, "wb").write(job["mp3"])
         render_video(out, job["shown"], job["spoken"], [audio], job["data"], log=ch.log, durs=job["durs"])
         t_ = job["title"]
-        cover_ms = 2500
+        cover_ms, cut = 2500, 0.0
         try:
-            out = add_cover(out, job["data"], tmpd)
+            d_ = job["durs"]
+            fast = env.get("TIKTOK_FAST", "").lower() == "true" and len(d_) > 1 and d_[0] <= 8
+            cut = d_[0] if fast else 0.0
+            out = add_cover(out, job["data"], tmpd, cut=cut, sec=2.0 if fast else COVER_SEC)
             cover_ms = 100
         except Exception as e:
             ch.log("обложка TikTok: сбой %s: %s" % (type(e).__name__, str(e)[:200]))
-        ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=sum(job["durs"]))
+        ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=sum(job["durs"]) - cut)
         ch.log("видео TikTok: %s, отправлено: %s" % (t_, ok))
         draft = bool(job.get("draft"))
         kinds = (env.get("BUFFER_KINDS") or "morning").split(",")   # по умолчанию одно напоминание в день
