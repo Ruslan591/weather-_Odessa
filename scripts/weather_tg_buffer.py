@@ -45,7 +45,7 @@ def _repo_key(path="/opt/weather-pipeline/repo/.env"):   # ключ лежит �
     return None
 
 
-def publish(env, path, text, draft=False):
+def publish(env, path, text, draft=False, cover_ms=2500):
     """Загрузить ролик и создать пост (сразу или черновиком). -> id поста. Повторов нет: иначе возможен двойной пост."""
     key = env.get("BUFFER_API_KEY") or _repo_key()
     if not key:
@@ -61,7 +61,7 @@ def publish(env, path, text, draft=False):
         "Authorization": "Bearer " + key, "Tus-Resumable": "1.0.0", "Content-Type": "application/offset+octet-stream", "User-Agent": "weather-odessa/1.0",
         "Upload-Length": str(len(data)), "Upload-Metadata": "filename %s,organizationId %s" % (b64("weather.mp4"), b64(org))})
     asset = _send(req, 300)
-    inp = {"channelId": ch["id"], "text": text, "schedulingType": env.get("BUFFER_MODE") or "notification", "mode": "shareNow", "assets": [{"video": {"id": asset["id"], "metadata": {"thumbnailOffset": 2500}}}],   # обложка: первая карточка с заголовком и крупными цифрами
+    inp = {"channelId": ch["id"], "text": text, "schedulingType": env.get("BUFFER_MODE") or "notification", "mode": "shareNow", "assets": [{"video": {"id": asset["id"], "metadata": {"thumbnailOffset": cover_ms}}}],   # обложка: кадр cover_card в начале ролика
           
            "metadata": {"tiktok": {"isAiGenerated": True}}}   # озвучка синтезирована ИИ
     if draft:
