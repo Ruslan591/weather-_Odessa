@@ -185,7 +185,8 @@ def sync_broker(db):
                 if oid in orders:
                     if now > expire: call("DELETE", "/api/v1/accounts/%s/orders/%s" % (acc, oid))
                     continue
-                cand = [x for x in deals.values() if x.get("ticker") == sym and x.get("side") in (side, None) and x["id"] not in used]
+                cand = [x for x in deals.values() if x.get("ticker") == sym and x.get("side") in (side, None) and x["id"] not in used
+                        and (x.get("open_time") or 0) >= t - 60]    # not an older deal from history
                 if cand:
                     x = cand[-1]; used.add(x["id"]); upd(db, sid, state="open", deal_id=x["id"], fill=x.get("open_price"), t_in=now); protect(db, sid, acc, x["id"])
                 elif now - t > 120: upd(db, sid, state="canceled", t_out=now)
