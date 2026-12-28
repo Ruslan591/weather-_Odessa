@@ -1,7 +1,7 @@
 {
-  "task_id": "q-1798416320",
+  "task_id": "q-1798416575",
   "returncode": 0,
-  "stdout": "Mon Dec 28 00:06:01 UTC 2026\nactive\n: 12-28 00:03:38 batch gemini EURUSD GBPUSD USDJPY AUDUSD USDCAD gemini-helium 17583 4383\n741:if __name__ == \"__main__\":\n742-    main()\n94:def fx_closed():\n95-    n = time.gmtime()\n96-    if time.strftime(\"%m-%d\", n) in EARLY and n.tm_hour >= 17: return True\n97-    return (n.tm_wday == 5 or (n.tm_wday == 4 and n.tm_hour >= 21) or (n.tm_wday == 6 and n.tm_hour < 21)\n98-            or time.strftime(\"%m-%d\", n) in (\"12-25\", \"01-01\"))\n99-\n100-\n101-def place(db, sid, prov, market, sym, s, price):\n102-    now = int(time.time()); side, typ = s[\"side\"], s[\"order_type\"]\n",
+  "stdout": "Mon Dec 28 00:10:01 UTC 2026\n:38 batch gemini EURUSD GBPUSD USDJPY AUDUSD USDCAD gemini-helium 17583 4383\n:18 batch gemini USDCHF NZDUSD EURJPY GBPJPY EURGBP gemini-helium 17743 4625\n:52 batch gemini US500 gemini-helium 3766 2515\n:08 batch gemini2 EURUSD GBPUSD USDJPY AUDUSD USDCAD gemini-4-hydrogen 17581 2101\n:38 batch gemini2 USDCHF NZDUSD EURJPY GBPJPY EURGBP gemini-4-hydrogen 17741 2127\n:17 batch gemini2 US500 gemini-4-hydrogen 3766 1175\n:19 EURUSD groq openai/gpt-oss-120b/v1 none\n:19 EURUSD gemini gemini-helium none вернётся к паре через 8 ч\n:19 EURUSD gemini2 gemini-4-hydrogen none вернётся к паре через 8 ч\n:21 EURUSD qwen qwen/qwen3.8-27b none\n:57 GBPUSD groq openai/gpt-oss-120b/v1 none вернётся к паре через 8 ч\n:57 GBPUSD gemini gemini-helium none вернётся к паре через 8 ч\n:57 GBPUSD gemini2 gemini-4-hydrogen none вернётся к паре через 8 ч\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-28T00:06:01Z"
+  "completed_at_utc": "2026-12-28T00:10:01Z"
 }
