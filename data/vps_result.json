@@ -1,7 +1,7 @@
 {
-  "task_id": "strat-day-1798489762",
+  "task_id": "strat-day-1798490347",
   "returncode": 0,
-  "stdout": "Dec 28 20:17:58 weather-odessa-vps python[831280]: qwen refused: {\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 2197. The request's expected output tokens exceed the enforced limit; reduce max_tokens (or the request's expected output) and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\nDec 28 20:19:00 weather-odessa-vps python[831280]: qwen refused: {\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 2111. The request's expected output tokens exceed the enforced limit; reduce max_tokens (or the request's expected output) and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\nDec 28 20:20:02 weather-odessa-vps python[831280]: qwen refused: {\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 2111. The request's expected output tokens exceed the enforced limit; reduce max_tokens (or the request's expected output) and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+  "stdout": "POS715 71 76\n(715, 'closed', -2.11, 173.58, 173.43, 173.089)\n47:    out = rows(\"select t.*, s.model, s.approach, s.reason, s.cancel_if, (select count(*) from trades x where x.sid<=t.sid) as num from trades t join signals s on s.id=t.sid order by t.sid desc\")\nMon Dec 28 20:40:02 UTC 2026\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-28T20:30:01Z"
+  "completed_at_utc": "2026-12-28T20:40:02Z"
 }
