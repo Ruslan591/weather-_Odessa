@@ -36,12 +36,13 @@ async function show(market,sym,t){
   }catch(e){}},1000);
   const near=x=>{let r=bars[0].time;for(const b of bars)if(b.time<=x)r=b.time;return r};
   const m=[];const t0=t.t||t.ts;
-  const dot=(at,price,color)=>chart.addLineSeries({color,lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:7,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}).setData([{time:near(at),value:+price}]);
-  if(t.t_in&&t.fill){dot(t.t_in,t.fill,'#39f');m.push({time:near(t.t_in),position:'belowBar',color:'#39f',shape:t.side=='sell'?'arrowDown':'arrowUp',text:'вход'})}
+  const dot=(at,price,color)=>chart.addLineSeries({color,lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:3,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}).setData([{time:near(at),value:+price}]);
+  if(t.t_in&&t.fill){dot(t.t_in,t.fill,'#39f')}
   if(t.t_out&&t.exit)dot(t.t_out,t.exit,'#fff');
   if(t0)m.push({time:near(t0),position:'aboveBar',color:'#ff0',shape:'circle',text:'сигнал'});
   if(t.t_out)m.push({time:near(t.t_out),position:'aboveBar',color:'#fff',shape:'square',text:'выход'});
-  (D.manage||[]).filter(x=>x.sid==t.sid&&x.result=='updated').forEach(x=>m.push({time:near(x.t),position:'belowBar',color:'#fa0',shape:'arrowUp',text:'перенос'}));
+  const ups=(D.manage||[]).filter(x=>x.sid==t.sid&&x.result=='updated');
+  [...new Set(ups.map(x=>+x.stop))].filter(v=>v!=+t.stop&&v!=+t.stop0).forEach(v=>s.createPriceLine({price:v,color:'rgba(238,85,85,0.45)',lineStyle:3,axisLabelVisible:false}));
   m.sort((a,b)=>a.time-b.time);
   s.setMarkers(m);
 }
