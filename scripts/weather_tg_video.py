@@ -2049,7 +2049,7 @@ def tiktok_job(path):
         cover_ms, cut = 2500, 0.0
         try:
             d_ = job["durs"]
-            fast = env.get("TIKTOK_FAST", "").lower() == "true" and len(d_) > 1 and d_[0] <= 8
+            fast = env.get("TIKTOK_FAST", "").lower() == "true" and len(d_) > 1 and d_[0] <= 12
             cut = d_[0] if fast else 0.0
             out = add_cover(out, job["data"], tmpd, cut=cut, sec=2.0 if fast else COVER_SEC)
             cover_ms = 100
