@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-28T22:30:00.000Z",
+  "timestamp": "2026-12-28T22:40:00.000Z",
   "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
@@ -12,102 +12,114 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 38.4,
+  "speed_kmh": 39.0,
   "direction_compass": "СВ",
-  "bearing_deg": 56.3,
+  "bearing_deg": 55.2,
   "frame_pairs_used": 5,
-  "acceleration_kmh": 4.7,
-  "turning_deg": 0.1,
+  "acceleration_kmh": 2.9,
+  "turning_deg": -0.7,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 22.0,
-      "bearing_deg": 57.0,
+      "distance_km": 21.3,
+      "bearing_deg": 54.0,
       "compass": "СВ"
     },
     "60min": {
-      "distance_km": 46.7,
-      "bearing_deg": 57.0,
+      "distance_km": 44.2,
+      "bearing_deg": 54.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 104.6,
-      "bearing_deg": 57.0,
+      "distance_km": 95.4,
+      "bearing_deg": 53.0,
       "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
-    0.292,
     0.352,
     0.414,
-    0.481,
+    0.48,
     0.536,
-    0.594
+    0.594,
+    0.62
   ],
-  "area_trend_delta": 0.303,
+  "area_trend_delta": 0.268,
   "area_trend_verdict": "растёт",
   "mean_brightness_over_time": [
-    103.1,
     104.1,
     104.9,
     105.5,
     105.7,
-    105.6
+    105.6,
+    105.5
   ],
-  "brightness_trend_delta": 2.6,
+  "brightness_trend_delta": 1.5,
   "station_state": "cloud",
-  "station_area_fraction": 0.848,
-  "cloud_mass_distance_km": 84.4,
+  "station_area_fraction": 0.985,
+  "cloud_mass_distance_km": 84.8,
   "cloud_mass_bearing_deg": 156.0,
   "cloud_mass_compass": "ЮВ",
-  "cloud_mass_area_km2": 338,
-  "cloud_mass_contrast_sigma": 1.87,
+  "cloud_mass_area_km2": 323,
+  "cloud_mass_contrast_sigma": 1.83,
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": true,
-    "target_id": 1,
-    "target_area_km2": 68.0,
-    "roi_contrast_sigma": 0.97,
-    "verdict": "ИК подтверждает: в ROI CLM-цели повышенная яркость (облако)"
+    "confirmed": false,
+    "target_id": 0,
+    "target_area_km2": 80.1,
+    "roi_contrast_sigma": -0.21,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
-      "target_id": 0,
-      "available": true,
-      "roi_contrast_sigma": -0.31,
-      "confirmed": false
-    }
-  ],
-  "local_analysis_all": [
-    {
-      "target_id": 1,
-      "available": true,
-      "roi_contrast_sigma": 0.97,
-      "confirmed": true
-    },
-    {
       "target_id": 2,
       "available": true,
-      "roi_contrast_sigma": -0.92,
-      "confirmed": false
-    },
-    {
-      "target_id": 3,
-      "available": true,
-      "roi_contrast_sigma": -1.5,
-      "confirmed": false
-    },
-    {
-      "target_id": 4,
-      "available": true,
-      "roi_contrast_sigma": -0.92,
+      "roi_contrast_sigma": -0.61,
       "confirmed": false
     },
     {
       "target_id": 5,
       "available": true,
-      "roi_contrast_sigma": -0.88,
+      "roi_contrast_sigma": -0.85,
+      "confirmed": false
+    }
+  ],
+  "local_analysis_all": [
+    {
+      "target_id": 0,
+      "available": true,
+      "roi_contrast_sigma": -0.21,
+      "confirmed": false
+    },
+    {
+      "target_id": 1,
+      "available": true,
+      "roi_contrast_sigma": -0.39,
+      "confirmed": false
+    },
+    {
+      "target_id": 3,
+      "available": true,
+      "roi_contrast_sigma": -0.66,
+      "confirmed": false
+    },
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_contrast_sigma": -1.46,
+      "confirmed": false
+    },
+    {
+      "target_id": 6,
+      "available": true,
+      "roi_contrast_sigma": -1.32,
+      "confirmed": false
+    },
+    {
+      "target_id": 7,
+      "available": true,
+      "roi_contrast_sigma": -0.63,
       "confirmed": false
     }
   ],
