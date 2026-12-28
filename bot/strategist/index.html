@@ -4,7 +4,7 @@
 <style>body{font:15px sans-serif;margin:8px;background:#111;color:#ddd}.c{border:1px solid #444;border-radius:8px;padding:8px;margin:6px 0}
 .g{color:#4c4}.r{color:#e55}small{color:#999}#box{position:fixed;inset:0;z-index:20;background:#111;display:none;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}#hd{display:flex;gap:12px;align-items:center;padding:6px 8px}#x{font-size:22px;padding:6px 16px;background:#222;color:#ddd;border:1px solid #444;border-radius:8px}#ch{flex:1;min-height:0}summary{padding:8px 0;font-weight:bold}#nav a{display:inline-block;padding:8px 20px;margin-right:8px;border:1px solid #444;border-radius:8px;color:#ddd;text-decoration:none}#nav a.on{background:#246}#mods button{font:14px sans-serif;text-align:left;display:block;width:100%;padding:8px;margin:4px 0;background:#181818;color:#ddd;border:1px solid #444;border-radius:8px}#mods button.on{background:#246}.flt{position:sticky;top:0;z-index:5;background:#111;padding:6px 0;display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #333}.flt select,.flt button{padding:10px 6px;background:#181818;color:#ddd;border:1px solid #444;border-radius:8px;font:15px sans-serif}.flt button{min-width:46px}.flt button.on{background:#246}.flt .w{flex:1;min-width:0}.flt .br{flex-basis:100%;height:0}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0}td,th{border:1px solid #333;padding:9px 2px;text-align:center;font-size:13px}th{color:#999;font-weight:normal}.c,.ph{scroll-margin-top:110px}.gh{margin:16px 0 4px;padding:6px 8px;background:#222;border-left:4px solid #39f;font-weight:bold}.ph{margin:10px 0 2px;border-bottom:1px solid #444;padding-bottom:3px}.ph small,.gh small{font-weight:normal}</style>
 <div style="display:flex;align-items:center;gap:8px;font-size:12px;opacity:.75"><span id="dot" style="width:10px;height:10px;border-radius:50%;background:#e55"></span><span id="conn">подключение…</span><span id="upd" style="margin-left:auto;margin-right:56px"></span></div>
-<h3>Модель-стратег</h3><div id="nav"><a href="/">Форекс</a><a href="/binance">Binance</a></div><div id="acc"></div><div id="mods"></div><div id="box"><div id="hd"><button id="x">✕</button><div id="ct"></div></div><div id="ch"></div></div><div id="list"></div><div id="sig"></div>
+<h3>Модель-стратег</h3><div id="nav"><a href="/">Форекс</a><a href="/binance">Binance</a></div><div id="cal" style="font-size:12px;opacity:.8;margin:6px 0"></div><div id="acc"></div><div id="mods"></div><div id="box"><div id="hd"><button id="x">✕</button><div id="ct"></div></div><div id="ch"></div></div><div id="list"></div><div id="sig"></div>
 <script>
 const $=id=>document.getElementById(id), N={groq:'GPT-OSS',gemini:'Gemini Helium',gemini2:'Gemini Hydrogen',qwen:'Qwen'}, ACC={groq:'92234291',gemini:'92234294',gemini2:'92234292',qwen:'92234293'};
 let D, chart, live, F='';
@@ -101,7 +101,13 @@ async function load(){
   const lv=JSON.stringify(j.live), moved=lv!=LIVE; LIVE=lv;
   if(changed||moved)render(changed);
 }
+function calLine(c){
+  const e=document.getElementById('cal'); if(!e||!c)return; const d=s=>new Date(s.replace(' ','T')+':00Z'), f=s=>d(s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const n=(c.closures||[]).find(x=>d(x.to)>new Date()), stale=!c.ok||Date.now()-d(c.updated||'2000-01-01 00:00')>172800000;
+  e.textContent=(n?'Праздник у брокера: закрыто с '+f(n.from)+' по '+f(n.to):'Праздников в объявлениях брокера нет')+(c.checked?' · проверено '+f(c.checked):'')+(stale?' · ⚠ расписание не обновляется':'')+((c.warnings||[]).length?' · ⚠ '+c.warnings.join('; '):'');
+}
 function render(all){
+  calLine(C.cal);
   D={...C,trades:C.trades.filter(t=>t.market==M).map(t=>({...t,...(JSON.parse(LIVE||'{}')[t.sid]||{})})),signals:C.signals.filter(s=>s.market==M)};
 
   $('acc').innerHTML=Object.keys(N).map(p=>{
