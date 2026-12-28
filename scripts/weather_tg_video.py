@@ -1957,6 +1957,67 @@ def spawn_tiktok(shown, spoken, data, mp3, durs, title, log=print, kind="", draf
     log("видео: вариант для TikTok отдан фоновому процессу")
 
 
+COVER_SEC = 0.4   # обложка TikTok: первые кадры ролика, длина и звук не меняются
+
+
+def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
+    """Кадр-обложка: всё крупно и внутри центра 3:4 (y 240..1680), низ свободен под счётчик просмотров."""
+    img = make_base().convert("RGB")
+    d = ImageDraw.Draw(img)
+    tiles = data["tiles"]
+
+    def fit(s, size, maxw=960):
+        while size > 30 and d.textlength(s, font=F(size, True)) > maxw:
+            size -= 4
+        return F(size, True)
+
+    def put(y, s, size, col):
+        d.text((W // 2, y), s, font=fit(s, size), fill=col, anchor="mm")
+
+    def val(v):
+        return v if isinstance(v, str) else fnum(v, 0 if abs(v) >= 10 or v == int(v) else 1)
+
+    def temp(v):
+        return v if isinstance(v, str) else ftemp(v)
+
+    put(330, label, 56, (120, 190, 255))
+    head = " ".join(data["headline_lines"])
+    if not re.search(r"\d\s*(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)", head):   # дата уже в заголовке
+        put(420, data["date"], 56, (255, 255, 255))
+    for size in (84, 72, 60, 50):
+        lines, cur = [], ""
+        for w in head.split():
+            t = (cur + " " + w).strip()
+            if cur and d.textlength(t, font=F(size, True)) > 960:
+                lines.append(cur)
+                cur = w
+            else:
+                cur = t
+        lines.append(cur)
+        if len(lines) <= 3:
+            break
+    for i, ln in enumerate(lines[:3]):
+        put(560 + i * 100, ln, size, (255, 255, 255))
+    low = tiles[3] if tiles[3][0].startswith("МИН") else None
+    t_ = temp(tiles[0][1]) + "°"
+    if low:
+        t_ = temp(low[1]).rstrip("°") + "…" + t_
+    put(1000, t_, 300, (255, 214, 120))
+    for y, (lab, v, unit, col) in zip((1230, 1330), tiles[1:3]):
+        put(y, "%s %s %s" % (lab.capitalize(), val(v), unit), 72, col)
+    put(1500, TG_NAME, 60, (120, 190, 255))
+    return img
+
+
+def add_cover(video, data, tmpd):
+    """Накладывает обложку на начало ролика. -> путь нового файла."""
+    png, out = os.path.join(tmpd, "cover.png"), os.path.join(tmpd, "episode_cover.mp4")
+    cover_card(data).save(png)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", png, "-filter_complex", "[0:v][1:v]overlay=enable='lt(t,%s)',format=yuv420p" % COVER_SEC,
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "copy", "-movflags", "+faststart", out], check=True, timeout=600)
+    return out
+
+
 def tiktok_job(path):
     import fcntl
     import pickle
@@ -1980,6 +2041,12 @@ def tiktok_job(path):
         open(audio, "wb").write(job["mp3"])
         render_video(out, job["shown"], job["spoken"], [audio], job["data"], log=ch.log, durs=job["durs"])
         t_ = job["title"]
+        cover_ms = 2500
+        try:
+            out = add_cover(out, job["data"], tmpd)
+            cover_ms = 100
+        except Exception as e:
+            ch.log("обложка TikTok: сбой %s: %s" % (type(e).__name__, str(e)[:200]))
         ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=sum(job["durs"]))
         ch.log("видео TikTok: %s, отправлено: %s" % (t_, ok))
         draft = bool(job.get("draft"))
@@ -1987,7 +2054,7 @@ def tiktok_job(path):
         if draft or job.get("publish") or (env.get("BUFFER_AUTO", "").lower() == "true" and job.get("kind") in kinds):   # отправка через Buffer
             try:
                 import weather_tg_buffer as buf
-                pid = buf.publish(env, out, buf.caption(t_, job.get("kind", "")), draft=draft)
+                pid = buf.publish(env, out, buf.caption(t_, job.get("kind", "")), draft=draft, cover_ms=cover_ms)
                 ch.log("Buffer: %s %s (%s)" % ("черновик" if draft else "пост", pid, t_))
             except Exception as e:
                 ch.log("Buffer: сбой %s: %s" % (type(e).__name__, str(e)[:200]))
@@ -2658,7 +2725,7 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
     return shown, spoken, data
 
 
-def video_cover(path, at=2.5):
+def video_cover(path, at=2.5):   # для TikTok-копии с обложкой кадр 2,5 с в Telegram остаётся прежним
     """JPEG-кадр первой карточки ролика. -> bytes или None."""
     import subprocess
     try:
