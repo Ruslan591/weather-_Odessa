@@ -1,7 +1,7 @@
 {
-  "task_id": "strat-day-1798490347",
+  "task_id": "strat-day-1798490744",
   "returncode": 0,
-  "stdout": "POS715 71 76\n(715, 'closed', -2.11, 173.58, 173.43, 173.089)\n47:    out = rows(\"select t.*, s.model, s.approach, s.reason, s.cancel_if, (select count(*) from trades x where x.sid<=t.sid) as num from trades t join signals s on s.id=t.sid order by t.sid desc\")\nMon Dec 28 20:40:02 UTC 2026\n",
+  "stdout": "root\n-rw-r--r-- 1 tbot tbot 4276224 Dec 28 20:20 /opt/trading-bot/strategist/journal.db\n-rw-r--r-- 1 tbot tbot   45360 Dec 28 06:30 /opt/trading-bot/strategist/runner.py\nUser=tbot\nDec 28 20:19:38 weather-odessa-vps python[831280]: 12-28 20:19:38 manage gemini US500 отклонено 7369.0 7468.0\nDec 28 20:19:42 weather-odessa-vps python[831280]: 12-28 20:19:42 US500 groq openai/gpt-oss-120b/v1 none вернётся к паре через 6 ч\nDec 28 20:19:42 weather-odessa-vps python[831280]: 12-28 20:19:42 US500 gemini2 gemini-4-hydrogen rejected инструмент закрыт или скоро \nDec 28 20:20:02 weather-odessa-vps python[831280]: qwen refused: {\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org` servi\nDec 28 20:20:02 weather-odessa-vps python[831280]: 12-28 20:20:02 model error qwen/qwen3.8-27b: HTTP 429:  `org` service tier `on_demand\nDec 28 20:20:02 weather-odessa-vps python[831280]: 12-28 20:20:02 US500 qwen qwen error qwen/qwen3.8-27b: HTTP 429:  `org` service tier `on_demand\n(715, 'gemini2', 'forex', 'EURJPY', 'buy', 'limit', 'closed', '001175716245', '00124557441', 173.58, 173.12, 174.6, 1798446159, 1798489359, 1798463007, 173.43, 1798463030, 173.089, -2.11, None, \"stop not set ({'code': 'error', 'msg': 'Unable to modify closed deal'}), close: 200\", None, None, None)\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-28T20:40:02Z"
+  "completed_at_utc": "2026-12-28T20:46:01Z"
 }
