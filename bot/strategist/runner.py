@@ -487,6 +487,13 @@ MANAGE = """You manage your own open trade with full freedom of method. Decide: 
 The bot only allows the stop to move in the direction of profit. Reply with ONE JSON object only:
 {"action":"hold"|"update"|"close","stop":number,"take":number,"reason":"1-2 sentences in Russian"}"""
 MANAGE += "\n" + STOP_RULES
+MANAGE += " While the trade is in profit, a moved stop must be beyond the entry on the profit side (by at least 2 pips; US500: 0.02%, crypto: 0.25%). If there is no room for that, leave the stop where it is."
+
+
+def be_buffer(market, sym, fill):
+    """How far beyond the entry a stop must be to count as break-even."""
+    if market != "forex": return fill * 0.0025
+    return fill * 0.0002 if sym == "US500" else 0.02 if sym.endswith("JPY") else 0.0002
 
 
 def manage(db, prov, market, sym, text, price, keys):
@@ -527,6 +534,7 @@ def manage(db, prov, market, sym, text, price, keys):
                 if k * (v - stop) < 0: no.append("стоп %s: это дальше от цены, чем сейчас, увеличивать риск нельзя" % v)
                 elif k * (px - v) <= 0: no.append("стоп %s: цена %.6g уже за этим уровнем, стоп сработал бы сразу" % (v, px))
                 elif k * (px - v) < gap: no.append("стоп %s: слишком близко к цене %.6g" % (v, px))
+                elif k * (px - fill) > 0 and k * (v - fill) < be_buffer(market, sym, fill) * 0.999: no.append("стоп %s: сделка в плюсе, переносим только выше входа с запасом (для продажи ниже)" % v)
                 else: new_sl = v
             v = float(s.get("take") or take)
             if abs(v - take) > take * 1e-6:
