@@ -53,24 +53,55 @@ def init():
     db.commit(); return db
 
 
-EARLY = ("12-24", "12-31")          # broker stops currency pairs early
+SRV = ZoneInfo("Europe/Athens")          # broker server time
+HOURS = {"US500": (3 * 60, 23 * 60 + 15)}  # trading hours in server minutes, Monday to Friday
+DAY = (15, 23 * 60 + 55)                   # currency pairs
 
 
-def rollover(entry=False, now=None):
-    """True when forex trades must be closed (entry=False) or no new ones opened (entry=True)."""
-    d = datetime.datetime.fromtimestamp(now or time.time(), datetime.timezone.utc)
-    if d.strftime("%m-%d") in EARLY:
-        return d.hour >= (15 if entry else 16)     # UTC; Odessa is +2
-    ny = d.astimezone(ZoneInfo("America/New_York"))          # rollover is 17:00 New York
-    m = ny.hour * 60 + ny.minute
-    return 900 <= m < 1080 if entry else 1000 <= m < 1020    # 15:00-18:00 / 16:40-17:00
+def cal(sym=None):
+    """Holiday closures (UTC): the broker's announcements plus holidays.json."""
+    import sys
+    if "/opt/trading-bot/fx" not in sys.path: sys.path.append("/opt/trading-bot/fx")
+    import fx_sched
+    return fx_sched.closures("us500" if sym == "US500" else "closures")
+
+
+def server_minutes(now):
+    d = datetime.datetime.fromtimestamp(now, SRV)
+    return d.weekday(), d.hour * 60 + d.minute
+
+
+def sym_open(sym, now=None):
+    now = now or time.time(); wd, m = server_minutes(now); a, b = HOURS.get(sym, DAY)
+    return wd < 5 and a <= m < b and not any(x <= now < y for x, y in cal(sym))
+
+
+def window(sym, now):
+    """(no new entries, close trades, close only those in profit) for this symbol."""
+    utc = datetime.timezone.utc
+    d = datetime.datetime.fromtimestamp(now, utc); hm = d.hour * 60 + d.minute
+    early = [s for s in (datetime.datetime.fromtimestamp(x, utc) for x, _ in cal(sym)) if s.date() == d.date() and s.hour >= 12]
+    if early:                                              # day before a holiday
+        s = min(early); pc = min(16 * 60, s.hour * 60 + s.minute - 120)        # 18:00 Odessa, or 2 h before the close
+        return hm >= pc - 60, hm >= pc, pc <= hm < pc + 60     # losing trades get one more hour
+    if sym == "US500":                                     # closes every day at 23:15 server
+        m = server_minutes(now)[1]
+        return m >= 22 * 60 + 15, 22 * 60 + 55 <= m < 23 * 60 + 15, False
+    ny = d.astimezone(ZoneInfo("America/New_York")); m = ny.hour * 60 + ny.minute   # rollover is 17:00 New York
+    return 900 <= m < 1080, 1000 <= m < 1020, False        # 15:00-18:00 / 16:40-17:00
+
+
+def rollover(entry=False, now=None, sym=None):
+    w = window(sym, now or time.time())
+    return w[0] if entry else w[1]
 
 
 def flatten(db, now=None):
-    d = datetime.datetime.fromtimestamp(now or time.time(), datetime.timezone.utc)
-    only_profit = d.strftime("%m-%d") in EARLY and d.hour == 16      # 18:00-19:00 Odessa: losing trades get one more hour
+    now = now or time.time()
     for sid, prov, sym, side, fill, state, oid, deal in db.execute(
             "select sid,prov,sym,side,fill,state,order_id,deal_id from trades where market='forex' and state in('pending','open')").fetchall():
+        _, close, only_profit = window(sym, now)
+        if not close: continue
         if only_profit and state == "open":
             try:
                 px = broker_price(prov, sym, "sell" if side == "buy" else "buy")
@@ -92,10 +123,9 @@ def broker_closed():
 
 
 def fx_closed():
-    n = time.gmtime()
-    if time.strftime("%m-%d", n) in EARLY and n.tm_hour >= 17: return True
+    n = time.gmtime(); now = time.time()
     return (n.tm_wday == 5 or (n.tm_wday == 4 and n.tm_hour >= 21) or (n.tm_wday == 6 and n.tm_hour < 21)
-            or time.strftime("%m-%d", n) in ("12-25", "01-01"))
+            or any(a - 5400 <= now < b for a, b in cal()))
 
 
 def place(db, sid, prov, market, sym, s, price):
@@ -189,7 +219,7 @@ def sync_paper(db):
 
 
 def sync(db):
-    if rollover() and not broker_closed():
+    if not broker_closed():
         try: flatten(db)
         except Exception as e: log("flatten error", str(e)[:200])
     for f in (sync_broker, sync_paper):
@@ -605,7 +635,7 @@ def hourly(db, every=None):
     for prov, market, sym, side, fill, stop, take, why in db.execute("""select t.prov,t.market,t.sym,t.side,t.fill,t.stop,t.take,s.reason
             from trades t join signals s on s.id=t.sid where t.state='open' and t.fill is not null""").fetchall():
         if every and market != every: continue
-        if market == "forex" and (fx_closed() or rollover(entry=True)): continue
+        if market == "forex" and (fx_closed() or not sym_open(sym) or rollover(entry=True, sym=sym)): continue
         try:
             text, price = S.snapshot(market, sym)
             px = broker_price(prov, sym, "sell" if side == "buy" else "buy") if market == "forex" else price
@@ -653,7 +683,7 @@ def cycle(db):
     except Exception as e: log("shadow error", str(e)[:200])
     try: review_orders(db, market, keys, price_of)
     except Exception as e: log("order review error", str(e)[:200])
-    syms = S.FX if market == "forex" else S.CRYPTO
+    syms = [x for x in S.FX if sym_open(x)] if market == "forex" else S.CRYPTO
     BATCH.clear(); CUR[0] = None
     parts = provs(market)
     for gp in filter(is_gem, parts):      # symbols a participant put aside leave no holes in its batches
@@ -693,8 +723,8 @@ def cycle(db):
                 if market == "forex" and s.get("action") != "none" and s.get("side") in ("buy", "sell"):
                     px = broker_price(prov, sym, s["side"])
                 ok, note, r = S.check(market, sym, s, px, price_of)
-                if ok and market == "forex" and s.get("action") != "none" and rollover(entry=True):
-                    ok, note = False, "перед ролловером новые сделки не открываем"
+                if ok and market == "forex" and s.get("action") != "none" and (not sym_open(sym) or rollover(entry=True, sym=sym)):
+                    ok, note = False, "инструмент закрыт или скоро закрывается"
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
                 if status == "none" and not follows(prov): note = set_skip(db, prov, sym, s)
             except Exception as e:
