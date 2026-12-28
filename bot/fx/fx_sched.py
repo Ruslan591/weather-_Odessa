@@ -13,15 +13,21 @@ _c = [0.0, []]
 def _ts(s): return calendar.timegm(time.strptime(s, "%Y-%m-%d %H:%M"))
 
 
-def closures():
-    """Список (from_ts, to_ts) из holidays.json, кэш 60 с."""
-    if time.time() - _c[0] > 60:
-        _c[0] = time.time(); out = []
-        try:
-            for x in json.load(open(HOLF)).get("closures", []): out.append((_ts(x["from"]), _ts(x["to"])))
-        except Exception: pass
-        _c[1] = out
-    return _c[1]
+HOLA = os.path.join(HERE, "holidays_auto.json")    # written by holiday_sync.py from the broker's announcements
+_k = {}
+
+
+def closures(key="closures"):
+    """(from_ts, to_ts) from holidays.json (manual) and holidays_auto.json; key "us500" for the US500 index. 60 s cache."""
+    c = _k.setdefault(key, [0.0, []])
+    if time.time() - c[0] > 60:
+        c[0] = time.time(); out = []
+        for path, k in ((HOLF, "closures"), (HOLA, key)):
+            try:
+                for x in json.load(open(path)).get(k, []): out.append((_ts(x["from"]), _ts(x["to"])))
+            except Exception: pass
+        c[1] = sorted(out)
+    return c[1]
 
 
 def closed_by_schedule(ts=None):
