@@ -1,1 +1,1 @@
-{"task_id": "strat-day-1798489693", "cmd": "{ sed -n 86,118p /opt/trading-bot/strategist/runner.py; cd /opt/trading-bot/strategist; sha1sum runner.py; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "strat-day-1798489762", "cmd": "{ journalctl -u strategist --since '2026-12-28 12:00' --no-pager 2>/dev/null | grep 'qwen refused' | tail -3 | cut -b1-900; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
