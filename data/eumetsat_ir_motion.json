@@ -12,44 +12,44 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 46.9,
+  "speed_kmh": 47.1,
   "direction_compass": "СВ",
-  "bearing_deg": 23.2,
+  "bearing_deg": 24.0,
   "frame_pairs_used": 5,
-  "acceleration_kmh": -1.2,
-  "turning_deg": -0.2,
+  "acceleration_kmh": -1.5,
+  "turning_deg": -1.5,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 22.8,
-      "bearing_deg": 23.0,
-      "compass": "СВ"
+      "distance_km": 22.7,
+      "bearing_deg": 22.0,
+      "compass": "С"
     },
     "60min": {
-      "distance_km": 44.8,
-      "bearing_deg": 23.0,
-      "compass": "СВ"
+      "distance_km": 44.4,
+      "bearing_deg": 21.0,
+      "compass": "С"
     },
     "120min": {
-      "distance_km": 86.8,
-      "bearing_deg": 23.0,
-      "compass": "СВ"
+      "distance_km": 85.3,
+      "bearing_deg": 19.0,
+      "compass": "С"
     }
   },
   "area_fraction_over_time": [
-    0.395,
-    0.361,
+    0.394,
+    0.36,
     0.324,
     0.243,
     0.167,
     0.091
   ],
-  "area_trend_delta": -0.305,
+  "area_trend_delta": -0.303,
   "area_trend_verdict": "сокращается",
   "mean_brightness_over_time": [
     122.9,
-    120.7,
+    120.6,
     118.8,
     116.4,
     113.6,
@@ -66,16 +66,9 @@
   "temperature_trend_verdict": "потепление верхней границы (возможно ослабление конвекции)",
   "target_confirmation": {
     "confirmed": null,
-    "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
+    "reason": "candidates пуст или отсутствует (снапшот от старой версии cloud_forecast.py?)"
   },
-  "system_analysis_all": [
-    {
-      "target_id": 0,
-      "available": true,
-      "roi_contrast_sigma": -0.06,
-      "confirmed": false
-    }
-  ],
+  "system_analysis_all": [],
   "local_analysis_all": [],
   "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
 }
