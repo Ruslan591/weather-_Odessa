@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Model strategist: models analyse the market, code checks risk, every signal is tagged with its model.
 Usage: strategist.py [--dry] [forex|crypto]     (no orders are sent by this file)"""
+import urllib.error
 import datetime, json, os, re, sqlite3, sys, time, urllib.request
 from zoneinfo import ZoneInfo
 
@@ -229,14 +230,22 @@ QWEN_LAST = [0.0]
 
 def ask_qwen(model, key, text):
     """Groq: 1000 output tokens a minute, 200K tokens a day. A longer answer is let through, then we wait accordingly.
-    Without thinking only if the answer did not fit into 2500."""
-    for effort, limit in (("low", 2500), ("none", 1000)):
+    Without thinking only if the answer did not fit into 3000."""
+    for effort, limit in (("low", 3000), ("none", 1000)):
         time.sleep(max(0, QWEN_LAST[0] - time.time()))         # QWEN_LAST = earliest time of the next request
         QWEN_LAST[0] = time.time() + 62
-        r = http("https://api.groq.com/openai/v1/chat/completions",
-                 {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
-                  "max_completion_tokens": limit, "reasoning_effort": effort, "reasoning_format": "hidden"},
-                 {"Authorization": "Bearer " + key})
+        try:
+            r = http("https://api.groq.com/openai/v1/chat/completions",
+                     {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+                      "max_completion_tokens": limit, "reasoning_effort": effort, "reasoning_format": "hidden"},
+                     {"Authorization": "Bearer " + key})
+        except urllib.error.HTTPError as e:
+            body = ""
+            try: body = e.read().decode()
+            except Exception: pass
+            why = re.sub(r"org_\w+", "org", body) or str(e)
+            print("qwen refused:", why[:600], flush=True)
+            raise RuntimeError("HTTP %s: %s" % (e.code, why.split("in organization")[-1][:200]))
         u = r.get("usage", {})
         QWEN_LAST[0] = time.time() + max(62, (u.get("completion_tokens") or limit) * 0.06 + 5)
         c = r["choices"][0]
