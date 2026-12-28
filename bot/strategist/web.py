@@ -94,7 +94,9 @@ def api(have):
     for t in tr:
         v = {k: t.pop(k) for k in ("now", "float", "shadow_now") if k in t}
         if v: live[t["sid"]] = v
-    data = {"acc": rows("select * from acc"), "manage": rows("select * from manage order by t"),
+    try: cal = json.load(open("/opt/trading-bot/fx/holidays_auto.json"))
+    except Exception: cal = {"ok": False}
+    data = {"cal": cal, "acc": rows("select * from acc"), "manage": rows("select * from manage order by t"),
             "lessons": rows("select prov,ver,upto,t,text from lessons order by ver"), "trades": tr,
             "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")}
     out = {"h": {}, "live": live, "start": S.START}
