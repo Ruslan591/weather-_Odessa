@@ -1,1 +1,1 @@
-{"task_id": "cl1798503006", "cmd": "grep -E \"SENT|Error|Trace\" /tmp/s30.log; grep -c TIKTOK_FAST /opt/weather-tg/tg.env", "timeout": 200}
+{"task_id": "cl1798508337", "cmd": "cd /opt/weather-tg; date; ls video_fixtures | grep radio | tail -4; grep -E \"^(TIKTOK|BUFFER)_[A-Z]+=\" tg.env | grep -vE \"KEY|TOKEN\"; grep -rn send_issue_video --include=*.py . | grep -v \"def \" | head", "timeout": 200}
