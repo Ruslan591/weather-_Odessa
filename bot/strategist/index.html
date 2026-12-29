@@ -122,7 +122,7 @@ async function load(){
   if(j.error)throw new Error(j.error);
   let changed=false;
   for(const k in j.h)if(k in j){C[k]=j[k];HAVE[k]=j.h[k];changed=true}
-  C.start=j.start;
+  C.start=j.start; C.since=j.since||0;
   const lv=JSON.stringify(j.live), moved=lv!=LIVE; LIVE=lv;
   if(changed||moved)render(changed);
 }
@@ -146,21 +146,21 @@ function render(all){
   D={...C,trades:C.trades.filter(t=>t.market==M).map(t=>({...t,...(JSON.parse(LIVE||'{}')[t.sid]||{})})),signals:C.signals.filter(s=>s.market==M)};
 
   $('acc').innerHTML=Object.keys(N).map(p=>{
-    const a=D.acc.find(x=>x.prov==p)||{}, all=D.trades.filter(t=>t.prov==p), cl=all.filter(t=>t.state=='closed');
+    const a=D.acc.find(x=>x.prov==p)||{}, all=D.trades.filter(t=>t.prov==p), cl=all.filter(t=>t.state=='closed'&&(M!='forex'||t.t_out>=D.since));
     const sum=m=>cl.filter(t=>t.market==m).reduce((s,t)=>s+(t.pnl||0),0), cr=sum('crypto');
     const money1=M=='forex'
       ?`${ACC[p]}<br>Средства <b class="${a.equity<D.start.forex?'r':'g'}">${a.equity??'?'} $</b>, старт ${D.start.forex} $, итог сделок ${money(sum('forex'))}`
       :`бумажный счёт<br>Баланс <b class="${cr<0?'r':'g'}">${(D.start.crypto+cr).toFixed(2)} $</b>, старт ${D.start.crypto} $`;
     return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}<button class="bal" data-b="${p}">📈 график баланса</button>${rules(p+'@'+M)}${rules(p+'@'+M+':orders')}</small></div>`}).join('');
   $('acc').querySelectorAll('.bal').forEach(b=>b.onclick=()=>{const p=b.dataset.b, a=D.trades.filter(t=>t.prov==p);
-    curve(N[p]+' · баланс по сделкам',a.filter(t=>t.state=='closed'),D.start[M],a.filter(t=>t.state=='open').reduce((s,t)=>s+(t.float||0),0))});
+    curve(N[p]+' · баланс по сделкам',a.filter(t=>t.state=='closed'&&(M!='forex'||t.t_out>=D.since)),D.start[M],a.filter(t=>t.state=='open').reduce((s,t)=>s+(t.float||0),0))});
   const L=$('list'), was=[...L.querySelectorAll(':scope>details')].map(d=>d.open); L.innerHTML='';
   const names=[...new Set([...D.trades.map(t=>md(t.model)),...D.signals.map(s=>md(s.model))])].filter(n=>n&&!N[n]).sort();
   const day=new Date().setHours(0,0,0,0)/1000, total=a=>a.reduce((s,t)=>s+(t.pnl||0),0);
   const num=v=>`<b class="${v<-0.004?'r':v>0.004?'g':''}">${v>0.004?'+':''}${(Math.abs(v)<0.005?0:v).toFixed(2)}</b>`;
   const tb=el('table');tb.innerHTML='<tr><th>модель, $</th><th>всего</th><th>сегодня</th><th>сейчас</th><th class="gr">📈</th></tr>';
   ['',...names].forEach(n=>{
-    const a=D.trades.filter(t=>!n||md(t.model)==n), c=a.filter(t=>t.state=='closed'), o=a.filter(t=>t.state=='open'), td=c.filter(t=>t.t_out>=day);
+    const a=D.trades.filter(t=>!n||md(t.model)==n), c=a.filter(t=>t.state=='closed'&&(M!='forex'||t.t_out>=D.since)), o=a.filter(t=>t.state=='open'), td=c.filter(t=>t.t_out>=day);
     const title=n?n.replace(/^gemini-|^openai\/|^qwen\//,''):'Все модели', now=o.reduce((s,t)=>s+(t.float||0),0);
     const tr=el('tr',F==n?'on':''), name=el('td','',`<b>${esc(title)}</b><br><small>${c.length} сд., ${c.filter(t=>t.pnl>0).length} в плюс</small>`);
     name.onclick=()=>{F=n;render(true)};

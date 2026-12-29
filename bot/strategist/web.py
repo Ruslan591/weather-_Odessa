@@ -100,7 +100,7 @@ def api(have):
     data = {"cal": cal, "acc": rows("select * from acc"), "manage": rows("select * from manage order by t"),
             "lessons": rows("select prov,ver,upto,t,text from lessons order by ver"), "trades": tr,
             "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")}
-    out = {"h": {}, "live": live, "start": S.START}
+    out = {"h": {}, "live": live, "start": S.START, "since": S.T100 if S.NEW else 0}
     try: data["status"] = status.status()
     except Exception: data["status"] = None
     for k, v in data.items():

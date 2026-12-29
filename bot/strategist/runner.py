@@ -27,7 +27,7 @@ FOLLOW_UNTIL = 0               # switched off 28.12: qwen decides on its own on 
 
 
 def follows(prov): return prov == "qwen" and time.time() < FOLLOW_UNTIL
-MAXN = 4
+MAXN = S.MAX_OPEN if S.NEW else 4
 api = F.Api()
 
 
@@ -146,6 +146,21 @@ def place(db, sid, prov, market, sym, s, price):
                (sid, prov, market, sym, side, typ, state, oid, entry, float(s["stop"]), float(s["take"]), now, expire))
     db.execute("update trades set err=? where sid=?", (err, sid)); db.commit()
     log("order", prov, market, sym, side, typ, entry, state, err or "")
+
+
+def over_budget(db, prov, sym, risk, price_of):
+    """Why a new forex trade does not fit the account's risk budget, or None."""
+    if time.time() < S.T100: return None
+    total, n = 0.0, 0
+    for s, side, fill, price, stop in db.execute("select sym,side,fill,price,stop from trades where prov=? and market='forex' and state in('pending','open')", (prov,)):
+        n += 1; entry = fill or price
+        if (entry - stop) * (1 if side == "buy" else -1) > 0:      # a stop moved to break-even risks nothing
+            total += S.risk_usd("forex", s, entry, stop, price_of)
+    if n >= S.MAX_OPEN: return "уже открыто %d сделок из %d" % (n, S.MAX_OPEN)
+    row = db.execute("select balance from acc where prov=?", (prov,)).fetchone()
+    limit = S.MAX_TOTAL * ((row and row[0]) or S.START["forex"])
+    if total + risk > limit: return "суммарный риск %.2f USD выше лимита %.2f" % (total + risk, limit)
+    return None
 
 
 def upd(db, sid, **kw):
@@ -734,6 +749,9 @@ def cycle(db):
                 ok, note, r = S.check(market, sym, s, px, price_of)
                 if ok and market == "forex" and s.get("action") != "none" and (not sym_open(sym) or rollover(entry=True, sym=sym)):
                     ok, note = False, "инструмент закрыт или скоро закрывается"
+                if ok and market == "forex" and s.get("action") != "none":
+                    full = over_budget(db, prov, sym, r, price_of)
+                    if full: ok, note = False, full
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
                 if status == "none" and not follows(prov): note = set_skip(db, prov, sym, s)
             except Exception as e:

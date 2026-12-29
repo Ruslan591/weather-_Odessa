@@ -11,8 +11,12 @@ KEYS = "/etc/strategist/keys.env"
 MODELS = [("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-helium")]
 FX = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP US500".split()
 CRYPTO = "SOL XRP DOGE ADA LINK AVAX LTC DOT NEAR SUI".split()
-START = {"forex": 45.0, "crypto": 25.0}
-MAX_RISK = 0.10          # share of the starting balance lost on one stop
+T100 = 1798754400        # 2027-01-01 00:00 Odessa: forex demo accounts start with 100 USD, as a real account would
+NEW = time.time() >= T100    # read at start: the service is restarted during the New Year closure
+START = {"forex": 100.0 if NEW else 45.0, "crypto": 25.0}
+MAX_RISK = 0.05 if NEW else 0.10    # share of the starting balance lost on one stop (forex)
+MAX_TOTAL = 0.10         # forex from T100: all open and pending stops together, share of the account balance
+MAX_OPEN = 5             # forex from T100: trades and orders at once on one account
 MIN_RR = 1.0
 BARS = {"1d": 20, "4h": 48, "1h": 16}
 TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000}
@@ -304,7 +308,7 @@ def check(market, sym, s, price, price_of):
     if abs(tp - e) / abs(e - sl) < MIN_RR: return False, "take smaller than stop", 0.0
     if abs(e - sl) / e < (0.0007 if market == "forex" else 0.005): return False, "stop too tight for costs", 0.0
     r = risk_usd(market, sym, e, sl, price_of)
-    if r > MAX_RISK * START[market]: return False, "risk %.2f USD above limit" % r, r
+    if r > (MAX_RISK if market == "forex" else 0.10) * START[market]: return False, "risk %.2f USD above limit" % r, r
     return True, "accepted", r
 
 
