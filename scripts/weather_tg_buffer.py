@@ -13,8 +13,13 @@ TAGS_KIND = {"weekend": "#погодаодесса #одесса #погодан
 
 
 def caption(title, kind):
+    import weather_tg_uk as uk
     t = title.strip()
-    return "%s\n%s" % (t[:1].upper() + t[1:], TAGS_KIND.get(kind, TAGS))
+    s = "%s\n%s" % (t[:1].upper() + t[1:], TAGS_KIND.get(kind, TAGS))
+    if uk.on():
+        head, tags = s.rsplit("\n", 1)
+        s = "%s\n%s" % (uk.html(head), uk.L(tags))
+    return s
 
 
 def _send(req, timeout):

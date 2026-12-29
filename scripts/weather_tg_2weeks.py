@@ -23,6 +23,7 @@ import weather_tg_chart as chart
 import weather_tg_links as lk
 import weather_tg_outlook as outl
 import weather_tg_review as rv
+import weather_tg_uk as uk
 
 KYIV = ch.KYIV
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "twoweeks_state.json")
@@ -75,12 +76,54 @@ def build_nodes(dateline, overview, outlook, chart_src=None):
                           "Этот обзор обновляется раз в неделю, по воскресеньям."))]
 
 
+RU_PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "2weeks_ru.json")
+
+
+def _ru_pages():
+    try:
+        with open(RU_PAGES, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _uk_nodes(title, nodes):
+    """Заголовок и тексты страницы на украинском (одним запросом). Сбой: как есть."""
+    strs = [title]
+
+    def walk(n, fn):
+        if isinstance(n, str):
+            return fn(n)
+        return dict(n, children=[walk(c, fn) for c in n.get("children", [])])
+    for n in nodes:
+        walk(n, lambda s: strs.append(s) or s)
+    out = uk.tr_list(strs)
+    if not out:
+        return title, nodes
+    it = iter(out[1:])
+    return out[0], [walk(n, lambda s: next(it)) for n in nodes]
+
+
 def publish_page(env, title, nodes):
+    ru = [title] + ["".join(x for x in n.get("children", []) if isinstance(x, str)) for n in nodes if n.get("tag") == "p"]
+    if uk.on():
+        title, nodes = _uk_nodes(title, nodes)
+        url = _publish_page(env, title, nodes)
+        d = _ru_pages()
+        d[url] = [ru[0], ru[2], ru[3]]
+        with open(RU_PAGES, "w", encoding="utf-8") as f:
+            json.dump(dict(list(d.items())[-8:]), f, ensure_ascii=False)
+        return url
+    return _publish_page(env, title, nodes)
+
+
+def _publish_page(env, title, nodes):
     return telegraph_call("createPage", {"access_token": env["TELEGRAPH_TOKEN"], "title": title, "author_name": AUTHOR,
                                           "content": json.dumps(nodes, ensure_ascii=False), "return_content": "false"})["url"]
 
 
 def announce(env, text, url, silent=True):
+    text = uk.html(text)
     data = urllib.parse.urlencode({
         "chat_id": env["WEATHER_TG_CHAT_ID"], "text": text, "parse_mode": "HTML",
         "disable_notification": "true" if silent else "false",
@@ -93,6 +136,9 @@ def announce(env, text, url, silent=True):
 # ---------- видео ----------
 def page_texts(url):
     """(заголовок, обзор, «чего ждать») с опубликованной страницы Telegraph."""
+    ru = _ru_pages().get(url)
+    if ru:
+        return tuple(ru)
     path = url.rstrip("/").rsplit("/", 1)[-1]
     pg = telegraph_call("getPage/" + path, {"return_content": "true"})
     paras = ["".join(x for x in n.get("children", []) if isinstance(x, str)) for n in pg["content"] if n.get("tag") == "p"]

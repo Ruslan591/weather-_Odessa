@@ -510,7 +510,8 @@ def degc(text):
 
 
 def tg_send(env, text, silent):
-    text = degc(text)
+    import weather_tg_uk as uk
+    text = uk.html(degc(text))
     data = urllib.parse.urlencode({
         "chat_id": env["WEATHER_TG_CHAT_ID"], "text": text, "parse_mode": "HTML",
         "disable_notification": "true" if silent else "false",
@@ -530,7 +531,8 @@ def tg_send(env, text, silent):
 
 
 def tg_send_photo(env, png, caption, silent):
-    caption = degc(caption)
+    import weather_tg_uk as uk
+    caption = uk.html(degc(caption))
     b = "----wtg%d" % int(time.time() * 1000)
     parts = []
     for k, v in (("chat_id", env["WEATHER_TG_CHAT_ID"]), ("caption", caption if len(caption) <= 1000 else caption[:caption.rfind("\n", 0, 1000)]), ("parse_mode", "HTML"),

@@ -33,6 +33,9 @@ TX0, TX1 = 70, W - 70
 CHIP_W, CHIP_GAP = 480, 20
 TIKTOK_KINDS = ("morning", "evening", "noon", "afternoon", "week", "rest", "weekend", "prelim")   # сводки (radio) не копируем: их много, а рендер долгий
 CROSS, ANIM = 0.45, 1.6            # кроссфейд сцен и длительность «въезда» графика, с
+import weather_tg_uk as uk
+uk.install()
+
 BG_TOP, BG_BOT = (10, 22, 48), (18, 40, 78)
 # фоновая музыка: несколько треков, по очереди (смена каждые 3 часа); пути перечислены по приоритету (свой каталог на VPS, потом репозиторий)
 MUSIC_TRACKS = [["/opt/weather-pipeline/repo/data/audio/Paper Cup Afternoon.mp3", "data/audio/Paper Cup Afternoon.mp3"],
@@ -1076,6 +1079,7 @@ def line_img(draw_ref, line, bright, accent=(255, 214, 120)):
     f, fb = F(FONT_PX), F(FONT_PX, True)
     im = Image.new("RGBA", (TX1 - TX0 + 20, LINE_H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
+    d.raw = True
     x = 0
     for w in line.split():
         hot = bool(_NUM.search(w))
@@ -1090,6 +1094,7 @@ def line_img(draw_ref, line, bright, accent=(255, 214, 120)):
 class TextTrack:
     def __init__(self, paragraphs):
         dummy = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+        dummy.raw = True
         self.lines, self.paras, self.pw = [], [], []
         y = 0
         for para in paragraphs:
@@ -1339,7 +1344,7 @@ def now_facts(paras):
 
 
 # ---------------------------------------------------------------- синхронизация с озвучкой (по паузам и слогам, не по знакам)
-_VOWELS = set("аеёиоуыэюяАЕЁИОУЫЭЮЯ")
+_VOWELS = set("аеёиоуыэюяіїєАЕЁИОУЫЭЮЯІЇЄ")
 _STRONG = set(".!?:\n")
 _SP_SPLIT = re.compile(r"[^.,;:!?—–\n]+(?:[.,;:!?—–\n]+[ \t]*)?")
 
@@ -1446,8 +1451,11 @@ def _para_clause_times(sp, t0, t1, sils):
     return out
 
 
+_FOLD = str.maketrans("ёіїєґы", "еииеги")
+
+
 def _wkey(w):
-    return re.sub(r"[^а-яёa-z]", "", w.lower()).replace("ё", "е")
+    return re.sub(r"[^а-яa-z]", "", w.lower().translate(_FOLD))
 
 
 class Speech:
@@ -1982,7 +1990,7 @@ def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
 
     put(330, label, 56, (120, 190, 255))
     head = " ".join(data["headline_lines"])
-    if not re.search(r"\d\s*(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)", head):   # дата уже в заголовке
+    if not re.search(r"\d\s*(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)", head):   # дата уже в заголовке
         put(420, data["date"], 56, (255, 255, 255))
     for size in (84, 72, 60, 50):
         lines, cur = [], ""
@@ -2089,6 +2097,7 @@ def tiktok_job(path):
 def render_video(out, paras_display, paras_spoken, audio_files, data, log=print, durs=None):
     durs = durs or [probe(f) for f in audio_files]
     total = sum(durs)
+    uk_shown, uk_spoken = data.get("uk") or (None, None)
     skip = list(data.get("skip") or [])
     nowf = now_facts(paras_display)
     if not nowf and "now" not in skip:
@@ -2115,7 +2124,9 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         for d_ in durs:
             pt0.append((acc_, acc_ + d_))
             acc_ += d_
-        speech = Speech(voice, pt0, paras_spoken, log)
+        speech = Speech(voice, pt0, uk_spoken or paras_spoken, log)
+        if uk_spoken:
+            speech = uk.SpeechMap(speech, paras_spoken, uk_spoken)
     except Exception as e:
         log("видео: синхронизация по озвучке недоступна (%s), оценка по знакам" % e)
     scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"), speech, days_ok=(len(data.get("alts") or []) >= 2 and "days" not in skip), day0_skip=(("sky",) if data.get("past") else ()),
@@ -2163,7 +2174,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         seen.setdefault(s.get("day", 0), {}).setdefault(s["topic"], s["t0"])
     base = make_base()
     base_stage = base.crop((0, STAGE_Y, W, STAGE_Y + STAGE_H))
-    track = TextTrack(paras_display)
+    track = TextTrack(uk_shown or paras_display)
     fade = make_fade_mask()
     win_bg = base.crop((0, TEXT_TOP, W, TEXT_BOT))
 
@@ -2183,7 +2194,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     # время показанных слов (подсветка и прокрутка текста)
     wtimes = {}
     if speech:
-        for i_, para_ in enumerate(paras_display):
+        for i_, para_ in enumerate(uk_shown or paras_display):
             try:
                 wt_ = speech.times_shown(i_, para_)
                 if wt_ and len(wt_) == len(track.pw[i_]):
@@ -2759,6 +2770,8 @@ def video_cover(path, at=2.5):   # для TikTok-копии с обложкой 
 
 
 def tg_send_video(env, chat, path, caption, silent, duration=None):
+    if not caption.startswith(("📱", "🎬 <b>Повтор")):
+        caption = uk.html(caption)
     """sendVideo в чат. -> True или строка с причиной."""
     import json
     import time
@@ -2972,15 +2985,18 @@ def replay(name, send):
                 print("повтор: вечер и ночь поделён на два окна по тексту")
         except Exception as e:
             print("повтор: окна вечера и утра не собраны (%s)" % e)
-    vp = os.path.join(d, "voice.mp3")
+    if not uk.on():
+        data.pop("uk", None)
+    said = data["uk"][1] if uk.issue(shown, spoken, data) else spoken
+    vp = os.path.join(d, "voice_uk.mp3" if data.get("uk") else "voice.mp3")
     if not os.path.exists(vp):
-        res = tts.synthesize("\n\n".join(spoken), print)
+        res = tts.synthesize("\n\n".join(said), print)
         if not res:
             print("озвучка не получилась")
             return 3
         open(vp, "wb").write(res[0])
         open(os.path.join(d, "voice.txt"), "w", encoding="utf-8").write("%s %s" % (res[1], res[2]))
-    durs = align_paragraphs(vp, spoken, print)
+    durs = align_paragraphs(vp, said, print)
     tmpd = tempfile.mkdtemp(prefix="wtgvid_")
     try:
         out = os.path.join(tmpd, "episode.mp4")
@@ -3019,7 +3035,8 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
             fx = save_fixture("auto_%s_%s" % (ln.strftime("%Y%m%d_%H%M"), kind), shown, spoken, data, text, title, kind)
         except Exception as e:
             log("видео: входы не сохранены: %s" % str(e)[:100])
-        res = tts.synthesize("\n\n".join(spoken), log)
+        said = data["uk"][1] if uk.issue(shown, spoken, data, log) else spoken
+        res = tts.synthesize("\n\n".join(said), log)
         if not res:
             # озвучки нет (Gemini и запасной голос недоступны): запасной вариант, ролик без слов только с музыкой
             log("видео: озвучки нет, собираю ролик без слов")
@@ -3038,7 +3055,7 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
         tmpd = tempfile.mkdtemp(prefix="wtgvid_")
         audio = os.path.join(tmpd, "voice.mp3")
         open(audio, "wb").write(mp3)
-        durs = align_paragraphs(audio, spoken, log)
+        durs = align_paragraphs(audio, said, log)
         out = os.path.join(tmpd, "episode.mp4")
         render_video(out, shown, spoken, [audio], data, log=log, durs=durs)
         ok = tg_send_video(env, chat or env["WEATHER_TG_CHAT_ID"], out, "🎬 <b>%s</b>" % (title[:1].upper() + title[1:]), silent, duration=sum(durs))

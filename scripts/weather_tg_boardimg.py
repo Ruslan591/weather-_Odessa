@@ -4,6 +4,8 @@ render(info, lines) -> PNG bytes. info: time, t, f, cat, fv (ощущаемая,
 lines: готовые строки (без эмодзи и тегов), foot: подпись курсивом. Pillow + DejaVu Sans."""
 import io
 from PIL import Image, ImageDraw, ImageFont
+import weather_tg_uk as uk
+uk.install()
 
 FD = "/usr/share/fonts/truetype/dejavu/"
 S = 2

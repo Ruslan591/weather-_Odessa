@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import weather_tg_channel as ch  # noqa: E402
+import weather_tg_uk as uk  # noqa: E402
 
 KYIV = ch.KYIV
 BOARD_STATE = os.path.join(ch.BASE, "board_state.json")
@@ -152,6 +153,8 @@ def build_board(ok, now):
 
 def api(env, method, params):
     params = {k: (ch.degc(v) if k in ("text", "caption") and isinstance(v, str) else v) for k, v in params.items()}
+    if uk.on():
+        params = {k: (uk.L(v) if k in ("text", "caption") else v) for k, v in params.items()}
     url = "https://api.telegram.org/bot%s/%s" % (env["WEATHER_TG_TOKEN"], method)
     try:
         with urllib.request.urlopen(urllib.request.Request(url, data=urllib.parse.urlencode(params).encode()), timeout=20) as r:
@@ -196,6 +199,7 @@ def photo_api(env, method, fields, png, extra_media=None):
     parts = []
     for k, v in fields.items():
         v = ch.degc(v) if k == "caption" and isinstance(v, str) else v
+        v = uk.L(v) if k == "caption" and uk.on() else v
         parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode("utf-8"))
     parts.append(("--%s\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"board.png\"\r\nContent-Type: image/png\r\n\r\n" % b).encode() + png + b"\r\n")
     parts.append(("--%s--\r\n" % b).encode())
@@ -218,7 +222,7 @@ def main_photo(env, bs, png, cap, now):
     chat = env["WEATHER_TG_CHAT_ID"]
     mid = bs.get("message_id")
     if mid and bs.get("kind") == "photo":
-        media = json.dumps({"type": "photo", "media": "attach://photo", "caption": cap}, ensure_ascii=False)
+        media = json.dumps({"type": "photo", "media": "attach://photo", "caption": uk.L(cap) if uk.on() else cap}, ensure_ascii=False)
         r = photo_api(env, "editMessageMedia", {"chat_id": chat, "message_id": mid, "media": media}, png)
         if r.get("ok") or "not modified" in str(r.get("description", "")):
             return 0

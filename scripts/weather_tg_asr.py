@@ -23,8 +23,11 @@ TIMEOUT = 240
 _CACHE = {}
 
 
+_FOLD = str.maketrans("ёіїєґы", "еииеги")   # озвучка может быть украинской, распознавание русское
+
+
 def _norm(w):
-    return re.sub(r"[^а-яa-z]", "", w.lower().replace("ё", "е"))
+    return re.sub(r"[^а-яa-z]", "", w.lower().translate(_FOLD))
 
 
 def _duration(path):

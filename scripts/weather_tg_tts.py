@@ -20,6 +20,7 @@ from array import array
 
 import weather_tg_ai as ai
 import weather_tg_radio as radio
+import weather_tg_uk as uk
 
 GEMINI_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"]   # цепочка: при лимите (429) следующая модель, у каждой свой бесплатный лимит
 GEMINI_MODEL = GEMINI_MODELS[0]
@@ -29,6 +30,7 @@ GEMINI_BLOCK = "gemini-tts"
 STYLE = ""   # 09.12: стилевая инструкция «Прочитай как опытный диктор…» модель читала вслух; манеру задаёт сам голос
 EDGE_BIN = "/opt/weather-tg/tts/venv/bin/edge-tts"
 EDGE_VOICE = "ru-RU-SvetlanaNeural"
+EDGE_VOICE_UK = "uk-UA-PolinaNeural"
 CHUNK = 3000
 MIN_CHARS = 400
 CPS_MAX = 17.5   # знаков в секунду: нормальная озвучка 13,5–15; выше 17,5 значит модель пропустила часть текста (13.12: «Послезавтра» не прочитан, 20 зн/с)
@@ -153,6 +155,10 @@ def _gemini_tts_model(text, voice, log, model):
     return _to_mp3(pcm, rate)
 
 
+def edge_voice(text):
+    return EDGE_VOICE_UK if re.search("[іїєІЇЄ]", text) else EDGE_VOICE
+
+
 def edge_tts(text, log):
     if not os.path.exists(EDGE_BIN):
         raise RuntimeError("edge-tts не установлен")
@@ -162,7 +168,7 @@ def edge_tts(text, log):
             src, out = os.path.join(d, "t.txt"), os.path.join(d, "o.mp3")
             open(src, "w", encoding="utf-8").write(text)
             try:
-                subprocess.run([EDGE_BIN, "--voice", EDGE_VOICE, "--file", src, "--write-media", out], capture_output=True, timeout=70, check=True)
+                subprocess.run([EDGE_BIN, "--voice", edge_voice(text), "--file", src, "--write-media", out], capture_output=True, timeout=70, check=True)
                 if os.path.getsize(out) > 10000:
                     return open(out, "rb").read()
             except subprocess.CalledProcessError as e:
@@ -174,7 +180,7 @@ def edge_tts(text, log):
 
 
 # ударения, которые голос ставит неверно (знак ударения идёт только в озвучку, на экране и в постах текст прежний)
-STRESS = [("Котовск", "Кото\u0301вск")]
+STRESS = [("Котовск", "Кото\u0301вск"), ("Котовськ", "Кото\u0301вськ")]
 
 
 def synthesize(text, log, engine=None, rng=None):
@@ -206,7 +212,7 @@ def synthesize(text, log, engine=None, rng=None):
                     ai.set_block(GEMINI_BLOCK, time.time() + 300)
     if engine in (None, "edge"):
         try:
-            return edge_tts(text, log), "edge", EDGE_VOICE
+            return edge_tts(text, log), "edge", edge_voice(text)
         except Exception as e:
             errs.append(str(e)[:140])
     log("озвучка не получилась: %s" % "; ".join(errs))
@@ -216,7 +222,7 @@ def synthesize(text, log, engine=None, rng=None):
 def send_audio(env, mp3, caption, title, silent):
     b = "----wtg%d" % int(time.time() * 1000)
     parts = []
-    for k, v in (("chat_id", env["WEATHER_TG_CHAT_ID"]), ("caption", caption), ("parse_mode", "HTML"), ("title", title), ("performer", "Погода Одессы"),
+    for k, v in (("chat_id", env["WEATHER_TG_CHAT_ID"]), ("caption", caption), ("parse_mode", "HTML"), ("title", title), ("performer", uk.html("Погода Одессы")),
                  ("disable_notification", "true" if silent else "false")):
         parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode())
     parts.append(("--%s\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"weather.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n" % b).encode() + mp3 + b"\r\n")
@@ -242,11 +248,13 @@ def speak(env, html_text, title, silent, log, force=False):
             log("озвучка: %s слишком короткий (%d знаков), пропущен" % (title, len(text)))
             return False
         t0 = time.time()
+        if uk.on():
+            text = "\n".join(uk.html(text).split("\n"))
         res = synthesize(text, log)
         if not res:
             return False
         mp3, engine, voice = res
-        ok = send_audio(env, mp3, "🎧 <b>Озвучка:</b> %s" % title, title.capitalize(), silent)
+        ok = send_audio(env, mp3, uk.html("🎧 <b>Озвучка:</b> %s" % title), uk.html(title.capitalize()), silent)
         log("озвучка: %s, %s %s, %d знаков, %d КБ, %.0f с, отправлено: %s" % (title, engine, voice, len(text), len(mp3) // 1024, time.time() - t0, ok))
         return ok is True
     except Exception as e:

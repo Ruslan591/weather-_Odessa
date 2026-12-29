@@ -7,6 +7,8 @@ Pillow + DejaVu Sans."""
 import io
 import math
 from PIL import Image, ImageDraw, ImageFont
+import weather_tg_uk as uk
+uk.install()
 
 FD = "/usr/share/fonts/truetype/dejavu/"
 S = 2
