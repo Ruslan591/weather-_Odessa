@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-29T10:27:22Z",
+  "timestamp": "2026-12-29T10:32:52Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-29T10:00:00.000Z",
   "target_id": 0,
@@ -18,6 +18,9 @@
     "elongation_axis_compass": "С-Ю",
     "frontlike": false,
     "window_spanning": false,
+    "phase_label": "безоблачно",
+    "cloud_fraction": 0.056,
+    "has_precip": false,
     "has_lightning": false
   },
   "local_candidates": [
@@ -33,7 +36,7 @@
       "frontlike": false,
       "phase_label": null,
       "type_label": null,
-      "has_precip": null,
+      "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
@@ -50,7 +53,7 @@
       "frontlike": false,
       "phase_label": null,
       "type_label": null,
-      "has_precip": null,
+      "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
@@ -65,8 +68,8 @@
       "elongation_axis_deg": 90.0,
       "elongation_axis_compass": "В-З",
       "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "плотная/высокая",
+      "phase_label": null,
+      "type_label": null,
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -103,9 +106,9 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
+      "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
@@ -211,38 +214,34 @@
     "eta_min": 5.0,
     "verdict": "уже у города"
   },
-  "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.406
-  },
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-29T10:00:00.000Z"
+        "timestamp": "2026-12-29T10:10:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
-        "timestamp": "2026-12-29T10:00:00.000Z"
+        "timestamp": "2026-12-29T10:10:00.000Z"
       },
       "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2026-12-29T10:17:09Z"
+        "confirmed": null,
+        "timestamp": "2026-12-29T10:32:07Z"
       }
     },
     "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
+    "votes_not_confirmed": 1,
     "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-29T10:12:08Z"
+      "timestamp": "2026-12-29T10:32:34Z"
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-29T10:27:07Z"
+      "timestamp": "2026-12-29T10:32:38Z"
     }
   },
-  "verdict": "Цель в 2км Ю, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Движется в сторону станции, ~5 мин до сближения (~6 км/ч). Отдельно: система синоптического масштаба (46299км²) в 29км ЮЗ."
+  "verdict": "Цель в 2км Ю — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Движется в сторону станции, ~5 мин до сближения (~6 км/ч). Отдельно: система синоптического масштаба (46299км²) в 29км ЮЗ."
 }
