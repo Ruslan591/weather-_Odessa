@@ -133,7 +133,9 @@ function calLine(c,st){
     const head=`<b>${x.name}: <span class="${x.open?'g':'r'}">${x.open?'открыто':'закрыто'}</span></b>${x.since?' с '+when(x.since):''}`;
     const next=!x.until?'':x.open?`Закроется ${when(x.until)} (${esc(x.reason)})${x.next_open?', откроется '+when(x.next_open):''}`:`Откроется ${when(x.until)}. Причина: ${esc(x.reason)}`;
     return `<div class="c">${head}<br>${next}</div>`});
-  if(st&&st.holiday)lines.push(`<div class="c">Ближайший праздник: <b>${esc(st.holiday.reason)}</b><br>закрыто с ${when(st.holiday.from)}${st.holiday.to?' по '+when(st.holiday.to):''}</div>`);
+  const h=st&&st.holiday, wd=t=>new Date(t*1000).toLocaleDateString('ru-RU',{weekday:'short'}), full=t=>wd(t)+' '+when(t), day=t=>wd(t)+' '+new Date(t*1000).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+  if(h)lines.push(`<div class="c">Ближайший праздник: <b>${esc(h.reason)}</b><br>Закрытие: ${full(h.from)}${h.to&&h.to-h.hol_to>3600?`<br>Праздник по ${day(h.hol_to-60)}, дальше обычные выходные`:''}${h.to?'<br>Откроется: '+full(h.to):''}</div>`);
+  if(c.updated)lines.push(`<small>Данные брокера о выходных обновлены ${when(Date.parse(c.updated.replace(' ','T')+':00Z')/1000)}</small>`);
   if(M=='crypto')lines.unshift('<div>Binance открыт круглосуточно; бот торгует здесь, пока форекс закрыт.</div>');
   if(stale)lines.push('<div class="r">⚠ расписание брокера не обновляется</div>');
   if((c.warnings||[]).length)lines.push('<div class="r">⚠ '+esc(c.warnings.join('; '))+'</div>');

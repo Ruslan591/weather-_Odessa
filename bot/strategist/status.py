@@ -59,6 +59,6 @@ def status(now=None):
     if ahead:
         a, b, r = ahead[0]; cl = fx_sched.closures("closures"); hours = ITEMS[0][2]
         end = b if is_open(b, hours, cl) else edge(b, False, hours, cl, 60)
-        nxt = {"from": a, "to": end, "reason": r or "праздник"}
+        nxt = {"from": a, "hol_to": b, "to": end, "reason": r or "праздник"}
     _c[0], _c[1] = now, {"items": out, "holiday": nxt}
     return _c[1]
