@@ -523,6 +523,9 @@ def L(s):
         return s
     if s in EXACT:
         return EXACT[s]
+    m = re.match(r"^([СВЮЗ]{1,3})( · .*)$", s)   # «Ю · 180°» на приборе ветра
+    if m and m.group(1) in EXACT:
+        return EXACT[m.group(1)] + m.group(2)
     for a, b in _UNITS:
         s = re.sub(a, b, s)
     return _RE.sub(lambda m: _MAP[m.group(1)], s)
