@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-29T17:17:22Z",
+  "timestamp": "2026-12-29T17:27:31Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-29T16:45:00.000Z",
-  "target_id": 1,
-  "target_area_km2": 232.2,
-  "target_distance_km": 31.3,
-  "target_bearing_deg": 3.0,
-  "target_compass": "С",
+  "target_id": 3,
+  "target_area_km2": 181.5,
+  "target_distance_km": 219.7,
+  "target_bearing_deg": 230.0,
+  "target_compass": "ЮЗ",
   "system": {
     "target_id": 0,
     "area_km2": 178264.8,
@@ -27,7 +27,68 @@
   "local_suppressed_count": 4,
   "system_candidates": [],
   "system_suppressed_count": 1,
-  "frontal_tracks": [],
+  "frontal_tracks": [
+    {
+      "track_id": 4873,
+      "first_seen": "2026-12-29T15:45:00.000Z",
+      "last_seen": "2026-12-29T16:45:00.000Z",
+      "points_count": 4,
+      "age_minutes": 60.0,
+      "distance_from_odessa_km": 231.3,
+      "dx_km": -189.31,
+      "dy_km": -132.89,
+      "area_km2": 671.2,
+      "axis_deg": 16.0,
+      "aspect_ratio": 2.91,
+      "velocity_kmh": 42.5,
+      "movement_bearing_deg": 289.1,
+      "movement_bearing_compass": "З",
+      "axis_rotation_deg": 7.0,
+      "tile": "west",
+      "ahead_station": {
+        "name": "BISOCA",
+        "ctry": "RO",
+        "lat": 45.55,
+        "lon": 26.7,
+        "elev_m": "+0833.0",
+        "dist_km_from_odessa": 329.6,
+        "wmo_synop_id": "15285",
+        "icao": null,
+        "usaf_raw": "152850",
+        "source": "synop",
+        "along_km": 127.2,
+        "perp_km": 8.3,
+        "dist_km": 127.5
+      },
+      "behind_station": {
+        "name": "MAHMUDIA",
+        "ctry": "RO",
+        "lat": 45.083,
+        "lon": 29.067,
+        "elev_m": "+0173.0",
+        "dist_km_from_odessa": 200.6,
+        "wmo_synop_id": "15337",
+        "icao": null,
+        "usaf_raw": "153370",
+        "source": "synop",
+        "along_km": -61.4,
+        "perp_km": -2.0,
+        "dist_km": 61.4
+      },
+      "direction_compass": "ЮЗ",
+      "current_target_id": 0,
+      "has_precip": false,
+      "has_lightning": false,
+      "ahead_obs": null,
+      "behind_obs": null,
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
+  "also_suppressed_nearby": {
+    "signature": "0_30",
+    "area_km2": 232.2
+  },
   "target_phase": {
     "label": "безоблачно",
     "cloud_fraction": 0.0
@@ -36,30 +97,30 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-29T16:50:00.000Z"
+        "timestamp": "2026-12-29T17:00:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2026-12-29T16:50:00.000Z"
+        "confirmed": true,
+        "timestamp": "2026-12-29T17:00:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-29T16:52:22Z"
       }
     },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-29T17:12:05Z"
+      "timestamp": "2026-12-29T17:27:08Z"
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-29T17:17:05Z"
+      "timestamp": "2026-12-29T17:27:12Z"
     }
   },
-  "verdict": "CLM отметил цель в 31км С, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (178265км²) в 9км ЮВ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "Цель в 220км ЮЗ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (178265км²) в 9км ЮВ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
