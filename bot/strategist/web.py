@@ -4,6 +4,7 @@ import gzip, hashlib, json, os, sqlite3, sys, threading, time, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
 import strategist as S
+import status
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -100,6 +101,8 @@ def api(have):
             "lessons": rows("select prov,ver,upto,t,text from lessons order by ver"), "trades": tr,
             "signals": rows("select id,ts,market,sym,model,action,side,entry,stop,take,approach,reason,status,note from signals order by id desc limit 150")}
     out = {"h": {}, "live": live, "start": S.START}
+    try: data["status"] = status.status()
+    except Exception: data["status"] = None
     for k, v in data.items():
         h = out["h"][k] = hashlib.sha1(json.dumps(v, sort_keys=True).encode()).hexdigest()[:10]
         if have.get(k) != h: out[k] = v

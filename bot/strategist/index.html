@@ -2,9 +2,9 @@
 <title>Модель-стратег</title>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>body{font:15px sans-serif;margin:8px;background:#111;color:#ddd}.c{border:1px solid #444;border-radius:8px;padding:8px;margin:6px 0}
-.g{color:#4c4}.r{color:#e55}small{color:#999}#box{position:fixed;inset:0;z-index:20;background:#111;display:none;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}#hd{display:flex;gap:12px;align-items:center;padding:6px 8px}#x{font-size:22px;padding:6px 16px;background:#222;color:#ddd;border:1px solid #444;border-radius:8px}#ch{flex:1;min-height:0;min-width:0}#ch table{table-layout:auto;width:auto;margin:0}#ch td,#ch th{border:0;padding:0}summary{padding:8px 0;font-weight:bold}#nav a{display:inline-block;padding:8px 20px;margin-right:8px;border:1px solid #444;border-radius:8px;color:#ddd;text-decoration:none}#nav a.on{background:#246}#mods button{font:14px sans-serif;text-align:left;display:block;width:100%;padding:8px;margin:4px 0;background:#181818;color:#ddd;border:1px solid #444;border-radius:8px}#mods button.on{background:#246}.flt{position:sticky;top:0;z-index:5;background:#111;padding:6px 0;display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #333}.flt select,.flt button{padding:10px 6px;background:#181818;color:#ddd;border:1px solid #444;border-radius:8px;font:15px sans-serif}.flt button{min-width:46px}.flt button.on{background:#246}.flt .w{flex:1;min-width:0}.flt .br{flex-basis:100%;height:0}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0}td,th{border:1px solid #333;padding:9px 2px;text-align:center;font-size:13px}th{color:#999;font-weight:normal}.c,.ph{scroll-margin-top:110px}.gh{margin:16px 0 4px;padding:6px 8px;background:#222;border-left:4px solid #39f;font-weight:bold}.ph{margin:10px 0 2px;border-bottom:1px solid #444;padding-bottom:3px}.ph small,.gh small{font-weight:normal}</style>
+.g{color:#4c4}.r{color:#e55}small{color:#999}#box{position:fixed;inset:0;z-index:20;background:#111;display:none;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}#hd{display:flex;gap:12px;align-items:center;padding:6px 8px}#x{font-size:22px;padding:6px 16px;background:#222;color:#ddd;border:1px solid #444;border-radius:8px}#ch{flex:1;min-height:0;min-width:0}#ch table{table-layout:auto;width:auto;margin:0}#ch td,#ch th{border:0;padding:0}summary{padding:8px 0;font-weight:bold}#nav a{display:inline-block;padding:8px 20px;margin-right:8px;border:1px solid #444;border-radius:8px;color:#ddd;text-decoration:none}#nav a.on{background:#246}#mods td,#mods th{font-size:15px;padding:10px 2px}#mods th{font-size:13px}#mods th:first-child,#mods td:first-child{width:36%;text-align:left;padding-left:6px}#mods tr.on{background:#246}#mods td.gr,#mods th.gr{width:13%;font-size:20px}.bal{display:block;margin-top:6px;padding:10px 14px;font:15px sans-serif;background:#222;color:#ddd;border:1px solid #444;border-radius:8px}.flt{position:sticky;top:0;z-index:5;background:#111;padding:6px 0;display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #333}.flt select,.flt button{padding:10px 6px;background:#181818;color:#ddd;border:1px solid #444;border-radius:8px;font:15px sans-serif}.flt button{min-width:46px}.flt button.on{background:#246}.flt .w{flex:1;min-width:0}.flt .br{flex-basis:100%;height:0}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0}td,th{border:1px solid #333;padding:9px 2px;text-align:center;font-size:13px}th{color:#999;font-weight:normal}.c,.ph{scroll-margin-top:110px}.gh{margin:16px 0 4px;padding:6px 8px;background:#222;border-left:4px solid #39f;font-weight:bold}.ph{margin:10px 0 2px;border-bottom:1px solid #444;padding-bottom:3px}.ph small,.gh small{font-weight:normal}</style>
 <div style="display:flex;align-items:center;gap:8px;font-size:12px;opacity:.75"><span id="dot" style="width:10px;height:10px;border-radius:50%;background:#e55"></span><span id="conn">подключение…</span><span id="upd" style="margin-left:auto;margin-right:56px"></span></div>
-<h3>Модель-стратег</h3><div id="nav"><a href="/">Форекс</a><a href="/binance">Binance</a></div><div id="cal" style="font-size:12px;opacity:.8;margin:6px 0"></div><div id="acc"></div><div id="mods"></div><div id="box"><div id="hd"><button id="x">✕</button><div id="ct"></div></div><div id="ch"></div></div><div id="list"></div><div id="sig"></div>
+<h3>Модель-стратег</h3><div id="nav"><a href="/">Форекс</a><a href="/binance">Binance</a></div><div id="cal" style="margin:6px 0"></div><div id="acc"></div><div id="mods"></div><div id="box"><div id="hd"><button id="x">✕</button><div id="ct"></div></div><div id="ch"></div></div><div id="list"></div><div id="sig"></div>
 <script>
 const $=id=>document.getElementById(id), N={groq:'GPT-OSS',gemini:'Gemini Helium',gemini2:'Gemini Hydrogen',qwen:'Qwen'}, ACC={groq:'92234291',gemini:'92234294',gemini2:'92234292',qwen:'92234293'};
 let D, chart, live, F='';
@@ -46,6 +46,21 @@ async function show(market,sym,t){
   m.sort((a,b)=>a.time-b.time);
   s.setMarkers(m);
 }
+function curve(title,closed,base,float){
+  if(chart){clearInterval(live);chart.remove();chart=null} if($('box').style.display!='flex')history.pushState(1,''); $('box').style.display='flex'; $('ch').innerHTML='';
+  const a=closed.filter(t=>t.t_out).sort((x,y)=>x.t_out-y.t_out), end=base+a.reduce((s,t)=>s+(t.pnl||0),0);
+  $('ct').innerHTML=`<b>${esc(title)}</b><br><small>по закрытым: ${end.toFixed(2)} $${float?', с открытыми: '+(end+float).toFixed(2)+' $ (пунктир)':''}</small>`;
+  if(!a.length&&!float){$('ch').innerHTML='<p style="padding:8px">Сделок пока нет</p>';return}
+  chart=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{color:'#111'},textColor:'#ddd'},grid:{vertLines:{color:'#222'},horzLines:{color:'#222'}},localization:{timeFormatter:x=>when(x)},timeScale:{timeVisible:true,tickMarkFormatter:(x,type)=>new Date(x*1000).toLocaleString('ru',type<3?{day:'2-digit',month:'2-digit'}:{hour:'2-digit',minute:'2-digit'})}});
+  const opt={lineWidth:2,color:'#39f',priceFormat:{type:'price',precision:2,minMove:0.01},priceLineVisible:false};
+  const now=Math.floor(Date.now()/1000), first=a.length?Math.min(...a.map(t=>t.t_in||t.t_out))-1:now-3600;
+  const pts=new Map([[first,base]]);let v=base;a.forEach(t=>{v+=t.pnl||0;pts.set(t.t_out,+v.toFixed(2))});
+  const s=chart.addLineSeries({...opt,pointMarkersVisible:true});s.setData([...pts].sort((x,y)=>x[0]-y[0]).map(([time,value])=>({time,value})));
+  s.createPriceLine({price:base,color:'#777',lineStyle:2,title:'старт'});
+  const last=Math.max(...pts.keys());
+  if(float&&now>last)chart.addLineSeries({...opt,lineStyle:2,color:float<0?'#e55':'#4c4'}).setData([{time:last,value:+end.toFixed(2)},{time:now,value:+(end+float).toFixed(2)}]);
+  chart.timeScale().fitContent();
+}
 $('x').onclick=()=>history.back(); onpopstate=()=>{$('box').style.display='none';if(chart){clearInterval(live);chart.remove();chart=null}};
 function item(t,extra){const d=document.createElement('div');d.className='c';d.innerHTML=extra;d.onclick=()=>show(t.market,t.sym,t);return d}
 function block(title,els,open){const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title} (${els.length})</summary>`;els.forEach(e=>d.append(e));return d}
@@ -58,11 +73,15 @@ const cyc=s=>Math.floor((s.ts-180)/14400)*14400+180;
 const byPair=(a,b)=>(SYMS.indexOf(a)+1||99)-(SYMS.indexOf(b)+1||99);
 const byWho=(a,b)=>Object.keys(N).indexOf(who(a))-Object.keys(N).indexOf(who(b));
 const group=(a,key)=>a.reduce((m,x)=>(m.has(key(x))?m.get(key(x)).push(x):m.set(key(x),[x]),m),new Map());
-const ans=s=>s.status=='none'?'нет сделки':s.status=='error'?'<span class="r">ошибка</span>':s.status=='rejected'?`<span class="r">${esc(s.side)} отклонён</span>`:`<b class="g">${esc(s.side||s.status)}</b>`;
+const ans=s=>s.status=='none'?'нет сделки':s.status=='error'?`<span class="r">ошибка ${errCode(s)}</span>`:s.status=='rejected'?`<span class="r">${esc(s.side)} отклонён</span>`:`<b class="g">${esc(s.side||s.status)}</b>`;
 const head=(cls,html)=>{const d=document.createElement('div');d.className=cls;d.innerHTML=html;return d};
 let SC='last', SP='', ST=false;
 const SHORT={groq:'GPT',gemini:'Helium',gemini2:'Hydrog.',qwen:'Qwen'};
-const cell=s=>!s?'':s.status=='none'?'<span style="color:#666">—</span>':s.status=='error'?'<span class="r">сбой</span>':s.status=='rejected'?'<span style="color:#fa0">откл.</span>':`<b class="${s.side=='sell'?'r':'g'}">${esc((s.side||s.status).toUpperCase())}</b>`;
+const errCode=s=>{const n=String(s.note||''), a=n.replace(/^batch: /,'').split(' | ').map(p=>{const h=p.match(/HTTP(?: Error)? (\d{3})/);
+  return h?h[1]:/timed out/i.test(p)?'таймаут':/daily quota/i.test(p)?'429':/did not fit/i.test(p)?'длина':/no answer for/i.test(p)?'пусто':/JSON|Expecting|delimiter|NoneType/i.test(p)?'формат':/candles|quote|URL/i.test(p)?'сеть':'?'});
+  return [...new Set(a)].join('/')};
+const CODES={'503':'модель перегружена у Google','429':'исчерпан лимит запросов или токенов','500':'ошибка сервера модели','400':'запрос не принят','401':'ключ не принят','403':'доступ запрещён','413':'запрос слишком большой','таймаут':'не дождались ответа','длина':'ответ не поместился в лимит','пусто':'в пакетном ответе нет этой пары','формат':'ответ не разобран','сеть':'не получены данные','?':'другое, текст в карточке'};
+const cell=s=>!s?'':s.status=='none'?'<span style="color:#666">—</span>':s.status=='error'?`<span class="r">${errCode(s)}</span>`:s.status=='rejected'?'<span style="color:#fa0">откл.</span>':`<b class="${s.side=='sell'?'r':'g'}">${esc((s.side||s.status).toUpperCase())}</b>`;
 const el=(tag,cls,html)=>{const d=document.createElement(tag);d.className=cls||'';d.innerHTML=html||'';return d};
 function sigBody(box,list,card,names){
   box.innerHTML='';
@@ -88,6 +107,8 @@ function sigBody(box,list,card,names){
       cols.forEach(c=>{const s=p.find(x=>who(x)==c), td=el('td','',cell(s));if(s)td.onclick=()=>ids[s.id].scrollIntoView({behavior:'smooth'});tr.append(td)});
       tb.append(tr)});
     box.append(tb);
+    const codes=[...new Set(a.filter(s=>s.status=='error').flatMap(s=>errCode(s).split('/')))];
+    if(codes.length)box.append(el('small','',codes.map(c=>`<b class="r">${c}</b> ${CODES[c]||''}`).join('<br>')));
   }
   [...group(a,cyc)].sort((x,y)=>y[0]-x[0]).forEach(([t,c])=>[...group(c,s=>s.sym)].sort((x,y)=>byPair(x[0],y[0])).forEach(([y,p])=>{
     box.append(el('div','gh',`${y} <small>· ${when(t)}</small>`));
@@ -105,13 +126,21 @@ async function load(){
   const lv=JSON.stringify(j.live), moved=lv!=LIVE; LIVE=lv;
   if(changed||moved)render(changed);
 }
-function calLine(c){
-  const e=document.getElementById('cal'); if(!e||!c)return; const d=s=>new Date(s.replace(' ','T')+':00Z'), f=s=>d(s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  const n=(c.closures||[]).find(x=>d(x.to)>new Date()), stale=!c.ok||Date.now()-d(c.updated||'2000-01-01 00:00')>172800000;
-  e.textContent=(n?'Праздник у брокера: закрыто с '+f(n.from)+' по '+f(n.to):'Праздников в объявлениях брокера нет')+(c.checked?' · проверено '+f(c.checked):'')+(stale?' · ⚠ расписание не обновляется':'')+((c.warnings||[]).length?' · ⚠ '+c.warnings.join('; '):'');
+function calLine(c,st){
+  const e=$('cal'); if(!e||!c)return;
+  const stale=!c.ok||Date.now()-new Date(String(c.updated||'2000-01-01 00:00').replace(' ','T')+':00Z')>172800000;
+  const lines=(st?st.items:[]).map(x=>{
+    const head=`<b>${x.name}: <span class="${x.open?'g':'r'}">${x.open?'открыто':'закрыто'}</span></b>${x.since?' с '+when(x.since):''}`;
+    const next=!x.until?'':x.open?`Закроется ${when(x.until)} (${esc(x.reason)})${x.next_open?', откроется '+when(x.next_open):''}`:`Откроется ${when(x.until)}. Причина: ${esc(x.reason)}`;
+    return `<div class="c">${head}<br>${next}</div>`});
+  if(st&&st.holiday)lines.push(`<div class="c">Ближайший праздник: <b>${esc(st.holiday.reason)}</b><br>закрыто с ${when(st.holiday.from)}${st.holiday.to?' по '+when(st.holiday.to):''}</div>`);
+  if(M=='crypto')lines.unshift('<div>Binance открыт круглосуточно; бот торгует здесь, пока форекс закрыт.</div>');
+  if(stale)lines.push('<div class="r">⚠ расписание брокера не обновляется</div>');
+  if((c.warnings||[]).length)lines.push('<div class="r">⚠ '+esc(c.warnings.join('; '))+'</div>');
+  e.innerHTML=lines.join('');
 }
 function render(all){
-  calLine(C.cal);
+  calLine(C.cal,C.status);
   D={...C,trades:C.trades.filter(t=>t.market==M).map(t=>({...t,...(JSON.parse(LIVE||'{}')[t.sid]||{})})),signals:C.signals.filter(s=>s.market==M)};
 
   $('acc').innerHTML=Object.keys(N).map(p=>{
@@ -120,16 +149,26 @@ function render(all){
     const money1=M=='forex'
       ?`${ACC[p]}<br>Средства <b class="${a.equity<D.start.forex?'r':'g'}">${a.equity??'?'} $</b>, старт ${D.start.forex} $, итог сделок ${money(sum('forex'))}`
       :`бумажный счёт<br>Баланс <b class="${cr<0?'r':'g'}">${(D.start.crypto+cr).toFixed(2)} $</b>, старт ${D.start.crypto} $`;
-    return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}${rules(p+'@'+M)}${rules(p+'@'+M+':orders')}</small></div>`}).join('');
+    return `<div class="c"><b>${N[p]}</b> · ${money1}<br><small>закрыто ${cl.length}, в плюс ${cl.filter(t=>t.pnl>0).length}<button class="bal" data-b="${p}">📈 график баланса</button>${rules(p+'@'+M)}${rules(p+'@'+M+':orders')}</small></div>`}).join('');
+  $('acc').querySelectorAll('.bal').forEach(b=>b.onclick=()=>{const p=b.dataset.b, a=D.trades.filter(t=>t.prov==p);
+    curve(N[p]+' · баланс по сделкам',a.filter(t=>t.state=='closed'),D.start[M],a.filter(t=>t.state=='open').reduce((s,t)=>s+(t.float||0),0))});
   const L=$('list'), was=[...L.querySelectorAll(':scope>details')].map(d=>d.open); L.innerHTML='';
   const names=[...new Set([...D.trades.map(t=>md(t.model)),...D.signals.map(s=>md(s.model))])].filter(n=>n&&!N[n]).sort();
-  const stat=n=>{const a=D.trades.filter(t=>!n||md(t.model)==n), c=a.filter(t=>t.state=='closed'), o=a.filter(t=>t.state=='open');
-    return `<b>${n?esc(n):'Все модели'}</b><br><small>закрыто ${c.length}, в плюс ${c.filter(t=>t.pnl>0).length}, итог ${money(c.reduce((s,t)=>s+(t.pnl||0),0))} · открыто ${o.length}, сейчас ${money(o.reduce((s,t)=>s+(t.float||0),0))}</small>`};
-  $('mods').innerHTML='';
-  ['',...names].forEach(n=>{const b=document.createElement('button');b.className=F==n?'on':'';b.innerHTML=stat(n);b.onclick=()=>{F=n;render(true)};$('mods').append(b)});
+  const day=new Date().setHours(0,0,0,0)/1000, total=a=>a.reduce((s,t)=>s+(t.pnl||0),0);
+  const num=v=>`<b class="${v<-0.004?'r':v>0.004?'g':''}">${v>0.004?'+':''}${(Math.abs(v)<0.005?0:v).toFixed(2)}</b>`;
+  const tb=el('table');tb.innerHTML='<tr><th>модель, $</th><th>всего</th><th>сегодня</th><th>сейчас</th><th class="gr">график</th></tr>';
+  ['',...names].forEach(n=>{
+    const a=D.trades.filter(t=>!n||md(t.model)==n), c=a.filter(t=>t.state=='closed'), o=a.filter(t=>t.state=='open'), td=c.filter(t=>t.t_out>=day);
+    const title=n?n.replace(/^gemini-|^openai\/|^qwen\//,''):'Все модели', now=o.reduce((s,t)=>s+(t.float||0),0);
+    const tr=el('tr',F==n?'on':''), name=el('td','',`<b>${esc(title)}</b><br><small>${c.length} сд., ${c.filter(t=>t.pnl>0).length} в плюс</small>`);
+    name.onclick=()=>{F=n;render(true)};
+    const g=el('td','gr','📈');g.onclick=()=>curve(title+' · итог сделок',c,0,now);
+    tr.append(name,el('td','',num(total(c))),el('td','',`${num(total(td))}<br><small>${td.length} сд.</small>`),el('td','',`${num(now)}<br><small>${o.length} откр.</small>`),g);
+    tb.append(tr)});
+  $('mods').innerHTML='';$('mods').append(tb);
   const pick=a=>a.filter(x=>!F||md(x.model)==F);
   const tr=t=>item(t,`<b>№${t.num}</b> · <b>${N[t.prov]}</b> · ${t.sym} ${t.side} ${t.typ} · ${t.state} ${money(t.pnl??t.float)}${t.now?' <small>цена '+(+t.now).toFixed(t.sym=='US500'?2:t.sym.endsWith('JPY')?3:5)+'</small>':''}<br>вход ${t.fill??t.price}, стоп ${t.stop0??t.stop}, цель ${t.take0??t.take}${t.state=='pending'&&t.expire?'<br>действует до '+when(t.expire):''}<br><small>${when(t.t)} · ${esc(t.model)} · ${esc(t.approach)}: ${esc(t.reason)} ${t.err?'<br>'+esc(t.err):''}${mg(t)}</small>`);
-  const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${(n=>n?'<b>№'+n.num+'</b> · ':'')(D.trades.find(x=>x.sid==s.id))}${s.sym} · ${s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'||(s.note||'').startsWith('вернётся')?'['+esc(s.note)+']':''}</small>`);
+  const sg=s=>item(s,`<b>${esc(s.model)}</b><br>${(n=>n?'<b>№'+n.num+'</b> · ':'')(D.trades.find(x=>x.sid==s.id))}${s.sym} · ${s.status=='error'?'<span class="r">ошибка '+errCode(s)+'</span>':s.status}${s.side?' · '+s.side:''}<br><small>${when(s.ts)} · ${esc(s.approach)} ${esc(s.reason)} ${s.status=='rejected'||s.status=='error'||(s.note||'').startsWith('вернётся')?'['+esc(s.note)+']':''}</small>`);
   [['Открытые сделки',pick(D.trades).filter(t=>t.state=='open').map(tr),true],
    ['Заявки (ждут цену)',pick(D.trades).filter(t=>t.state=='pending').map(tr),true],
    ['Закрытые',pick(D.trades).filter(t=>t.state=='closed').map(tr),false],

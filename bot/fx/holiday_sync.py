@@ -10,6 +10,20 @@ BASE = "https://roboforex.com/about/company/news/"
 SRV = ZoneInfo("Europe/Athens")          # broker server time (UTC+2 winter, +3 summer)
 UTC = dt.timezone.utc
 HEADS = {"closures": "currency pairs", "us500": "US500"}
+NAMES = {"thanksgiving": "День благодарения в США", "good friday": "Страстная пятница", "easter": "Пасха",
+         "independence": "День независимости США", "labor day": "День труда в США", "memorial": "День памяти в США",
+         "juneteenth": "Джунтинс (США)", "luther king": "День Мартина Лютера Кинга (США)",
+         "president": "День президентов США"}
+
+
+def reason(lines, day):
+    """Why the broker is closed on this day, in Russian; an unknown holiday keeps the broker's wording."""
+    h = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("Holiday:")), "")
+    low = h.lower()
+    if "christmas" in low or "new year" in low:
+        if (day.month, day.day) >= (12, 30) or (day.month, day.day) <= (1, 3): return "Новый год"
+        return "Рождество"
+    return next((v for k, v in NAMES.items() if k in low), h)
 
 
 def get(url):
@@ -51,15 +65,15 @@ def parse(lines, warn, src):
         elif "as usual" in what or "normal" in what: continue
         else:
             warn.append("%s: не разобрана строка «%s»" % (src, l[:80])); continue
-        out[key].append((int(a.timestamp()), int(b.timestamp())))
+        out[key].append((int(a.timestamp()), int(b.timestamp()), reason(lines, day)))
     return out
 
 
 def merge(iv):
     res = []
-    for a, b in sorted(set(iv)):
-        if res and a <= res[-1][1]: res[-1][1] = max(res[-1][1], b)
-        else: res.append([a, b])
+    for a, b, why in sorted(set(iv)):
+        if res and a <= res[-1][1]: res[-1][1] = max(res[-1][1], b); res[-1][2] = res[-1][2] or why
+        else: res.append([a, b, why])
     return res
 
 
@@ -82,7 +96,7 @@ def main():
         warn.append("не прочитал сайт брокера: %s" % str(e)[:150]); ok = False
     res = {"ok": ok, "checked": fmt(now), "updated": fmt(now) if ok else old.get("updated"), "sources": used if ok else old.get("sources", []), "warnings": warn}
     for k in HEADS:          # a failed read keeps what was known
-        res[k] = [{"from": fmt(a), "to": fmt(b)} for a, b in merge(found[k]) if b > now - 7 * 86400] if ok else old.get(k, [])
+        res[k] = [{"from": fmt(a), "to": fmt(b), "reason": why} for a, b, why in merge(found[k]) if b > now - 7 * 86400] if ok else old.get(k, [])
     json.dump(res, open(OUT + ".tmp", "w"), ensure_ascii=False, indent=1); os.replace(OUT + ".tmp", OUT)
     print(json.dumps(res, ensure_ascii=True))
 
