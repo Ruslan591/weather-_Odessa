@@ -1264,6 +1264,20 @@ def _fl(x):
     return float(x.replace(",", ".").replace("−", "-").replace("–", "-"))
 
 
+def now_uk(N, ru, uk_paras):
+    """Свободный текст «сейчас» (небо, осадки у окна) берём из украинского абзаца; числа и картинка остаются по русскому."""
+    i = next((k for k, p in enumerate(ru) if k > 0 and NOW_HDR.match(p)), None)
+    if i is None or i >= len(uk_paras) or "sky" not in N:
+        return
+    txt = re.sub(r"^\s*(зараз|наразі)\s+(за вікном|у місті|в місті):?\s*", "", uk_paras[i], flags=re.I).replace("\n", " ").strip()
+    first = (split_sentences(txt) or [""])[0]
+    part = [x.strip() for x in re.split(r"[,.]", first) if x.strip()]
+    if part:
+        N["sky"] = part[0].lower()
+        if N.get("precip_txt"):
+            N["precip_txt"] = (part[1] if len(part) > 1 else "")[:40]
+
+
 def now_facts(paras):
     """Наблюдения «сейчас» из показанного абзаца «Сейчас за окном / в городе»: -> dict или None, если чисел слишком мало."""
     i = next((k for k, p in enumerate(paras) if k > 0 and NOW_HDR.match(p)), None)
@@ -2136,6 +2150,8 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
     alts = data.get("alts") or []
     sea = sea_facts(paras_display)
     pnow, pkind = precip_facts(paras_display)
+    if nowf and uk_shown:
+        now_uk(nowf, paras_display, uk_shown)
     for dd in [data] + list(alts):
         dd["sea"], dd["precip_now"], dd["precip_kind"] = sea, pnow, pkind
         dd["now"] = nowf
