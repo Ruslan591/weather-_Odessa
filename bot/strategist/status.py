@@ -30,7 +30,7 @@ def why(a, b, hol):
     names = [r for x, y, r in hol if x < b and y > a and r]
     if names: return names[0]
     if any(x < b and y > a for x, y, _ in hol): return "праздник"
-    return "ночной перерыв" if b - a < 3 * 3600 else "выходные"
+    return "ночной перерыв" if b - a < 6 * 3600 else "выходные"
 
 
 def edge(t, state, hours, cl, step):

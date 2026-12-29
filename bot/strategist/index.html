@@ -79,7 +79,7 @@ let SC='last', SP='', ST=false;
 const SHORT={groq:'GPT',gemini:'Helium',gemini2:'Hydrog.',qwen:'Qwen'};
 const errCode=s=>{const n=String(s.note||''), a=n.replace(/^batch: /,'').split(' | ').map(p=>{const h=p.match(/HTTP(?: Error)? (\d{3})/);
   return h?h[1]:/timed out/i.test(p)?'таймаут':/daily quota/i.test(p)?'429':/did not fit/i.test(p)?'длина':/no answer for/i.test(p)?'пусто':/JSON|Expecting|delimiter|NoneType/i.test(p)?'формат':/candles|quote|URL/i.test(p)?'сеть':'?'});
-  return [...new Set(a)].join('/')};
+  const u=[...new Set(a)], k=u.filter(x=>x!='?');return (k.length?k:u).join('/')};
 const CODES={'503':'модель перегружена у Google','429':'исчерпан лимит запросов или токенов','500':'ошибка сервера модели','400':'запрос не принят','401':'ключ не принят','403':'доступ запрещён','413':'запрос слишком большой','таймаут':'не дождались ответа','длина':'ответ не поместился в лимит','пусто':'в пакетном ответе нет этой пары','формат':'ответ не разобран','сеть':'не получены данные','?':'другое, текст в карточке'};
 const cell=s=>!s?'':s.status=='none'?'<span style="color:#666">—</span>':s.status=='error'?`<span class="r">${errCode(s)}</span>`:s.status=='rejected'?'<span style="color:#fa0">откл.</span>':`<b class="${s.side=='sell'?'r':'g'}">${esc((s.side||s.status).toUpperCase())}</b>`;
 const el=(tag,cls,html)=>{const d=document.createElement(tag);d.className=cls||'';d.innerHTML=html||'';return d};
@@ -156,7 +156,7 @@ function render(all){
   const names=[...new Set([...D.trades.map(t=>md(t.model)),...D.signals.map(s=>md(s.model))])].filter(n=>n&&!N[n]).sort();
   const day=new Date().setHours(0,0,0,0)/1000, total=a=>a.reduce((s,t)=>s+(t.pnl||0),0);
   const num=v=>`<b class="${v<-0.004?'r':v>0.004?'g':''}">${v>0.004?'+':''}${(Math.abs(v)<0.005?0:v).toFixed(2)}</b>`;
-  const tb=el('table');tb.innerHTML='<tr><th>модель, $</th><th>всего</th><th>сегодня</th><th>сейчас</th><th class="gr">график</th></tr>';
+  const tb=el('table');tb.innerHTML='<tr><th>модель, $</th><th>всего</th><th>сегодня</th><th>сейчас</th><th class="gr">📈</th></tr>';
   ['',...names].forEach(n=>{
     const a=D.trades.filter(t=>!n||md(t.model)==n), c=a.filter(t=>t.state=='closed'), o=a.filter(t=>t.state=='open'), td=c.filter(t=>t.t_out>=day);
     const title=n?n.replace(/^gemini-|^openai\/|^qwen\//,''):'Все модели', now=o.reduce((s,t)=>s+(t.float||0),0);
