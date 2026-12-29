@@ -1945,19 +1945,19 @@ def tiktok_layout():
     TEXT_BOT, TX1, CHIP_W, CHIP_GAP = 1640, W - 180, 415, 16
 
 
-def spawn_tiktok(shown, spoken, data, mp3, durs, title, log=print, kind="", draft=False):
+def spawn_tiktok(shown, spoken, data, mp3, durs, title, log=print, kind="", draft=False, publish=False):
     """Второй вариант ролика (для TikTok) отдельным процессом, чтобы не задерживать выпуск и тревоги. Уходит в служебный канал."""
     import pickle
     import time
     jf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiktok_job_%d.pkl" % int(time.time() * 1000))
     with open(jf, "wb") as f_:
-        pickle.dump({"shown": shown, "spoken": spoken, "data": data, "mp3": mp3, "durs": durs, "title": title, "kind": kind, "draft": draft}, f_)
+        pickle.dump({"shown": shown, "spoken": spoken, "data": data, "mp3": mp3, "durs": durs, "title": title, "kind": kind, "draft": draft, "publish": publish}, f_)
     lg = open(os.path.join(os.path.dirname(jf), "video_job.log"), "a")
     subprocess.Popen([sys.executable, os.path.abspath(__file__), "--tiktok-job", jf], stdout=lg, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
     log("видео: вариант для TikTok отдан фоновому процессу")
 
 
-COVER_SEC = 0.4   # обложка TikTok: первые кадры ролика, длина и звук не меняются
+COVER_SEC = 1.0   # обложка TikTok: беззвучный кадр после конца ролика
 
 
 def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
@@ -2009,18 +2009,37 @@ def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
     return img
 
 
-def add_cover(video, data, tmpd, cut=0.0, sec=COVER_SEC):
-    """Накладывает обложку на начало ролика. -> путь нового файла."""
+def add_cover(video, data, tmpd):
+    """Добавляет обложку в самый конец, без звука. -> (путь, смещение обложки в мс, длительность в с)."""
     png, out = os.path.join(tmpd, "cover.png"), os.path.join(tmpd, "episode_cover.mp4")
     cover_card(data).save(png)
-    fc = "[0:v]trim=start=%.3f,setpts=PTS-STARTPTS[b];[b][1:v]overlay=enable='lt(t,%s)',format=yuv420p[v]" % (cut, sec)
-    af = ["-map", "0:a", "-c:a", "copy"]
-    if cut:   # быстрое начало: вступительный заголовок вырезан из картинки и звука
-        fc += ";[0:a]atrim=start=%.3f,asetpts=PTS-STARTPTS,afade=t=in:d=0.15[a]" % cut
-        af = ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", png, "-filter_complex", fc, "-map", "[v]", *af,
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", out], check=True, timeout=600)
-    return out
+
+    def dur(p):
+        return float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", p],
+                                    capture_output=True, text=True, check=True).stdout.strip().strip(","))
+
+    d = dur(video)
+    norm = "fps=25,format=yuv420p,setsar=1"
+    snd = "aformat=sample_rates=44100:channel_layouts=stereo"
+    fc = ("[0:v]%s[v0];[1:v]%s[v1];[0:a]%s,apad,atrim=end=%.3f[a0];[2:a]%s[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]" % (norm, norm, snd, d, snd))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-loop", "1", "-framerate", "25", "-t", str(COVER_SEC), "-i", png,
+                    "-f", "lavfi", "-t", str(COVER_SEC), "-i", "anullsrc=r=44100:cl=stereo", "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], check=True, timeout=600)
+    return out, int((d + COVER_SEC / 2) * 1000), d + COVER_SEC
+
+
+def tiktok_once(now=None):
+    """Разовая отправка в TikTok вида, который обычно не копируется. Файл tiktok_once.json: {"kind", "date", "hours"}."""
+    import datetime
+    import json
+    import zoneinfo
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiktok_once.json")
+    try:
+        o = json.load(open(p))
+        t = now or datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Kyiv"))
+        return p, o["kind"], t.strftime("%Y-%m-%d") == o["date"] and t.hour in o["hours"]
+    except Exception:
+        return p, None, False
 
 
 def tiktok_job(path):
@@ -2046,16 +2065,12 @@ def tiktok_job(path):
         open(audio, "wb").write(job["mp3"])
         render_video(out, job["shown"], job["spoken"], [audio], job["data"], log=ch.log, durs=job["durs"])
         t_ = job["title"]
-        cover_ms, cut = 2500, 0.0
+        cover_ms, total = 2500, sum(job["durs"])
         try:
-            d_ = job["durs"]
-            fast = env.get("TIKTOK_FAST", "").lower() == "true" and len(d_) > 1 and d_[0] <= 12
-            cut = d_[0] if fast else 0.0
-            out = add_cover(out, job["data"], tmpd, cut=cut, sec=2.0 if fast else COVER_SEC)
-            cover_ms = 100
-        except Exception as e:
-            ch.log("обложка TikTok: сбой %s: %s" % (type(e).__name__, str(e)[:200]))
-        ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=sum(job["durs"]) - cut)
+            out, cover_ms, total = add_cover(out, job["data"], tmpd)
+        except Exception as ex:
+            ch.log("обложка TikTok: сбой %s: %s" % (type(ex).__name__, str(ex)[:200]))
+        ok = tg_send_video(env, chat, out, "📱 <b>TikTok: %s</b>" % (t_[:1].upper() + t_[1:]), True, duration=total)
         ch.log("видео TikTok: %s, отправлено: %s" % (t_, ok))
         draft = bool(job.get("draft"))
         kinds = (env.get("BUFFER_KINDS") or "morning").split(",")   # по умолчанию одно напоминание в день
@@ -3033,6 +3048,13 @@ def send_issue_video(env, text, parts, hours, ln, silent, log, chat=None, title=
                 spawn_tiktok(shown, spoken, data, mp3, durs, title, log, kind=kind)
             except Exception as e:
                 log("видео: вариант для TikTok не запущен: %s" % str(e)[:100])
+        once_p, once_kind, once_now = tiktok_once()
+        if ok is True and chat is None and once_now and kind == once_kind and env.get("TIKTOK_COPY", "true").lower() != "false":   # разовая проба
+            os.remove(once_p)
+            try:
+                spawn_tiktok(shown, spoken, data, mp3, durs, title, log, kind=kind, publish=True)
+            except Exception as e:
+                log("видео: разовая отправка TikTok не запущена: %s" % str(e)[:100])
         return ok is True
     except Exception as e:
         log("видео: сбой %s: %s" % (type(e).__name__, str(e)[:160]))
