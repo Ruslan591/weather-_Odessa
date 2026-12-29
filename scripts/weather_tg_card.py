@@ -288,6 +288,7 @@ def footer(g, y, lines):
 def render_pws(d):
     """d: title, subtitle, badge, temp, feels, hum, wind, gust, wind_dir, pressure, p_trend,
     rain_rate (если идёт дождь), rain_total, rain_total_sub, lines[]"""
+    d = uk.card(d)
     lines = d.get("lines") or []
     H = 200 + 3 * (TH + GAP) + (52 + 38 * len(lines) if lines else 0) + 24
     img = Image.new("RGB", (W * S, H * S), BG)
@@ -327,6 +328,7 @@ def cloud(d, x, y, sz, drops):
 
 def render_gmc(d):
     """d: obs_local, temp, hum, wind, wind_dir, gust, pressure, p_trend, n_total, cloud_txt, vis, ww_text, ww_known, rain, lines[]"""
+    d = uk.card(d)
     lines = d.get("lines") or []
     band = 150
     by = 344

@@ -207,6 +207,20 @@ def _rewrap(text, n):
     return lines[:3] if len(lines) <= 3 else lines[:2] + [" ".join(lines[2:])]
 
 
+def card(d):
+    """Свободный текст карточки (подвал, облачность, явления) переводим до рисования: словарь его не покрывает."""
+    if not on():
+        return d
+    lines = list(d.get("lines") or [])
+    keys = [k for k in ("cloud_txt", "ww_text") if d.get(k)]
+    out = tr_list(lines + [d[k] for k in keys])
+    if not out:
+        return d
+    d = dict(d, lines=out[:len(lines)])
+    d.update(zip(keys, out[len(lines):]))
+    return d
+
+
 # ---------------------------------------------------------------- время слов: позиции в русской озвучке -> в украинской
 class SpeechMap:
     """Сцены строятся по русскому тексту, а слышен украинский: позицию знака переводим по предложениям (их число совпадает)."""

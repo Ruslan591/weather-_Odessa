@@ -191,6 +191,8 @@ def render_png(text):
         elif raw.startswith("<i>Частные"):
             foot = l
     cap = "Одесса сейчас · %s · ощущается %s" % (LAST["time"], LAST["f"])
+    if uk.on():   # переводим до переноса строк: по половинкам словарь фразу не узнаёт
+        lines, foot = [uk.L(x) for x in lines], uk.L(foot)
     return bi.render(dict(LAST), lines, foot), cap
 
 
