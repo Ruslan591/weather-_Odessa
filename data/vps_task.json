@@ -1,1 +1,1 @@
-{"task_id": "uk-17985555020", "cmd": "{ ls /opt/weather-tg/video_fixtures | tail -12; grep -c . /opt/weather-tg/tg.env; cd /opt/weather-tg; for f in weather_tg_*.py; do echo \"$f $(git hash-object $f)\"; done ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
+{"task_id": "uk-17985736266", "cmd": "{ cd /opt/weather-tg; grep -n -- \"--replay\\|--send\" weather_tg_video.py | head; crontab -l 2>/dev/null | grep -i weather_tg | head -5; sudo crontab -l | grep weather_tg | head -5 ; } 2>&1 | iconv -c -f UTF-8 -t UTF-8", "timeout": 120}
