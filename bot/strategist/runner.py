@@ -536,11 +536,11 @@ def manage(db, prov, market, sym, text, price, keys):
             model, raw = ask(prov, keys, text + memo(db, prov, market, sym) + tail)[:2]
         except Exception as e:
             if prov not in GROQ or "429" not in str(e): raise
-            full = dict(S.BARS)
+            full, extra = dict(S.BARS), S.EXTRA
             try:
-                S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0]
+                S.EXTRA = False; S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0]
             finally:
-                S.BARS.update(full)
+                S.BARS.update(full); S.EXTRA = extra
             time.sleep(30); model, raw = ask(prov, keys, short + tail)[:2]
         s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
         act, note, new_sl, new_tp = s.get("action"), str(s.get("reason", ""))[:400], stop, take
