@@ -27,6 +27,13 @@ FOLLOW_UNTIL = 0               # switched off 28.12: qwen decides on its own on 
 
 
 def follows(prov): return prov == "qwen" and time.time() < FOLLOW_UNTIL
+
+
+# Groq gives qwen 200K tokens a day: it looks for entries on 5 symbols only (open trades are managed on any).
+QWEN_SYMS = "EURUSD GBPUSD USDJPY AUDUSD US500 SOL XRP DOGE ADA LINK".split()
+
+
+def watches(prov, sym): return prov != "qwen" or sym in QWEN_SYMS
 MAXN = S.MAX_OPEN if S.NEW else 4
 api = F.Api()
 
@@ -273,7 +280,7 @@ def skipped(db, prov, sym):
         r = db.execute("select v from meta where k=?", (key,)).fetchone()
         return bool(r) and time.time() < float(r[0])
     market = "crypto" if sym in S.CRYPTO else "forex"
-    return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market) if not follows(p))
+    return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market) if not follows(p) and watches(p, sym))
 
 
 def set_skip(db, prov, sym, s):
@@ -730,7 +737,7 @@ def cycle(db):
         busy, idea = [], None      # idea: the trade GPT has just placed on this symbol
         for prov in parts:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
-            if db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
+            if watches(prov, sym) and db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
                 busy.append(prov)
         held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
         if not busy and not held: continue
