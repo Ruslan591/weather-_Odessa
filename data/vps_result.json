@@ -1,7 +1,7 @@
 {
-  "task_id": "strat-1798624499",
+  "task_id": "ms-1798635600",
   "returncode": 0,
-  "stdout": "AUDUSD n 62 move 0.00011 stop 0.0019 nstops 4 ratio 0.06\nEURJPY n 62 move 0.0295 stop 0.2125 nstops 5 ratio 0.14\nEURUSD n 62 move 0.00015 stop 0.00285 nstops 6 ratio 0.05\nGBPJPY n 62 move 0.0405 stop 0.53 nstops 5 ratio 0.08\nGBPUSD n 62 move 0.00021 stop 0.00254 nstops 4 ratio 0.08\nNZDUSD n 62 move 0.0001 stop 0.00131 nstops 4 ratio 0.08\nUSDCAD n 62 move 0.00019 stop 0.0033 nstops 5 ratio 0.06\nUSDCHF n 62 move 0.00012 stop 0.0019 nstops 6 ratio 0.06\nUSDJPY n 62 move 0.01975 stop 0.3 nstops 15 ratio 0.07\nALL n 558 median 0.07 p90 0.23\n",
+  "stdout": "CREATE TABLE signals(id integer primary key, ts integer, market text, sym text, model text,\n        action text, side text, order_type text, entry real, stop real, take real, ttl_hours real, cancel_if text,\n        approach text, reason text, price real, risk_usd real, status text, note text, tok_in integer, tok_out integer,\n        snapshot text, raw text)\nCREATE TABLE trades(sid integer primary key, prov text, market text, sym text, side text, typ text,\n        state text, order_id text, deal_id text, price real, stop real, take real, t integer, expire integer, t_in integer,\n        fill real, t_out integer, exit real, pnl real, seen integer, err text, stop0 real, take0 real, shadow real)\nCREATE TABLE acc(prov text primary key, t integer, balance real, equity real)\nCREATE TABLE meta(k text primary key, v text)\nCREATE TABLE lessons(prov text, ver integer, upto integer, t integer, model text, text text)\nCREATE TABLE manage(t integer, sid integer, model text, result text, stop real, take real, price real, note text)\nCREATE TABLE lessons_old(\n  prov TEXT,\n  ver INT,\n  upto INT,\n  t INT,\n  model TEXT,\n  text TEXT\n)\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-30T09:55:02Z"
+  "completed_at_utc": "2026-12-30T13:01:01Z"
 }
