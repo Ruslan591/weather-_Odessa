@@ -293,6 +293,32 @@ def crypto_context(sym):
     return out
 
 
+# RoboForex gives no volume: take it from the CME futures (Yahoo, about 10 minutes late). Crosses trade too thinly there.
+FUT = {"EURUSD": "6E=F", "GBPUSD": "6B=F", "USDJPY": "6J=F", "AUDUSD": "6A=F", "USDCAD": "6C=F", "USDCHF": "6S=F",
+       "NZDUSD": "6N=F", "US500": "ES=F"}
+_FUT = {}
+
+
+def fut_volume(sym, tf, now=None):
+    """{bar open ms: volume} of fully published bars; empty if there is no source."""
+    now = now or time.time()
+    if sym not in FUT: return {}
+    iv, rng = ("15m", "5d") if tf == "15m" else ("60m", "1mo")
+    try:
+        got = _FUT.get((sym, iv))
+        if not got or now - got[0] > 300:
+            sys.path.insert(0, "/opt/trading-bot/fx")
+            import market as fxm
+            got = _FUT[(sym, iv)] = (now, fxm._yahoo(FUT[sym], iv, rng=rng))
+        out = {}
+        for r in got[1]:
+            b = int(r[0]) // TFMS[tf] * TFMS[tf]
+            if b + TFMS[tf] <= (got[0] - 600) * 1000: out[b] = out.get(b, 0) + r[5]
+        return out
+    except Exception:
+        return {}
+
+
 def snapshot(market, sym):
     extra = EXTRA
     vol = extra and market == "crypto"
@@ -307,8 +333,10 @@ def snapshot(market, sym):
     for tf, rows in data.items():
         text.append("%s closed candles, oldest first (day hour, open high low close%s):" % (tf, " volume" if vol else ""))
         fmt = "%d %H:%M" if tf == "15m" else "%d %H"
+        fv = fut_volume(sym, tf) if extra and market == "forex" and tf != "1d" else {}
+        if fv: text[-1] = text[-1].replace("close):", "close volume):")
         text += ["%s %.6g %.6g %.6g %.6g" % ((time.strftime(fmt, time.gmtime(r[0] / 1000)),) + tuple(r[1:5]))
-                 + (" %.3g" % r[5] if vol else "") for r in rows]
+                 + (" %.3g" % r[5] if vol else (" %.3g" % fv[r[0]] if fv.get(r[0]) else " -") if fv else "") for r in rows]
         if extra and tf != "1d":
             line = indicators(tf, full[tf])
             if line: text.append(line)
@@ -316,6 +344,9 @@ def snapshot(market, sym):
         if extra:
             d = data["1d"][-1]
             text.append("Previous day high %.6g low %.6g." % (d[2], d[3]))
+            if sym in FUT:
+                text.append("Volume is that of the CME futures (S&P for US500, the currency future otherwise), in contracts: "
+                            "compare bars with each other. '-' means not published yet (about 10 minutes late).")
             cal = calendar(sym)
             if cal: text.append(cal)
         info = spread_info(sym)
