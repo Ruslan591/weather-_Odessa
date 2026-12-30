@@ -1,1 +1,1 @@
-{"task_id": "cl-1798666274", "cmd": "cd /opt/weather-tg/video_fixtures; ls -t | head -20", "timeout": 55}
+{"task_id": "cl-1798666333", "cmd": "cd /opt/weather-tg/video_fixtures/auto_20261230_0606_morning; ls -la; python3 -c \"\nimport json,glob\nfor f in glob.glob(\\\"*.json\\\"):\n    d=json.load(open(f)); print(f,list(d));print(\\\"\\\\n\\\\n\\\".join(d.get(\\\"spoken\\\",[]))); print(list(d.get(\\\"data\\\",{})))\n\"", "timeout": 55}
