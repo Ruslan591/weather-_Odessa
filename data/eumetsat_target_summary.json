@@ -1,11 +1,11 @@
 {
-  "timestamp": "2026-12-30T21:42:17Z",
+  "timestamp": "2026-12-30T21:47:16Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-30T21:15:00.000Z",
-  "target_id": 3,
-  "target_area_km2": 125.4,
-  "target_distance_km": 55.7,
-  "target_bearing_deg": 98.0,
+  "target_id": 6,
+  "target_area_km2": 222.8,
+  "target_distance_km": 114.7,
+  "target_bearing_deg": 79.0,
   "target_compass": "В",
   "system": {
     "target_id": 0,
@@ -79,9 +79,27 @@
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
+    },
+    {
+      "target_id": 15,
+      "area_km2": 346.9,
+      "distance_km": 253.7,
+      "bearing_deg": 46.0,
+      "compass": "СВ",
+      "elongation_aspect_ratio": 4.27,
+      "elongation_axis_deg": 4.0,
+      "elongation_axis_compass": "С-Ю",
+      "frontlike": true,
+      "window_spanning": false,
+      "phase_label": null,
+      "type_label": null,
+      "has_precip": false,
+      "has_lightning": false,
+      "ir_confirmed": false,
+      "geocolour_confirmed": true
     }
   ],
-  "system_suppressed_count": 7,
+  "system_suppressed_count": 6,
   "frontal_tracks": [
     {
       "track_id": 4909,
@@ -388,7 +406,7 @@
         "timestamp": "2026-12-30T21:20:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": false,
+        "confirmed": true,
         "timestamp": "2026-12-30T21:20:00.000Z"
       },
       "cloud_phase_type": {
@@ -396,9 +414,9 @@
         "timestamp": "2026-12-30T16:52:27Z"
       }
     },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -407,8 +425,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-30T21:38:28Z"
+      "timestamp": "2026-12-30T21:47:06Z"
     }
   },
-  "verdict": "CLM отметил цель в 56км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (43431км²) в 18км ЮЗ (вытянута Ю-С (176°), похоже на фронт)."
+  "verdict": "Цель в 115км В, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (43431км²) в 18км ЮЗ (вытянута Ю-С (176°), похоже на фронт)."
 }
