@@ -45,7 +45,7 @@ MUSIC_VOL = 0.13
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
 C_SEA = (70, 205, 220)
-TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP}
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP, "sun": C_TEMP, "districts": C_TEMP}
 TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ", "hum": "ВЛАЖНОСТЬ", "wave": "ВОЛНЫ", "days": "ТРИ ДНЯ"}
 
 
@@ -339,6 +339,63 @@ class Scene:
             x1 = CH_X0 - 50 + max(12.0, 720.0 * (val - lo) / span * p)
             d.rounded_rectangle([CH_X0 - 50, y + 60, x1, y + 124], radius=14, fill=C_TEMP + ((235,) if k == 0 else (150,)))
             d.text((x1 + 18, y + 92), ftemp1(val) + "°", font=F(44, True), fill=(255, 255, 255), anchor="lm")
+
+    # --- восход и закат: солнце идёт по дуге, названное диктором время подсвечивается
+    def s_sun(self, img, d, tl, p):
+        ev = self.data_extra
+        mins = lambda k: int(ev[k].split(":")[0]) * 60 + int(ev[k].split(":")[1])
+        dur = getattr(self, "dur", 8.0)
+        cur = "rise"
+        for k, fr in (getattr(self, "marks", None) or []):
+            if tl >= fr * dur:
+                cur = k
+        d.text((54, 54), "СВЕТОВОЙ ДЕНЬ", font=F(34, True), fill=C_TEMP, anchor="lm")
+        n = mins("set") - mins("rise")
+        d.text((54, 150), "%d:%02d" % (n // 60, n % 60), font=F(130, True), fill=(255, 255, 255), anchor="lm")
+        d.text((56, 244), "от восхода до заката", font=F(36), fill=(200, 215, 240), anchor="lm")
+        hor, x0, x1, top = 540, 170, 910, 330
+        q = ease(tl / max(1.0, dur * 0.92))   # солнце идёт весь абзац: от рассвета до конца сумерек
+        u = -0.09 + 1.18 * q
+        pos = lambda v: (x0 + (x1 - x0) * v, hor - (hor - top) * math.sin(math.pi * v))
+        day = max(0.0, math.sin(math.pi * min(1.0, max(0.0, u))))
+        d.rectangle([54, hor, W - 54, hor + 4], fill=(150, 180, 220, 200))
+        for i in range(61):
+            cx, cy = pos(i / 60.0)
+            d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=C_TEMP + ((230,) if i / 60.0 <= u else (60,)))
+        sx, sy = pos(u)
+        col = (255, int(150 + 80 * day), int(60 + 90 * day))
+        for r, a in ((62, 28), (44, 60), (28, 255)):
+            d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=col + (a if sy <= hor else a // 3,))
+        for k, name, cx, y in (("dawn", "рассвет", x0 - 20, 640), ("rise", "восход", x0 + 120, 590), ("set", "закат", x1 - 120, 590), ("dusk", "сумерки до", x1 + 20, 640)):
+            if k not in ev:
+                continue
+            on = k == cur
+            cx = min(max(cx, 150), W - 150)
+            d.text((cx, y), "%s %s" % (name, ev[k]), font=F(44 if on else 34, on), fill=(255, 255, 255) if on else (150, 180, 220), anchor="mm")
+
+    # --- районы города: полосы появляются по мере того, как их называют
+    def s_districts(self, img, d, tl, p):
+        rows = self.data_extra
+        dur = getattr(self, "dur", 10.0)
+        starts = [fr * dur for _, fr in (getattr(self, "marks", None) or [])] or [i * dur * 0.6 / len(rows) for i in range(len(rows))]
+        vals = [v for _, v in rows]
+        d.text((54, 54), "ПО РАЙОНАМ", font=F(34, True), fill=C_TEMP, anchor="lm")
+        seen = [i for i in range(len(rows)) if tl >= starts[i]] or [0]
+        cur = seen[-1]
+        d.text((54, 160), ftemp1(vals[cur]) + "°", font=F(150, True), fill=(255, 255, 255), anchor="lm")
+        d.text((56, 256), rows[cur][0], font=F(44, True), fill=C_TEMP, anchor="lm")
+        lo = min(0.0, min(vals))
+        span = (max(vals) - lo) or 1.0
+        step = min(150, 380 // len(rows))
+        for i, (name, v) in enumerate(rows):
+            if i not in seen:
+                continue
+            a = ease((tl - starts[i]) / 0.8)
+            y = 310 + i * step
+            d.text((54, y + 14), name, font=F(32, True), fill=(255, 255, 255), anchor="lm")
+            x = 54 + max(16.0, 760.0 * (v - lo) / span * a)
+            d.rounded_rectangle([54, y + 34, x, y + step - 12], radius=12, fill=C_TEMP + ((240,) if i == cur else (110,)))
+            d.text((x + 18, y + (step + 22) // 2), ftemp1(v) + "°", font=F(40, True), fill=(255, 255, 255), anchor="lm")
 
     # --- температура
     def s_temp(self, img, d, tl, p):
@@ -1035,7 +1092,8 @@ class Scene:
             shown = val if not isinstance(val, (int, float)) else fnum(lerp(0, val, q), 0 if abs(val) >= 10 else 1)
             if isinstance(val, (int, float)) and lab.startswith("МАКС"):
                 shown = ftemp1(val) if D.get("tdec") and q > 0.97 else ftemp(lerp(0, val, q))
-            d.text((x0 + 30, y0 + 124), shown, font=F(92, True), fill=(255, 255, 255, int(255 * q)), anchor="lm")
+            vs = 62 if isinstance(val, str) else 92   # слово («нет»/«немає», «морось») крупнее чисел выглядело грубо
+            d.text((x0 + 30, y0 + 124), shown, font=F(vs, True), fill=(255, 255, 255, int(255 * q)), anchor="lm")
             d.text((x0 + 34 + d.textlength(shown, font=F(92, True)), y0 + 140), unit, font=F(40, True), fill=col + (int(255 * q),), anchor="lm")
 
 
@@ -1675,6 +1733,63 @@ def sea_marks_pos(sp):
     return out
 
 
+_DIST = ((r"Котовск\w*", "пос. Котовского"), (r"[Цц]ентр\w*(?: города)?", "Центр города"), (r"Среднефонтанск\w+ площад\w+", "Среднефонтанская площадь"),
+         (r"Адмиральск\w+", "Адмиральский"), (r"Аркади\w+", "Аркадия"), (r"Таиров\w+", "Таирова"), (r"[Юю]жн\w+ окраин\w+", "Южная окраина"),
+         (r"[Зз]ападн\w+ част\w+", "Западная часть"), (r"[Сс]еверн\w+ окраин\w+", "Северная окраина"), (r"Черёмушк\w+|Черемушк\w+", "Черёмушки"))
+
+
+def district_facts(para):
+    """Абзац о температуре по районам, в любой формулировке: район и ближайшее следующее за ним значение. -> [(имя, t)] или []."""
+    hits = sorted((m.start(), m.end(), name) for pat, name in _DIST for m in re.finditer(pat, para))
+    out = []
+    for k, (a, b, name) in enumerate(hits):
+        nxt = hits[k + 1][0] if k + 1 < len(hits) else len(para)
+        m = re.search(r"([+−-]\d+(?:,\d+)?|(?<![\d,])0(?:,0)?)\s*°", para[b:min(nxt, b + 60)])
+        if m and name not in [n for n, _ in out]:
+            out.append((name, float(m.group(1).replace(",", ".").replace("−", "-"))))
+    return out if len(out) >= 2 else []
+
+
+def sun_facts(para):
+    """Абзац о восходе и закате -> {"dawn","rise","set","dusk": "ЧЧ:ММ"} или None."""
+    ev = {}
+    for k, pat in (("dawn", r"(?:[Сс]ветать|[Рр]ассвет)"), ("rise", r"[Вв]осход"), ("set", r"(?:[Зз]акат|[Зз]аход)"), ("dusk", r"(?:[Сс]умерки|[Сс]темнеет)")):
+        m = re.search(pat + r"[^.;\d]*?(\d{1,2}:\d{2})", para)
+        if m:
+            ev[k] = m.group(1)
+    return ev if "rise" in ev and "set" in ev else None
+
+
+def _extra_scene(sp, shown, t, dur, speech, i):
+    """Свои картинки для абзацев про солнце и районы. -> сцена или None."""
+    ev = sun_facts(shown)
+    if ev:
+        topic, extra = "sun", ev
+        pats = (("dawn", r"светать|рассвет"), ("rise", r"восход"), ("set", r"закат|заход"), ("dusk", r"сумерки|стемнеет"))
+    else:
+        extra = district_facts(shown)
+        if not extra:
+            return None
+        topic = "districts"
+        lookup = {name: pat for pat, name in _DIST}
+        pats = tuple((name, lookup[name]) for name, _ in extra)
+    pos = []
+    for k, pat in pats:
+        m = re.search(pat, sp, re.I)
+        if m:
+            pos.append((k, m.start()))
+    pos.sort(key=lambda x: x[1])
+    marks = [(k, q / float(len(sp) or 1)) for k, q in pos]
+    if speech and pos:
+        try:
+            marks = _marks_by_speech(sp, pos, t, dur, speech, i)
+        except Exception:
+            pass
+    if topic == "districts" and len(marks) != len(extra):
+        marks = []
+    return {"t0": t, "t1": t + dur, "topic": topic, "day": 0, "extra": extra, "marks": marks}
+
+
 def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=None, sentence_only=(), day_paras=None, speech=None, days_ok=False, day0_skip=(), clause_split=False, hl_fn=None):
     """-> (scenes[{t0,t1,topic,day}], para_times[(t0,t1)]).
     day_pats: [regex для дня 1, regex для дня 2, ...]; предложение с совпадением переключает данные панели на этот день
@@ -1703,6 +1818,12 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                     sst = None
             base = (day_paras or {}).get(i, 0)   # день абзаца целиком (например, прогноз после факта)
             day = base
+            own = _extra_scene(sp, display_paras[i], t, dur, speech, i) if len(display_paras) == len(paras_spoken) else None
+            if own and not (skip and own["topic"] in skip):
+                scenes.append(own)
+                prev = "temp"
+                t += dur
+                continue
             if NOW_HDR.match(sp) and not (skip and "now" in skip):   # абзац «Сейчас за окном» целиком: окно с приборами, величины по очереди синхронно с текстом
                 mk = now_marks(sp)
                 if speech:
@@ -2184,6 +2305,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         o_.dur = s_["t1"] - s_["t0"]
         o_.marks = s_.get("marks")
         o_.hls = s_.get("hls")
+        o_.data_extra = s_.get("extra")
     starts = [s["t0"] for s in scenes]
     seen = {}   # день -> {тема: время первого показа}
     for s in scenes:
