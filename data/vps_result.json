@@ -1,7 +1,7 @@
 {
-  "task_id": "strat-1798619296",
+  "task_id": "strat-1798619350",
   "returncode": 0,
-  "stdout": "Traceback (most recent call last):\n  File \"/tmp/probe.py\", line 5, in <module>\n    for r in c.execute(\"select model,market,count(*),sum(tokens_in),sum(tokens_out),sum(status='error') from signals where t>? group by 1,2\",(now-86400,)) : print(r)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsqlite3.OperationalError: no such column: tokens_in\n",
+  "stdout": "['id', 'ts', 'market', 'sym', 'model', 'action', 'side', 'order_type', 'entry', 'stop', 'take', 'ttl_hours', 'cancel_if', 'approach', 'reason', 'price', 'risk_usd', 'status', 'note', 'tok_in', 'tok_out', 'snapshot', 'raw']\nTraceback (most recent call last):\n  File \"/tmp/probe.py\", line 8, in <module>\n    for r in c.execute(\"select model,market,count(*),sum(%s),sum(%s),sum(status='error') from signals where t>? group by 1,2\"%(ti,to),(now-86400,)): print(r)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsqlite3.OperationalError: no such column: t\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-30T08:29:02Z"
+  "completed_at_utc": "2026-12-30T08:30:01Z"
 }
