@@ -21,7 +21,7 @@ MAX_SAME = 2             # forex from T100: trades in one direction on one curre
 MIN_RR = 1.0
 BARS = {"1d": 20, "4h": 48, "1h": 16}
 TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000, "15m": 900000}
-# Extended forex data set (30.12, asked from the models). STRAT_EXTRA=0 brings the old set back.
+# Extended data set, forex and crypto (30.12, asked from the models). STRAT_EXTRA=0 brings the old set back.
 EXTRA = os.environ.get("STRAT_EXTRA", "1") == "1"
 FXBARS = {"1d": 10, "4h": 20, "1h": 40, "15m": 20}
 CAL_FILE = "/tmp/strat_calendar.json"
@@ -94,7 +94,7 @@ def daily(rows):
     return [c[:5] for c in out if c[5] >= 6]      # drop weekend scraps
 
 
-def candles(market, sym, tf, n=None):
+def candles(market, sym, tf, n=None, vol=False):
     n = n or BARS[tf]
     if market == "crypto":
         rows = http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&limit=%d" % (sym, tf, n + 1))
@@ -109,7 +109,7 @@ def candles(market, sym, tf, n=None):
         else:
             rows = daily(kl(sym, "1h", 800)) if tf == "1d" else kl(sym, tf, max(120, n + 1))
     now = time.time() * 1000
-    closed = [[int(r[0])] + [float(x) for x in r[1:5]] for r in rows if int(r[0]) + TFMS[tf] <= now]
+    closed = [[int(r[0])] + [float(x) for x in r[1:6 if vol else 5]] for r in rows if int(r[0]) + TFMS[tf] <= now]
     return closed[-n:]
 
 
@@ -252,7 +252,7 @@ def calendar(sym, now=None):
             except Exception:
                 if not os.path.exists(CAL_FILE) or now - os.path.getmtime(CAL_FILE) > 86400: raise
         with open(CAL_FILE) as f: rows = json.load(f)
-        cur = ("USD",) if sym == "US500" else (sym[:3], sym[3:])
+        cur = ("USD",) if sym == "US500" or sym in CRYPTO else (sym[:3], sym[3:])
         got = []
         for x in rows:
             t = datetime.datetime.fromisoformat(x["date"]).timestamp()
@@ -263,10 +263,41 @@ def calendar(sym, now=None):
         return ""
 
 
+def crypto_context(sym):
+    """BTC with times, quote and order book, funding and open interest. A source that fails is left out."""
+    out = []
+    for tf, n in (("1h", 24), ("4h", 12)):
+        try:
+            out.append("BTC %s closes (day hour close): %s" % (tf, ", ".join(
+                "%s %.6g" % (time.strftime("%d %H", time.gmtime(r[0] / 1000)), r[4]) for r in candles("crypto", "BTC", tf, n))))
+        except Exception:
+            pass
+    try:
+        d = http("https://api.binance.com/api/v3/depth?symbol=%sUSDT&limit=1000" % sym)
+        bid, ask = float(d["bids"][0][0]), float(d["asks"][0][0]); mid = (bid + ask) / 2
+        b = sum(float(q) for x, q in d["bids"] if float(x) >= mid * 0.995)
+        a = sum(float(q) for x, q in d["asks"] if float(x) <= mid * 1.005)
+        out.append("Quote now: bid %.6g ask %.6g. Order book within 0.5%%: bids %.0f%%, asks %.0f%% of the volume." % (bid, ask, 100 * b / (a + b), 100 * a / (a + b)))
+    except Exception:
+        pass
+    try:
+        f = http("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=%sUSDT" % sym)
+        out.append("Perpetual funding rate now: %.4f%% per 8h." % (100 * float(f["lastFundingRate"])))
+    except Exception:
+        pass
+    try:
+        oi = http("https://fapi.binance.com/futures/data/openInterestHist?symbol=%sUSDT&period=4h&limit=12" % sym)
+        out.append("Open interest, coins, 4h steps, oldest first: " + " ".join("%.4g" % float(x["sumOpenInterest"]) for x in oi))
+    except Exception:
+        pass
+    return out
+
+
 def snapshot(market, sym):
-    extra = EXTRA and market == "forex"
+    extra = EXTRA
+    vol = extra and market == "crypto"
     if extra:
-        full = {tf: candles(market, sym, tf, 200) for tf in FXBARS}
+        full = {tf: candles(market, sym, tf, 200, vol) for tf in FXBARS}
         data = {tf: full[tf][-n:] for tf, n in FXBARS.items()}
     else:
         data = {tf: candles(market, sym, tf) for tf in BARS}
@@ -274,9 +305,10 @@ def snapshot(market, sym):
         raise RuntimeError("not enough candles %s" % {k: len(v) for k, v in data.items()})
     text = ["Market: %s. Symbol: %s. UTC now: %s." % (market, sym, time.strftime("%Y-%m-%d %H:%M", time.gmtime()))]
     for tf, rows in data.items():
-        text.append("%s closed candles, oldest first (day hour, open high low close):" % tf)
+        text.append("%s closed candles, oldest first (day hour, open high low close%s):" % (tf, " volume" if vol else ""))
         fmt = "%d %H:%M" if tf == "15m" else "%d %H"
-        text += ["%s %.6g %.6g %.6g %.6g" % ((time.strftime(fmt, time.gmtime(r[0] / 1000)),) + tuple(r[1:])) for r in rows]
+        text += ["%s %.6g %.6g %.6g %.6g" % ((time.strftime(fmt, time.gmtime(r[0] / 1000)),) + tuple(r[1:5]))
+                 + (" %.3g" % r[5] if vol else "") for r in rows]
         if extra and tf != "1d":
             line = indicators(tf, full[tf])
             if line: text.append(line)
@@ -288,7 +320,13 @@ def snapshot(market, sym):
             if cal: text.append(cal)
         info = spread_info(sym)
         if info: text.append(info)
-    if market == "crypto":
+    if extra and market == "crypto":
+        d = data["1d"][-1]
+        text.append("Previous day high %.6g low %.6g." % (d[2], d[3]))
+        text += crypto_context(sym)
+        cal = calendar(sym)
+        if cal: text.append(cal)
+    elif market == "crypto":
         for ctx in ("BTC", "ETH"):
             text.append("%s 4h closes: %s" % (ctx, " ".join("%.6g" % r[4] for r in candles(market, ctx, "4h")[-12:])))
     if market == "crypto":
