@@ -786,7 +786,7 @@ def main():
     while True:
         try:
             sync(db)
-            slot = str(int(time.time() - 180) // 14400)      # 3 minutes after the 4h close
+            slot = str(int(time.time() - 780) // 14400)      # 13 minutes after the 4h close: futures volume is published by then
             last = db.execute("select v from meta where k='slot'").fetchone()
             if not last or last[0] != slot:
                 # the slot counts as done only after the cycle: a restart in the middle runs it again, twice at most
@@ -796,7 +796,7 @@ def main():
                     db.execute("insert or replace into meta values('try',?)", ("%s:%d" % (slot, n + 1),)); db.commit()
                     cycle(db)
                 db.execute("insert or replace into meta values('slot',?)", (slot,)); db.commit()
-            hour = str(int(time.time() - 120) // 3600)      # 2 minutes after the 1h close
+            hour = str(int(time.time() - 720) // 3600)      # 12 minutes after the 1h close (volume), before the 4h cycle
             last = db.execute("select v from meta where k='hour'").fetchone()
             if not last or last[0] != hour:
                 db.execute("insert or replace into meta values('hour',?)", (hour,)); db.commit()
