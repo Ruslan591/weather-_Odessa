@@ -17,6 +17,7 @@ START = {"forex": 100.0 if NEW else 45.0, "crypto": 25.0}
 MAX_RISK = 0.05 if NEW else 0.10    # share of the starting balance lost on one stop (forex)
 MAX_TOTAL = 0.10         # forex from T100: all open and pending stops together, share of the account balance
 MAX_OPEN = 5             # forex from T100: trades and orders at once on one account
+MAX_SAME = 2             # forex from T100: trades in one direction on one currency
 MIN_RR = 1.0
 BARS = {"1d": 20, "4h": 48, "1h": 16}
 TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000}

@@ -148,15 +148,25 @@ def place(db, sid, prov, market, sym, s, price):
     log("order", prov, market, sym, side, typ, entry, state, err or "")
 
 
-def over_budget(db, prov, sym, risk, price_of):
+def legs(sym, side):
+    """What a trade buys and sells: buy EURUSD = long EUR, short USD. An index is not a currency."""
+    if len(sym) != 6 or not sym.isalpha(): return set()
+    d = 1 if side == "buy" else -1
+    return {(sym[:3], d), (sym[3:], -d)}
+
+
+def over_budget(db, prov, sym, side, risk, price_of):
     """Why a new forex trade does not fit the account's risk budget, or None."""
     if time.time() < S.T100: return None
-    total, n = 0.0, 0
-    for s, side, fill, price, stop in db.execute("select sym,side,fill,price,stop from trades where prov=? and market='forex' and state in('pending','open')", (prov,)):
-        n += 1; entry = fill or price
-        if (entry - stop) * (1 if side == "buy" else -1) > 0:      # a stop moved to break-even risks nothing
+    total, n, held = 0.0, 0, []
+    for s, sd, fill, price, stop in db.execute("select sym,side,fill,price,stop from trades where prov=? and market='forex' and state in('pending','open')", (prov,)):
+        n += 1; entry = fill or price; held.extend(legs(s, sd))
+        if (entry - stop) * (1 if sd == "buy" else -1) > 0:      # a stop moved to break-even risks nothing
             total += S.risk_usd("forex", s, entry, stop, price_of)
     if n >= S.MAX_OPEN: return "уже открыто %d сделок из %d" % (n, S.MAX_OPEN)
+    for cur, d in sorted(legs(sym, side)):
+        if held.count((cur, d)) >= S.MAX_SAME:
+            return "уже %d сделки на %s %s" % (S.MAX_SAME, "покупку" if d > 0 else "продажу", cur)
     row = db.execute("select balance from acc where prov=?", (prov,)).fetchone()
     limit = S.MAX_TOTAL * ((row and row[0]) or S.START["forex"])
     if total + risk > limit: return "суммарный риск %.2f USD выше лимита %.2f" % (total + risk, limit)
@@ -750,7 +760,7 @@ def cycle(db):
                 if ok and market == "forex" and s.get("action") != "none" and (not sym_open(sym) or rollover(entry=True, sym=sym)):
                     ok, note = False, "инструмент закрыт или скоро закрывается"
                 if ok and market == "forex" and s.get("action") != "none":
-                    full = over_budget(db, prov, sym, r, price_of)
+                    full = over_budget(db, prov, sym, s["side"], r, price_of)
                     if full: ok, note = False, full
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
                 if status == "none" and not follows(prov): note = set_skip(db, prov, sym, s)
