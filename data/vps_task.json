@@ -1,1 +1,1 @@
-{"task_id": "cl-1798666901", "cmd": "grep -v \"\u043a\u0430\u0434\u0440\" /tmp/wtgtry/run.out | cut -c1-600 | tail -20; pgrep -f \"replay auto_20261230\" | head -2", "timeout": 55}
+{"task_id": "cl-1798666949", "cmd": "cd /opt/weather-tg; for f in weather_tg_video.py weather_tg_uk.py; do cp -n $f $f.bak_sun1230; cp /tmp/wtgtry/$f $f; git hash-object $f; done; python3 -c \"import sys;sys.path.insert(0,\\\".\\\");import weather_tg_video,weather_tg_uk;print(\\\"import ok\\\")\"", "timeout": 55}
