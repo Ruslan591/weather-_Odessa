@@ -45,7 +45,7 @@ MUSIC_VOL = 0.13
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
 C_SEA = (70, 205, 220)
-TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP, "sun": C_TEMP, "districts": C_TEMP}
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP, "sun": C_TEMP, "districts": C_TEMP, "vs": C_TEMP}
 TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ", "hum": "ВЛАЖНОСТЬ", "wave": "ВОЛНЫ", "days": "ТРИ ДНЯ"}
 
 
@@ -340,6 +340,30 @@ class Scene:
             d.rounded_rectangle([CH_X0 - 50, y + 60, x1, y + 124], radius=14, fill=C_TEMP + ((235,) if k == 0 else (150,)))
             d.text((x1 + 18, y + 92), ftemp1(val) + "°", font=F(44, True), fill=(255, 255, 255), anchor="lm")
 
+    # --- вчера против сегодня: два графика на одной шкале
+    def s_vs(self, img, d, tl, p):
+        D = self.data
+        ts, ys = D["T"], D["T_prev"]
+        tmax, ymax = max(ts), D["prev_tmax"]
+        diff = round(tmax, 1) - round(ymax, 1)
+        vmin, vmax = nice_range(min(ts + ys) - 0.5, max(ts + ys) + 0.5)
+        C_PREV = (150, 180, 220)
+        sub_ = "сегодня как вчера" if abs(diff) < 0.5 else ("сегодня теплее, чем вчера" if diff > 0 else "сегодня холоднее, чем вчера")
+        self.head(d, TOPIC_LABEL["temp"], ftemp1(diff * ease(p)), "°", sub_, C_TEMP, p, span="СЕГОДНЯ И ВЧЕРА")
+        axes(d, D["hours"], vmin, vmax, lambda v: ftemp(v), C_TEMP)
+        if "vs" not in self.cache:
+            w, h = CH_X1 - CH_X0, CH_Y1 - CH_Y0
+            self.cache["vs"] = (line_layer(ys, vmin, vmax, w, h, C_PREV, fill_alpha=0)[0], line_layer(ts, vmin, vmax, w, h, C_TEMP)[0])
+        prev_lay, lay = self.cache["vs"]
+        for l_, q in ((lay, p), (prev_lay, ease((tl - 0.6) / 1.4))):   # вчерашний накладывается после сегодняшнего
+            wpx = int(l_.width * q)
+            if wpx >= 2:
+                c = l_.crop((0, 0, wpx, l_.height))
+                img.paste(c, (CH_X0, CH_Y0 - LPAD), c)
+        for x, col, txt in ((560, C_TEMP, "сегодня " + ftemp1(tmax) + "°"), (810, C_PREV, "вчера " + ftemp1(ymax) + "°")):
+            d.ellipse([x, 139, x + 22, 161], fill=col + (255,))
+            d.text((x + 30, 150), txt, font=F(32, True), fill=(255, 255, 255), anchor="lm")
+
     # --- восход и закат: солнце идёт по дуге, названное диктором время подсвечивается
     def s_sun(self, img, d, tl, p):
         ev = self.data_extra
@@ -353,7 +377,7 @@ class Scene:
         n = mins("set") - mins("rise")
         d.text((54, 150), "%d:%02d" % (n // 60, n % 60), font=F(130, True), fill=(255, 255, 255), anchor="lm")
         d.text((56, 244), "от восхода до заката", font=F(36), fill=(200, 215, 240), anchor="lm")
-        hor, x0, x1, top = 540, 170, 910, 330
+        hor, x0, x1, top = 450, 170, 910, 290
         q = ease(tl / max(1.0, dur * 0.92))   # солнце идёт весь абзац: от рассвета до конца сумерек
         u = -0.09 + 1.18 * q
         pos = lambda v: (x0 + (x1 - x0) * v, hor - (hor - top) * math.sin(math.pi * v))
@@ -366,12 +390,27 @@ class Scene:
         col = (255, int(150 + 80 * day), int(60 + 90 * day))
         for r, a in ((62, 28), (44, 60), (28, 255)):
             d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=col + (a if sy <= hor else a // 3,))
-        for k, name, cx, y in (("dawn", "рассвет", x0 - 20, 640), ("rise", "восход", x0 + 120, 590), ("set", "закат", x1 - 120, 590), ("dusk", "сумерки до", x1 + 20, 640)):
+        for k, name, cx, y in (("dawn", "рассвет", x0 - 20, 530), ("rise", "восход", x0 + 120, 485), ("set", "закат", x1 - 120, 485), ("dusk", "сумерки до", x1 + 20, 530)):
             if k not in ev:
                 continue
             on = k == cur
             cx = min(max(cx, 150), W - 150)
             d.text((cx, y), "%s %s" % (name, ev[k]), font=F(44 if on else 34, on), fill=(255, 255, 255) if on else (150, 180, 220), anchor="mm")
+        mo = ev.get("moon")
+        if not mo:
+            return
+        mx, my, r = 150, 625, 62
+        d.ellipse([mx - r, my - r, mx + r, my + r], fill=(60, 76, 112, 255))
+        k = 1.0 - 2.0 * mo["lit"]   # полуось терминатора: +1 новолуние, -1 полнолуние
+        side = 1 if mo["waxing"] else -1   # в северном полушарии растущая освещена справа
+        ys_ = [-r + i * r / 24.0 for i in range(49)]
+        half = [math.sqrt(max(0.0, r * r - y * y)) for y in ys_]
+        pts = [(mx + side * h_, my + y) for y, h_ in zip(ys_, half)] + [(mx + side * k * h_, my + y) for y, h_ in reversed(list(zip(ys_, half)))]
+        if mo["lit"] > 0.01:
+            d.polygon(pts, fill=(236, 238, 245, 255))
+        d.text((250, 582), "ЛУНА · " + mo["name"], font=F(36, True), fill=C_SKY, anchor="lm")
+        d.text((250, 630), "освещено %d%%" % round(mo["lit"] * 100), font=F(32), fill=(200, 215, 240), anchor="lm")
+        d.text((250, 674), "восход %s · заход %s" % (mo["rise"], mo["set"]), font=F(36, True), fill=(255, 255, 255), anchor="lm")
 
     # --- районы города: полосы появляются по мере того, как их называют
     def s_districts(self, img, d, tl, p):
@@ -1247,6 +1286,11 @@ MULTI_DAY = re.compile(r"\bтри дня\b|\bтри дней\b|\bтрёх дне
 SEA_HDR = re.compile(r"\s*(на море|на побережье|над морем)\b", re.I)
 
 
+def is_sea_para(p):
+    """Абзац целиком про море: «На море…», «На побережье…» или начинается словом «Море» и говорит о волнах («Море дало +3,3°C, волны…»)."""
+    return bool(SEA_HDR.match(p) or (re.match(r"\W*мор(?:е|я)\b", p, re.I) and re.search(r"волн", p, re.I)))
+
+
 def _SEA_SENT(x):
     """Предложение про море, где названы и волны, и вода: «Море неспокойное: волны 1,4 м, вода +4,3°C»."""
     low = x.lower()
@@ -1256,7 +1300,7 @@ def _SEA_SENT(x):
 def sea_facts(paras):
     """Морские числа из показанного текста: высота волн (см), температура воды, ветер у моря. -> dict или None."""
     txt = "\n\n".join(paras)
-    sp = next((p for p in paras if SEA_HDR.match(p)), "")
+    sp = next((p for p in paras if is_sea_para(p)), "")
     if not sp:   # нет абзаца «На море»: фраза про море с числами внутри общего абзаца («Море неспокойное: волны 1,4 м, вода +4,3°C»)
         sp = next((x for x in split_sentences(txt) if _SEA_SENT(x)), "")
     out = {}
@@ -1281,6 +1325,9 @@ def sea_facts(paras):
     m = re.search(r"воды\s*[—–-]\s*([+\-−–]?\d+(?:[.,]\d+)?)\s*°", txt) or re.search(r"\bвода\s*([+\-−–]?\d+(?:[.,]\d+)?)\s*°", txt)
     if m:
         out["sst"] = float(m.group(1).replace(",", ".").replace("−", "-").replace("–", "-"))
+    lead = re.match(r"\W*Мор[ея][^,.;:\d+\-−]*?([+\-−]\d+(?:,\d+)?)\s*°", sp)   # «Море дало +3,3°C»: вода названа первой
+    if lead and "sst" not in out:
+        out["sst"] = float(lead.group(1).replace(",", ".").replace("−", "-"))
     m = re.search(r"(\d+(?:[.,]\d+)?)\s*м/с", sp)
     if m:
         out["wind"] = float(m.group(1).replace(",", "."))
@@ -1291,6 +1338,8 @@ def sea_facts(paras):
         a_, b_ = pos["wind"], pos["sst"]
         wp = (a_ + b_) / 2.0 if a_ >= 0 and b_ >= 0 else (a_ + 0.5 if a_ >= 0 else (b_ - 0.5 if b_ >= 0 else 0))
     pos["wave"] = wp
+    if lead:
+        pos["sst"] = 0
     out["order"] = [k for k, _ in sorted(((k, x) for k, x in pos.items() if x >= 0 and (k != "wave" or "wave_cm" in out) and (k == "wave" or k in out)), key=lambda kv: kv[1])]
     return out if len(out) > 1 else None
 
@@ -1729,6 +1778,9 @@ def sea_marks_pos(sp):
     m = re.search(r"температур\w*\s+(морской\s+)?вод|вод\w+\s+(\w+\s+)?градус|\bвод[аы]\b\s*(?:плюс|минус|ноль|[+\-−–]?\d)|температур", low)
     if m:
         out.append(("sst", max(low.rfind(c, 0, m.start()) for c in ".,;:!?\n") + 1))
+    lead = re.match(r"\W*мор[ея][^,.;:]*?градус", low)
+    if lead:
+        out = [x for x in out if x[0] != "sst"] + [("sst", 0)]
     out.sort(key=lambda x: x[1])
     return out
 
@@ -1835,7 +1887,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                 prev = "now"
                 t += dur
                 continue
-            sea_para = bool(SEA_HDR.match(sp)) and not (skip and "sea" in skip)   # абзац «На море / На побережье» целиком показывает морскую сцену
+            sea_para = is_sea_para(sp) and not (skip and "sea" in skip)   # абзац «На море / На побережье» целиком показывает морскую сцену
             for si_, s in enumerate(sents):
                 dt = (sst[si_ + 1] - sst[si_]) if sst else dur * len(s) / tot
                 tt = sst[si_] if sst else tt
@@ -1850,6 +1902,8 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                 tp = "sea" if sea_para else topic_of(s, prev if prev != "intro" else "temp")
                 if days_ok and i in sentence_only and MULTI_DAY.search(s):   # фраза про несколько дней сразу: обзор по дням, а не график одного дня
                     tp, day = "days", 0
+                if not sea_para and day == 0 and re.search(r"вчера", s, re.I) and re.search(r"максимум|тепл|холодн", s, re.I) and "vs" not in (skip or ()):
+                    tp = "vs"   # сравнение с вчера: вчерашний график поверх сегодняшнего
                 segs = [(tp, tt, dt, s)]
                 parts = None
                 if not sea_para:
@@ -1900,7 +1954,7 @@ def build_scenes(paras_spoken, durations, display_paras, day_pats=None, skip=Non
                             scenes[-1]["marks"] = _marks_by_speech(sp, [(k_, offs[si_] + q_) for k_, q_ in sea_marks_pos(s)], scenes[-1]["t0"], max(0.5, scenes[-1]["t1"] - scenes[-1]["t0"]), speech, i)
                         except Exception:
                             pass
-                    prev = tp
+                    prev = "temp" if tp == "vs" else tp
                 tt = segs[-1][1] + segs[-1][2]
         t += dur
     # слишком короткие сцены (меньше 2 с) присоединяем к предыдущей
@@ -2264,10 +2318,20 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
             speech = uk.SpeechMap(speech, paras_spoken, uk_spoken)
     except Exception as e:
         log("видео: синхронизация по озвучке недоступна (%s), оценка по знакам" % e)
+    if not data.get("T_prev") and "vs" not in skip:
+        skip.append("vs")
     scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"), speech, days_ok=(len(data.get("alts") or []) >= 2 and "days" not in skip), day0_skip=(("sky",) if data.get("past") else ()),
                                   clause_split=bool(data.get("clause_split")),
                                   hl_fn=(make_hl_fn([getattr(h_, "label", None) for h_ in data["hours"]]) if all(getattr(h_, "label", None) for h_ in data["hours"]) else None))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
+    for s_ in scenes:   # под восходом и закатом: Луна на эти сутки
+        if s_["topic"] == "sun":
+            try:
+                import weather_tg_astro as astro
+                h0_ = data["hours"][0]
+                s_["extra"] = dict(s_["extra"], moon=astro.moon(h0_.date(), h0_.tzinfo))
+            except Exception as e:
+                log("видео: Луна не посчитана (%s)" % e)
     alts = data.get("alts") or []
     sea = sea_facts(paras_display)
     pnow, pkind = precip_facts(paras_display)
@@ -2372,7 +2436,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         if sc["topic"] == "now":   # пока читают «сейчас», прогноза на экране нет
             pass
         elif sc["topic"] != "intro" or t > scenes[0]["t1"]:
-            draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], "press" if sc["topic"] == "hum" else "wind" if sc["topic"] == "wave" else "temp" if sc["topic"] == "days" else sc["topic"])
+            draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], "press" if sc["topic"] == "hum" else "wind" if sc["topic"] == "wave" else "temp" if sc["topic"] in ("days", "vs") else sc["topic"])
         frame = base.copy()
         frame.paste(stage, (0, STAGE_Y))
         # --- текст
@@ -2884,6 +2948,11 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
             morning_exact(data, shown)
         except Exception as e:
             log("видео: уточнения утренних панелей не построены (%s: %s)" % (type(e).__name__, str(e)[:100]))
+    if kind in ("morning", "evening") and "вчера" in text.lower():
+        try:
+            add_yesterday(data, log)
+        except Exception as e:
+            log("видео: вчерашний график не построен (%s: %s)" % (type(e).__name__, str(e)[:100]))
     if kind == "radio":
         try:
             for i, sp in enumerate(spoken):
@@ -2895,6 +2964,47 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         except Exception as e:
             log("видео: график для предупреждения об осадках не построен (%s: %s)" % (type(e).__name__, str(e)[:100]))
     return shown, spoken, data
+
+
+def add_yesterday(data, log=print):
+    """Температура вчерашних суток по тем же частным станциям (история Weather Underground), на те же часы, что и data."""
+    import json
+    import time
+    import urllib.parse
+    import urllib.request
+    import weather_tg_channel as ch
+    import weather_tg_issue as iss
+    hrs = data["hours"]
+    day = hrs[0].date() - timedelta(days=1)
+    keys = [k for k in ch.load_env().get("WU_KEYS", "").split(",") if k]
+    st = {}
+    for n, (sid, name) in enumerate(ch.STATIONS):
+        for i in range(len(keys)):
+            url = "https://api.weather.com/v2/pws/history/all?" + urllib.parse.urlencode({"stationId": sid, "format": "json", "units": "m",
+                                                                                          "numericPrecision": "decimal", "date": day.strftime("%Y%m%d"), "apiKey": keys[(n + i) % len(keys)]})
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=20) as r:
+                    raw = json.loads(r.read() or b"{}").get("observations") or []
+                obs = [x for x in (ch.parse_obs(o) for o in raw) if x]
+                if obs:
+                    st[sid] = {"name": name, "obs": obs}
+                break
+            except Exception as e:
+                if getattr(e, "code", None) not in (401, 403, 429):
+                    break
+        time.sleep(0.3)
+    t0 = datetime(day.year, day.month, day.day, tzinfo=hrs[0].tzinfo)
+    ser = iss.city_series(st, "temp", t0.astimezone(timezone.utc), (t0 + timedelta(days=1)).astimezone(timezone.utc))
+    out = []
+    for h in hrs:
+        t = (h - timedelta(days=1)).astimezone(timezone.utc)
+        x = min(ser, key=lambda r: abs((r[0] - t).total_seconds()), default=None)
+        if not x or abs((x[0] - t).total_seconds()) > 3600:
+            log("видео: вчерашние наблюдения неполные, сравнения на графике не будет")
+            return
+        out.append(x[1])
+    data["T_prev"], data["prev_tmax"] = out, max(v for _, v in ser)
+    log("видео: вчера по станциям максимум %.1f (станций %d)" % (data["prev_tmax"], len(st)))
 
 
 def video_cover(path, at=2.5):   # для TikTok-копии с обложкой кадр 2,5 с в Telegram остаётся прежним
@@ -3123,6 +3233,8 @@ def replay(name, send):
                 print("повтор: вечер и ночь поделён на два окна по тексту")
         except Exception as e:
             print("повтор: окна вечера и утра не собраны (%s)" % e)
+    if fx.get("kind") in ("morning", "evening") and not data.get("T_prev") and "вчера" in " ".join(shown).lower():
+        add_yesterday(data)
     if not uk.on():
         data.pop("uk", None)
     said = data["uk"][1] if uk.issue(shown, spoken, data) else spoken
