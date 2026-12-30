@@ -346,7 +346,8 @@ def snapshot(market, sym):
             text.append("Previous day high %.6g low %.6g." % (d[2], d[3]))
             if sym in FUT:
                 text.append("Volume is that of the CME futures (S&P for US500, the currency future otherwise), in contracts: "
-                            "compare bars with each other. '-' means not published yet (about 10 minutes late).")
+                            "compare bars with each other. '-' means the source has not published it yet (about 10 minutes late): "
+                            "it is not low or zero activity, judge volume on the earlier bars.")
             cal = calendar(sym)
             if cal: text.append(cal)
         info = spread_info(sym)
