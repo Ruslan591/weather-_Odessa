@@ -481,11 +481,12 @@ def trade_story(db, sid):
     market, sym, side, typ, price, stop, take, fill, ex, pnl, t_in, t_out, snap, why, how = db.execute(
         """select t.market,t.sym,t.side,t.typ,t.price,t.stop,t.take,t.fill,t.exit,t.pnl,t.t_in,t.t_out,s.snapshot,s.reason,s.approach
            from trades t join signals s on s.id=t.sid where t.sid=?""", (sid,)).fetchone()
-    part = snap.split("4h closed candles")[-1].split("1h closed candles")[0].strip().split("\n")[1:]
+    part = [x for x in snap.split("4h closed candles")[-1].split("1h closed candles")[0].split("\n")[1:]
+            if x[:1].isdigit() and "indicators" not in x]
     return ("%s %s %s %s entry %s filled %s stop %s take %s exit %s result %+.2f USD\nYour approach: %s. %s\n"
             "4h closes before: %s\n1h after entry (high/low/close): %s") % (
         market, sym, side, typ, price, fill, stop, take, ex, pnl or 0, how, why,
-        " ".join(x.split()[-1] for x in part[-12:]), after_candles(market, sym, t_in or t_out, t_out))
+        " ".join(x.split()[5] for x in part[-12:]), after_candles(market, sym, t_in or t_out, t_out))
 
 
 def review(db, keys):
