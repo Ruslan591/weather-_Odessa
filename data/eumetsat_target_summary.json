@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-30T22:39:28Z",
+  "timestamp": "2026-12-30T22:44:05Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-30T21:15:00.000Z",
   "target_id": 7,
@@ -40,26 +40,9 @@
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
-    },
-    {
-      "target_id": 7,
-      "area_km2": 60.0,
-      "distance_km": 137.7,
-      "bearing_deg": 107.0,
-      "compass": "В",
-      "elongation_aspect_ratio": 2.58,
-      "elongation_axis_deg": 21.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 7,
+  "local_suppressed_count": 8,
   "system_candidates": [
     {
       "target_id": 15,
@@ -420,17 +403,17 @@
         "timestamp": "2026-12-30T22:20:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2026-12-30T22:10:00.000Z"
+        "confirmed": false,
+        "timestamp": "2026-12-30T22:20:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
         "timestamp": "2026-12-30T16:52:27Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -442,5 +425,5 @@
       "timestamp": "2026-12-30T22:39:16Z"
     }
   },
-  "verdict": "Цель в 138км В, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Отдельно: система синоптического масштаба (43431км²) в 18км ЮЗ (вытянута Ю-С (176°), похоже на фронт)."
+  "verdict": "CLM отметил цель в 138км В, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (43431км²) в 18км ЮЗ (вытянута Ю-С (176°), похоже на фронт)."
 }
