@@ -45,7 +45,7 @@ MUSIC_VOL = 0.13
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
 C_SEA = (70, 205, 220)
-TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP, "sun": C_TEMP, "districts": C_TEMP, "vs": C_TEMP}
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP, "sun": C_TEMP, "districts": C_TEMP, "vs": C_TEMP, "moon": C_SKY}
 TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ", "hum": "ВЛАЖНОСТЬ", "wave": "ВОЛНЫ", "days": "ТРИ ДНЯ"}
 
 
@@ -377,7 +377,7 @@ class Scene:
         n = mins("set") - mins("rise")
         d.text((54, 150), "%d:%02d" % (n // 60, n % 60), font=F(130, True), fill=(255, 255, 255), anchor="lm")
         d.text((56, 244), "от восхода до заката", font=F(36), fill=(200, 215, 240), anchor="lm")
-        hor, x0, x1, top = 450, 170, 910, 290
+        hor, x0, x1, top = 540, 170, 910, 330
         q = ease(tl / max(1.0, dur * 0.92))   # солнце идёт весь абзац: от рассвета до конца сумерек
         u = -0.09 + 1.18 * q
         pos = lambda v: (x0 + (x1 - x0) * v, hor - (hor - top) * math.sin(math.pi * v))
@@ -390,27 +390,49 @@ class Scene:
         col = (255, int(150 + 80 * day), int(60 + 90 * day))
         for r, a in ((62, 28), (44, 60), (28, 255)):
             d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=col + (a if sy <= hor else a // 3,))
-        for k, name, cx, y in (("dawn", "рассвет", x0 - 20, 530), ("rise", "восход", x0 + 120, 485), ("set", "закат", x1 - 120, 485), ("dusk", "сумерки до", x1 + 20, 530)):
+        for k, name, cx, y in (("dawn", "рассвет", x0 - 20, 640), ("rise", "восход", x0 + 120, 590), ("set", "закат", x1 - 120, 590), ("dusk", "сумерки до", x1 + 20, 640)):
             if k not in ev:
                 continue
             on = k == cur
             cx = min(max(cx, 150), W - 150)
             d.text((cx, y), "%s %s" % (name, ev[k]), font=F(44 if on else 34, on), fill=(255, 255, 255) if on else (150, 180, 220), anchor="mm")
-        mo = ev.get("moon")
-        if not mo:
-            return
-        mx, my, r = 150, 625, 62
-        d.ellipse([mx - r, my - r, mx + r, my + r], fill=(60, 76, 112, 255))
-        k = 1.0 - 2.0 * mo["lit"]   # полуось терминатора: +1 новолуние, -1 полнолуние
-        side = 1 if mo["waxing"] else -1   # в северном полушарии растущая освещена справа
-        ys_ = [-r + i * r / 24.0 for i in range(49)]
-        half = [math.sqrt(max(0.0, r * r - y * y)) for y in ys_]
-        pts = [(mx + side * h_, my + y) for y, h_ in zip(ys_, half)] + [(mx + side * k * h_, my + y) for y, h_ in reversed(list(zip(ys_, half)))]
-        if mo["lit"] > 0.01:
-            d.polygon(pts, fill=(236, 238, 245, 255))
-        d.text((250, 582), "ЛУНА · " + mo["name"], font=F(36, True), fill=C_SKY, anchor="lm")
-        d.text((250, 630), "освещено %d%%" % round(mo["lit"] * 100), font=F(32), fill=(200, 215, 240), anchor="lm")
-        d.text((250, 674), "восход %s · заход %s" % (mo["rise"], mo["set"]), font=F(36, True), fill=(255, 255, 255), anchor="lm")
+
+    # --- Луна: фаза, знак зодиака и проход по небу от восхода до захода
+    def s_moon(self, img, d, tl, p):
+        mo = self.data_extra
+        dur = getattr(self, "dur", 10.0)
+        d.text((54, 54), "ЛУНА", font=F(34, True), fill=C_SKY, anchor="lm")
+
+        def disc(cx, cy, r):
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(60, 76, 112, 255))
+            k = 1.0 - 2.0 * mo["lit"]   # полуось терминатора: +1 новолуние, -1 полнолуние
+            side = 1 if mo["waxing"] else -1   # в северном полушарии растущая освещена справа
+            ys_ = [-r + i * r / 24.0 for i in range(49)]
+            half = [math.sqrt(max(0.0, r * r - y * y)) for y in ys_]
+            pts = [(cx + side * h_, cy + y) for y, h_ in zip(ys_, half)] + [(cx + side * k * h_, cy + y) for y, h_ in reversed(list(zip(ys_, half)))]
+            if mo["lit"] > 0.01:
+                d.polygon(pts, fill=(236, 238, 245, 255))
+        disc(200, 245, 140)
+        d.text((390, 150), mo["name"], font=F(48, True), fill=(255, 255, 255), anchor="lm")
+        d.text((390, 208), "освещено %d%%" % round(mo["lit"] * 100), font=F(36), fill=(200, 215, 240), anchor="lm")
+        d.text((390, 280), "знак зодиака", font=F(34), fill=(150, 180, 220), anchor="lm")
+        d.text((390, 345), mo["sign"], font=F(76, True), fill=(255, 214, 120), anchor="lm")
+        if "next_at" in mo:
+            d.text((390, 405), "с %s — %s" % (mo["next_at"], mo["next"]), font=F(32), fill=(200, 215, 240), anchor="lm")
+        hor, x0, x1, top = 700, 150, 930, 500
+        total = (mo["p_set"] - mo["p_rise"]).total_seconds()
+        t7 = mo["p_rise"].replace(year=mo["day"].year, month=mo["day"].month, day=mo["day"].day, hour=7, minute=0)
+        stop = min(1.0, max(0.06, (t7 - mo["p_rise"]).total_seconds() / total)) if mo["up"] else 1.0   # утром Луна там, где она сейчас
+        u = stop * ease(tl / max(1.0, dur * 0.6))
+        pos = lambda v: (x0 + (x1 - x0) * v, hor - (hor - top) * math.sin(math.pi * v))
+        d.rectangle([54, hor, W - 54, hor + 4], fill=(150, 180, 220, 200))
+        for i in range(61):
+            cx, cy = pos(i / 60.0)
+            d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=(205, 220, 240, 230 if i / 60.0 <= u else 70))
+        disc(*pos(u), 30)
+        for x, name, t in ((x0 + 60, "восход", mo["p_rise"]), (x1 - 60, "заход", mo["p_set"])):
+            d.text((x, hor + 52), "%s %s" % (name, t.strftime("%H:%M")), font=F(46, True), fill=(255, 255, 255), anchor="mm")
+            d.text((x, hor + 100), t.strftime("%d.%m"), font=F(30), fill=(150, 180, 220), anchor="mm")
 
     # --- районы города: полосы появляются по мере того, как их называют
     def s_districts(self, img, d, tl, p):
@@ -1814,6 +1836,8 @@ def sun_facts(para):
 
 def _extra_scene(sp, shown, t, dur, speech, i):
     """Свои картинки для абзацев про солнце и районы. -> сцена или None."""
+    if re.match(r"\W*Луна\b", shown):
+        return {"t0": t, "t1": t + dur, "topic": "moon", "day": 0, "extra": None, "marks": []}
     ev = sun_facts(shown)
     if ev:
         topic, extra = "sun", ev
@@ -2324,14 +2348,11 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
                                   clause_split=bool(data.get("clause_split")),
                                   hl_fn=(make_hl_fn([getattr(h_, "label", None) for h_ in data["hours"]]) if all(getattr(h_, "label", None) for h_ in data["hours"]) else None))
     log("видео: %d абзацев, %.1f с, сцены: %s" % (len(paras_spoken), total, ", ".join("%s%s %.0f–%.0f" % (s["topic"], ("/д%d" % s["day"]) if s.get("day") else "", s["t0"], s["t1"]) for s in scenes)))
-    for s_ in scenes:   # под восходом и закатом: Луна на эти сутки
-        if s_["topic"] == "sun":
-            try:
-                import weather_tg_astro as astro
-                h0_ = data["hours"][0]
-                s_["extra"] = dict(s_["extra"], moon=astro.moon(h0_.date(), h0_.tzinfo))
-            except Exception as e:
-                log("видео: Луна не посчитана (%s)" % e)
+    for s_ in scenes:
+        if s_["topic"] == "moon":
+            import weather_tg_astro as astro
+            h0_ = data["hours"][0]
+            s_["extra"] = astro.card(h0_.date(), h0_.tzinfo)
     alts = data.get("alts") or []
     sea = sea_facts(paras_display)
     pnow, pkind = precip_facts(paras_display)
@@ -2433,7 +2454,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
             prev = base_stage.copy()
             objs[si - 1].draw(prev, 99, 1.0)
             stage = Image.blend(prev, stage, ease(tl / CROSS))
-        if sc["topic"] == "now":   # пока читают «сейчас», прогноза на экране нет
+        if sc["topic"] in ("now", "moon"):   # пока читают «сейчас», прогноза на экране нет
             pass
         elif sc["topic"] != "intro" or t > scenes[0]["t1"]:
             draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], "press" if sc["topic"] == "hum" else "wind" if sc["topic"] == "wave" else "temp" if sc["topic"] in ("days", "vs") else sc["topic"])
@@ -2945,6 +2966,10 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         shown = [re.sub(r"\s+", " ", p) for p in spoken]
     if kind == "morning":
         try:
+            add_moon(shown, spoken, data["hours"][0])
+        except Exception as e:
+            log("видео: абзац о Луне не добавлен (%s: %s)" % (type(e).__name__, str(e)[:100]))
+        try:
             morning_exact(data, shown)
         except Exception as e:
             log("видео: уточнения утренних панелей не построены (%s: %s)" % (type(e).__name__, str(e)[:100]))
@@ -2964,6 +2989,31 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
         except Exception as e:
             log("видео: график для предупреждения об осадках не построен (%s: %s)" % (type(e).__name__, str(e)[:100]))
     return shown, spoken, data
+
+
+def add_moon(shown, spoken, h0):
+    """Абзац о Луне сразу после абзаца о восходе и закате Солнца: в бегущий текст и в озвучку (в пост канала не идёт)."""
+    import weather_tg_astro as astro
+    import weather_tg_tts as tts
+    if any(re.match(r"\W*Луна\b", p) for p in shown):
+        return
+    i = next((k for k, p in enumerate(shown) if sun_facts(p)), None)
+    if i is None:
+        return
+    text = astro.paragraph(h0.date(), h0.tzinfo)
+    shown.insert(i + 1, text)
+    spoken.insert(i + 1, tts.voice_text(text).strip())
+
+
+def smooth_day(vals, tmax):
+    """Сглаживает часовой ряд станций (ступеньки и мелкие горбы), вершину оставляет равной суточному максимуму из текста."""
+    n = len(vals)
+    s = list(vals)
+    for _ in range(3):
+        s = [(s[max(0, i - 1)] + 2 * s[i] + s[min(n - 1, i + 1)]) / 4.0 for i in range(n)]
+    k = s.index(max(s))
+    add = tmax - s[k]
+    return [v + add * math.exp(-((i - k) / 2.0) ** 2) for i, v in enumerate(s)]
 
 
 def add_yesterday(data, log=print):
@@ -3003,7 +3053,8 @@ def add_yesterday(data, log=print):
             log("видео: вчерашние наблюдения неполные, сравнения на графике не будет")
             return
         out.append(x[1])
-    data["T_prev"], data["prev_tmax"] = out, max(v for _, v in ser)
+    tmax = max(v for _, v in ser)
+    data["T_prev"], data["prev_tmax"] = smooth_day(out, tmax), tmax
     log("видео: вчера по станциям максимум %.1f (станций %d)" % (data["prev_tmax"], len(st)))
 
 
@@ -3233,6 +3284,8 @@ def replay(name, send):
                 print("повтор: вечер и ночь поделён на два окна по тексту")
         except Exception as e:
             print("повтор: окна вечера и утра не собраны (%s)" % e)
+    if fx.get("kind") == "morning":
+        add_moon(shown, spoken, data["hours"][0])
     if fx.get("kind") in ("morning", "evening") and not data.get("T_prev") and "вчера" in " ".join(shown).lower():
         add_yesterday(data)
     if not uk.on():
