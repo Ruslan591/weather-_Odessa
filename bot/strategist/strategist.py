@@ -20,7 +20,12 @@ MAX_OPEN = 5             # forex from T100: trades and orders at once on one acc
 MAX_SAME = 2             # forex from T100: trades in one direction on one currency
 MIN_RR = 1.0
 BARS = {"1d": 20, "4h": 48, "1h": 16}
-TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000}
+TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000, "15m": 900000}
+# Extended forex data set (30.12, asked from the models). STRAT_EXTRA=0 brings the old set back.
+EXTRA = os.environ.get("STRAT_EXTRA", "1") == "1"
+FXBARS = {"1d": 10, "4h": 20, "1h": 40, "15m": 20}
+CAL_FILE = "/tmp/strat_calendar.json"
+CAL_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 
 SYSTEM = """You are a market analyst with full freedom of method. Study the data and decide whether there is a trade now.
 "No trade" is a normal answer. Position size and money risk are handled by the bot, do not mention them.
@@ -89,9 +94,10 @@ def daily(rows):
     return [c[:5] for c in out if c[5] >= 6]      # drop weekend scraps
 
 
-def candles(market, sym, tf):
+def candles(market, sym, tf, n=None):
+    n = n or BARS[tf]
     if market == "crypto":
-        rows = http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&limit=%d" % (sym, tf, BARS[tf] + 1))
+        rows = http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&limit=%d" % (sym, tf, n + 1))
     else:
         if tf == "4h":
             rows = []
@@ -101,10 +107,10 @@ def candles(market, sym, tf):
                 else:
                     c = rows[-1]; c[2] = max(c[2], float(r[2])); c[3] = min(c[3], float(r[3])); c[4] = float(r[4])
         else:
-            rows = daily(kl(sym, "1h", 800)) if tf == "1d" else kl(sym, tf, 120)
+            rows = daily(kl(sym, "1h", 800)) if tf == "1d" else kl(sym, tf, max(120, n + 1))
     now = time.time() * 1000
     closed = [[int(r[0])] + [float(x) for x in r[1:5]] for r in rows if int(r[0]) + TFMS[tf] <= now]
-    return closed[-BARS[tf]:]
+    return closed[-n:]
 
 
 QDB = "/opt/trading-bot/positions_fx/quotes.db"
@@ -133,7 +139,7 @@ def spread_info(sym):
             last = sorted(v / unit for x, v in hist if x > time.time() - 86400)
             night = sorted(v / unit for x, v in hist if datetime.datetime.fromtimestamp(x, ny).hour in (17, 18))
             usual = sorted(v / unit for x, v in hist if 3 <= datetime.datetime.fromtimestamp(x, ny).hour < 13)
-            if last: out += " Last 24h: median %.1f, max %.1f." % (last[len(last) // 2], last[-1])
+            if last and not EXTRA: out += " Last 24h: median %.1f, max %.1f." % (last[len(last) // 2], last[-1])
             if usual: out += " Usual in London/NY hours: %.1f." % usual[len(usual) // 2]
             if night: out += " Around the daily rollover (17:00-19:00 New York): median %.1f, 5%% of minutes above %.1f." % (night[len(night) // 2], night[int(len(night) * 0.95)])
         return out
@@ -201,15 +207,85 @@ def shadow_calc(market, sym, side, fill, sl, tp, t_in, price_of, now=None):
     return usd(last), False
 
 
+def ema(v, n):
+    if len(v) < n: return []
+    out = [sum(v[:n]) / n]; a = 2.0 / (n + 1)
+    for x in v[n:]: out.append(out[-1] + a * (x - out[-1]))
+    return out
+
+
+def wilder(v, n):
+    if len(v) < n: return None
+    s = sum(v[:n]) / n
+    for x in v[n:]: s = (s * (n - 1) + x) / n
+    return s
+
+
+def indicators(tf, rows):
+    c = [r[4] for r in rows]
+    if len(c) < 60: return ""
+    emas = (9, 21, 50) if tf == "15m" else (20, 50)
+    out = ["EMA%d %.6g" % (n, ema(c, n)[-1]) for n in emas]
+    d = [b - a for a, b in zip(c, c[1:])]
+    up, down = wilder([max(x, 0) for x in d], 14), wilder([max(-x, 0) for x in d], 14)
+    out.append("RSI14 %.0f" % (100 * up / (up + down) if up + down else 50))
+    tr = [max(r[2] - r[3], abs(r[2] - q[4]), abs(r[3] - q[4])) for q, r in zip(rows, rows[1:])]
+    out.append("ATR14 %.3g" % wilder(tr, 14))
+    if tf != "4h":
+        slow = ema(c, 26); macd = [f - s for f, s in zip(ema(c, 12)[-len(slow):], slow)]; sig = ema(macd, 9)
+        hist = [m - s for m, s in zip(macd[-len(sig):], sig)]
+        out.append("MACD(12,26,9) %.3g signal %.3g, last 5 histogram %s" % (macd[-1], sig[-1], " ".join("%.2g" % x for x in hist[-5:])))
+    if tf == "15m":
+        m = sum(c[-20:]) / 20; sd = (sum((x - m) ** 2 for x in c[-20:]) / 20) ** 0.5
+        out.append("Bollinger(20,2) %.6g / %.6g / %.6g" % (m - 2 * sd, m, m + 2 * sd))
+    return "%s indicators at the last closed candle: %s." % (tf, ", ".join(out))
+
+
+def calendar(sym, now=None):
+    """Economic events of the symbol currencies for the next 48 hours."""
+    now = now or time.time()
+    try:
+        if not os.path.exists(CAL_FILE) or now - os.path.getmtime(CAL_FILE) > 3 * 3600:
+            try:
+                rows = http(CAL_URL, headers={"User-Agent": "Mozilla/5.0"})
+                with open(CAL_FILE, "w") as f: json.dump(rows, f)
+            except Exception:
+                if not os.path.exists(CAL_FILE) or now - os.path.getmtime(CAL_FILE) > 86400: raise
+        with open(CAL_FILE) as f: rows = json.load(f)
+        cur = ("USD",) if sym == "US500" else (sym[:3], sym[3:])
+        got = []
+        for x in rows:
+            t = datetime.datetime.fromisoformat(x["date"]).timestamp()
+            if x.get("country") in cur and x.get("impact") in ("High", "Medium", "Holiday") and now - 3600 <= t <= now + 48 * 3600:
+                got.append((t, "%s UTC %s %s: %s" % (time.strftime("%d %H:%M", time.gmtime(t)), x["country"], x["impact"], x["title"])))
+        return "Economic calendar, next 48h (this week only):\n" + ("\n".join(s for _, s in sorted(got)) or "no medium or high events")
+    except Exception:
+        return ""
+
+
 def snapshot(market, sym):
-    data = {tf: candles(market, sym, tf) for tf in BARS}
+    extra = EXTRA and market == "forex"
+    if extra:
+        full = {tf: candles(market, sym, tf, 200) for tf in FXBARS}
+        data = {tf: full[tf][-n:] for tf, n in FXBARS.items()}
+    else:
+        data = {tf: candles(market, sym, tf) for tf in BARS}
     if any(len(v) < 8 for v in data.values()):
         raise RuntimeError("not enough candles %s" % {k: len(v) for k, v in data.items()})
     text = ["Market: %s. Symbol: %s. UTC now: %s." % (market, sym, time.strftime("%Y-%m-%d %H:%M", time.gmtime()))]
     for tf, rows in data.items():
         text.append("%s closed candles, oldest first (day hour, open high low close):" % tf)
-        text += ["%s %.6g %.6g %.6g %.6g" % ((time.strftime("%d %H", time.gmtime(r[0] / 1000)),) + tuple(r[1:])) for r in rows]
+        fmt = "%d %H:%M" if tf == "15m" else "%d %H"
+        text += ["%s %.6g %.6g %.6g %.6g" % ((time.strftime(fmt, time.gmtime(r[0] / 1000)),) + tuple(r[1:])) for r in rows]
+        if extra and tf != "1d":
+            line = indicators(tf, full[tf])
+            if line: text.append(line)
     if market == "forex":
+        if extra:
+            d = data["1d"][-1]
+            text.append("Previous day high %.6g low %.6g." % (d[2], d[3]))
+            cal = calendar(sym)
+            if cal: text.append(cal)
         info = spread_info(sym)
         if info: text.append(info)
     if market == "crypto":
