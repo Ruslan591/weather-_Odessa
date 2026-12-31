@@ -1033,6 +1033,12 @@ def main():
     if not text:
         ch.log("issue: %s: мало данных, выпуск пропущен" % kind)
         return 1
+    if text and kind == "evening":   # солнечное сияние по датчикам и Луна: готовыми абзацами, без нейросети
+        try:
+            import weather_tg_sun as sun
+            text = sun.add_evening(text, parts, st, ln, save=not dry, log=ch.log)
+        except Exception as e:
+            ch.log("issue: абзацы о солнце и Луне не добавлены (%s: %s)" % (type(e).__name__, str(e)[:100]))
     if dry:
         print(text)
         print("--- %d символов, текст: %s" % (len(text), src))
