@@ -69,7 +69,7 @@ const RO={};
 const rules=p=>{const l=(D.lessons||[]).filter(x=>x.prov==p).pop();return l?`<details data-p="${p}" ${RO[p]?'open':''} ontoggle="RO[this.dataset.p]=this.open"><summary>${p.includes(':')?'Выводы по заявкам':'Выводы'} v${l.ver} · ${when(l.t)} · по ${l.upto} ${p.includes(':')?'заявкам':'сделкам'}</summary>${esc(l.text).replace(/\n/g,'<br>')}</details>`:''};
 const SYMS=(M=='forex'?'EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP US500':'SOL XRP DOGE ADA LINK AVAX LTC DOT NEAR SUI').split(' ');
 const who=s=>String(s.model).split(':')[0];
-const cyc=s=>Math.floor((s.ts-180)/14400)*14400+180;
+const cyc=s=>Math.floor((s.ts-780)/14400)*14400+780;
 const byPair=(a,b)=>(SYMS.indexOf(a)+1||99)-(SYMS.indexOf(b)+1||99);
 const byWho=(a,b)=>Object.keys(N).indexOf(who(a))-Object.keys(N).indexOf(who(b));
 const group=(a,key)=>a.reduce((m,x)=>(m.has(key(x))?m.get(key(x)).push(x):m.set(key(x),[x]),m),new Map());
