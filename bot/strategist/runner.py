@@ -588,10 +588,89 @@ def manage(db, prov, market, sym, text, price, keys):
                 else: result = "broker refused"
         db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, model, result, new_sl, new_tp, px, note))
         db.commit(); log("manage", prov, sym, result, new_sl, new_tp)
+        return True
     except Exception as e:
         log("manage error", prov, sym, str(e)[:200])
     finally:
         S.SYSTEM = keep
+
+
+# Between the 4h and 1h reviews the bot watches open trades itself and calls the model on an event.
+# R = distance from the entry to the first stop. Events: profit reached R/2; then a third of the peak profit given back.
+EV_START, EV_BACK, EV_PAUSE, LOCK = 0.5, 1 / 3, 600, 0.5
+_WATCHED = [0.0]
+
+
+def meta(db, key, value=None):
+    if value is None:
+        r = db.execute("select v from meta where k=?", (key,)).fetchone()
+        return float(r[0]) if r else 0.0
+    db.execute("insert or replace into meta values(?,?)", (key, str(value))); db.commit()
+
+
+def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
+    """The model did not answer: the bot keeps LOCK of the peak profit with the stop. It only tightens, never closes."""
+    stop, take, deal = db.execute("select stop,take,deal_id from trades where sid=? and state='open'", (sid,)).fetchone()
+    gap = S.min_gap(sym, px) if market == "forex" else px * 0.002
+    be = be_buffer(market, sym, fill)
+    new = fill + k * max(be, LOCK * peak)
+    if k * (px - new) < gap: new = px - k * gap             # the price is already close: as tight as allowed
+    if k * (new - fill) < be * 0.999 or k * (new - stop) <= step:
+        return
+    result = "updated"
+    if market == "forex":
+        tk = S.tick(sym); new = float(F.rnd(new, tk))
+        st, r = call("PUT", "/api/v1/accounts/%s/deals/%s" % (ACCS[prov], deal), {"stop_loss": F.rnd(new, tk), "take_profit": F.rnd(take, tk)})
+        if not (st == 200 and isinstance(r, dict) and r.get("code") == "ok"): result = "broker refused"
+    if result == "updated": upd(db, sid, stop=new)
+    db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, "bot", result, new, take, px,
+               "Модель не ответила: бот сам подтянул стоп, чтобы сохранить часть прибыли"))
+    db.commit(); log("guard", prov, sym, result, new)
+
+
+def watch(db):
+    if time.time() - _WATCHED[0] < 60: return
+    _WATCHED[0] = time.time()
+    keys = None
+    for sid, prov, market, sym, side, fill, stop, stop0 in db.execute(
+            "select sid,prov,market,sym,side,fill,stop,stop0 from trades where state='open' and fill is not null").fetchall():
+        try:
+            if market == "forex" and (fx_closed() or not sym_open(sym) or rollover(entry=True, sym=sym)): continue
+            k = 1 if side == "buy" else -1
+            risk = abs(fill - (stop0 or stop))
+            if not risk: continue
+            if market == "forex": px = broker_price(prov, sym, "sell" if k == 1 else "buy")
+            else: px = S.candles(market, sym, "15m")[-1][4]
+            profit = k * (px - fill)
+            peak = max(profit, meta(db, "peak:%s" % sid)); meta(db, "peak:%s" % sid, peak)
+            if meta(db, "auto:%s" % sid):     # the model is silent: the bot keeps trailing until it answers again
+                guard(db, prov, market, sid, sym, k, fill, peak, px, 0.1 * risk)
+            if peak < EV_START * risk or time.time() - meta(db, "evt:%s" % sid) < EV_PAUSE: continue
+            if not meta(db, "evt:%s" % sid):
+                event = "the profit has reached half of the initial risk"
+            elif profit <= peak * (1 - EV_BACK) and peak > meta(db, "evback:%s" % sid):
+                event = "a third of the peak profit has been given back"
+                meta(db, "evback:%s" % sid, peak)
+            else:
+                continue
+            meta(db, "evt:%s" % sid, time.time())
+            log("event", prov, sym, event, "peak", round(peak, 5), "now", round(profit, 5))
+            db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where sid=?", (sid,)); db.commit()
+            answered = False
+            keys = keys or S.keys()
+            cur, CUR[0] = CUR[0], None
+            try:
+                text, price = S.snapshot(market, sym)
+                text += ("\\nWHY YOU ARE CALLED NOW: %s. Current price %.6g, entry %.6g, profit now %.2f R, peak profit %.2f R "
+                         "(R = initial risk). Decide what to do with the stop, the take or the position." % (event, px, fill, profit / risk, peak / risk))
+                answered = manage(db, prov, market, sym, text, price, keys)
+            finally:
+                CUR[0] = cur
+                meta(db, "auto:%s" % sid, 0 if answered else 1)
+                if not answered: guard(db, prov, market, sid, sym, k, fill, peak, broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else px, fill * 1e-6)
+            sync(db)
+        except Exception as e:
+            log("watch error", prov, sym, str(e)[:200])
 
 
 ORDERS = """You review your own PENDING order (not filled yet) with full freedom of method. Decide: keep it or cancel it.
@@ -786,7 +865,7 @@ def cycle(db):
             if status == "accepted":
                 try: place(db, cur.lastrowid, prov, market, sym, s, price)
                 except Exception as e: log("place error", str(e)[:200])
-        sync(db); time.sleep(30)
+        sync(db); watch(db); time.sleep(30)
     CUR[0] = None
     if market == "forex": hourly(db, "crypto")      # open crypto trades stay managed after forex reopens
 
@@ -796,6 +875,7 @@ def main():
     while True:
         try:
             sync(db)
+            watch(db)
             slot = str(int(time.time() - 780) // 14400)      # 13 minutes after the 4h close: futures volume is published by then
             last = db.execute("select v from meta where k='slot'").fetchone()
             if not last or last[0] != slot:
