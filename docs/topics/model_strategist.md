@@ -3,8 +3,8 @@
 Начато 23.12.2026. Работает: VPS /opt/trading-bot/strategist, код bot/strategist/, службы strategist и strategist-web, страница localhost:18131 (/binance).
 
 ## ПЕРВООЧЕРЕДНЫЕ ЦЕЛИ (31.12)
-- [ ] 1. Список форекс: 9 инструментов — EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD EURJPY EURAUD US500 (убрать NZDUSD EURGBP GBPJPY, добавить EURAUD).
-- [ ] 2. В разбор открытых позиций добавить связанные пары.
+- [x] 1. (выложено 31.12 06:05 UTC) Список форекс: 9 инструментов — EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD EURJPY EURAUD US500 (убрать NZDUSD EURGBP GBPJPY, добавить EURAUD).
+- [x] 2. (выложено 31.12 06:05 UTC) В разбор открытых позиций добавить связанные пары.
 
 ### Обсуждается (не решено)
 - При открытых позициях модель занята только их сопровождением: без новых пар, разбор на каждой закрытой 15m или чаще, донабор, частичное закрытие, перенос стопа и тейка.
@@ -401,3 +401,9 @@
 - Связь 4h: EURJPY/GBPJPY 0.86, EURUSD/GBPUSD 0.86, EURUSD/USDCHF -0.74, EURAUD/GBPAUD 0.9.
 - Оговорки: спред — 3 замера подряд, предпраздничный день; ход — Yahoo 1h за 60 дней.
 - Предложено: убрать NZDUSD, EURGBP, GBPJPY, добавить EURAUD (объема CME по ней нет). Итого EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD EURJPY EURAUD US500.
+
+## Технические детали 31.12
+- runner/strategist: FX из 9; снятые пары ведутся до закрытия их сделок (cycle берет live-символы). S.RELATED + S.related() в разборе открытых позиций (4h, hourly, пачки Gemini). Бэкапы *.bak_9p_1231.
+- fx-quotes: drop-in /etc/systemd/system/fx-quotes.service.d/pairs.conf добавил EURAUD (11 пар).
+- [ ] Пользователь: вмешательство нужно чаще; сделки набирают прибыль и отдают. Пики (15m, mid, примерно): GBPUSD qwen +1.29 -> -0.08, GBPJPY gemini +1.15 -> -3.78, GBPUSD groq +1.26 -> -1.03, EURUSD gemini +2.24 -> +1.12, GBPJPY qwen +2.24 -> +1.15. Предложено: вызов по событию (прибыль >= 0.5R, затем отдано 1/3 пика).
+- [ ] Qwen: 429 по OTPM (лимит 1000 выходных токенов в минуту, запрошено 1238) 31.12 04:20 — отказы не только из-за суточного лимита.
