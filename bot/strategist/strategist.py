@@ -408,7 +408,9 @@ QWEN_LAST = [0.0]
 def ask_qwen(model, key, text):
     """Groq: 1000 output tokens a minute, 200K tokens a day. A longer answer is let through, then we wait accordingly.
     Without thinking only if the answer did not fit into 3000."""
-    for effort, limit in (("low", 3000), ("none", 1000)):
+    over = False             # Groq refuses a request whose expected answer is above 1000 tokens a minute
+    for effort, limit in (("low", 3000), ("low", 1000), ("none", 1000)):
+        if effort == "low" and limit == 1000 and not over: continue
         time.sleep(max(0, QWEN_LAST[0] - time.time()))         # QWEN_LAST = earliest time of the next request
         QWEN_LAST[0] = time.time() + 62
         try:
@@ -422,6 +424,8 @@ def ask_qwen(model, key, text):
             except Exception: pass
             why = re.sub(r"org_\w+", "org", body) or str(e)
             print("qwen refused:", why[:600], flush=True)
+            if e.code == 429 and limit > 1000 and "output tokens per minute" in why:
+                over = True; continue
             raise RuntimeError("HTTP %s: %s" % (e.code, why.split("in organization")[-1][:200]))
         u = r.get("usage", {})
         QWEN_LAST[0] = time.time() + max(62, (u.get("completion_tokens") or limit) * 0.06 + 5)
