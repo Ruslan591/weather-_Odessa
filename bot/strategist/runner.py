@@ -759,6 +759,14 @@ def bars_text(market, sym, tf, n):
         tf, "\n".join("%s %s" % (time.strftime("%H:%M", time.gmtime(r[0] / 1000)), " ".join("%.6g" % x for x in r[1:5])) for r in rows))
 
 
+def touched(market, sym, side, typ, entry, since):
+    """Paper crypto: did the price reach the order while the model was thinking? Includes the unfinished minute."""
+    if market != "crypto": return False
+    rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1m&startTime=%d&limit=10" % (sym, int(since // 60 * 60000)))
+    down = (side == "buy") == (typ == "limit")          # the price has to fall to reach the order
+    return any(float(r[3]) <= entry if down else float(r[2]) >= entry for r in rows)
+
+
 def near_orders(db, keys=None):
     for row in db.execute("select sid,prov,market,sym,side,typ,price,stop,take,order_id,expire,t from trades where state='pending'").fetchall():
         sid, prov, market, sym, side, typ, entry, stop, take, oid, expire, placed = row
@@ -788,12 +796,13 @@ def near_orders(db, keys=None):
                 S.SYSTEM = ENTRY_CHECK
                 S.TIMEOUT = QUICK_WAIT
                 if chain: CHAIN[prov] = QUICK
+                asked = time.time()
                 model, raw = ask(prov, keys, text)[:2]
                 S.SYSTEM = keep
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
                 if s.get("action") not in ("keep", "cancel"): raise ValueError("no action")
                 sync(db)                        # the order may have filled while the model was thinking
-                if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] != "pending":
+                if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] != "pending" or touched(market, sym, side, typ, entry, asked):
                     note_card(db, sid, "filled", "ответ пришел поздно, модель советовала %s: %s" % (
                         "снять" if s["action"] == "cancel" else "оставить", str(s.get("reason", ""))[:300]), px, model)
                 else:
