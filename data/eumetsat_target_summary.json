@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-12-31T10:52:51Z",
+  "timestamp": "2026-12-31T10:58:22Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2026-12-31T10:30:00.000Z",
-  "target_id": 0,
-  "target_area_km2": 72.1,
-  "target_distance_km": 21.7,
-  "target_bearing_deg": 186.0,
-  "target_compass": "Ю",
+  "target_id": 3,
+  "target_area_km2": 205.5,
+  "target_distance_km": 102.4,
+  "target_bearing_deg": 151.0,
+  "target_compass": "ЮВ",
   "system": {
     "target_id": 1,
     "area_km2": 101593.4,
@@ -18,7 +18,10 @@
     "elongation_axis_compass": "СВ-ЮЗ",
     "frontlike": false,
     "window_spanning": true,
-    "has_precip": false
+    "phase_label": "безоблачно",
+    "cloud_fraction": 0.451,
+    "has_precip": false,
+    "has_lightning": false
   },
   "local_candidates": [
     {
@@ -32,7 +35,7 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "phase_label": "безоблачно",
-      "type_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
@@ -54,26 +57,9 @@
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
-    },
-    {
-      "target_id": 18,
-      "area_km2": 68.0,
-      "distance_km": 286.2,
-      "bearing_deg": 152.0,
-      "compass": "ЮВ",
-      "elongation_aspect_ratio": 1.3,
-      "elongation_axis_deg": 54.0,
-      "elongation_axis_compass": "СВ-ЮЗ",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": false,
-      "has_lightning": null,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 10,
+  "local_suppressed_count": 11,
   "system_candidates": [
     {
       "target_id": 1,
@@ -86,10 +72,10 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": true,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": false,
-      "has_lightning": null,
+      "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     },
@@ -104,10 +90,10 @@
       "elongation_axis_compass": "С-Ю",
       "frontlike": false,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": false,
-      "has_lightning": null,
+      "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     }
@@ -143,16 +129,13 @@
       "front_type_confidence": null
     }
   ],
-  "target_movement": {
-    "speed_kmh": 0.0,
-    "direction_compass": "ЮЗ",
-    "cpa_km": 21.7,
-    "eta_min": null,
-    "verdict": "почти стоит на месте"
+  "also_suppressed_nearby": {
+    "signature": "0_-20",
+    "area_km2": 72.1
   },
   "target_phase": {
     "label": "безоблачно",
-    "cloud_fraction": 0.086
+    "cloud_fraction": 0.013
   },
   "existence": {
     "modules": {
@@ -162,11 +145,11 @@
       },
       "geocolour_motion": {
         "confirmed": false,
-        "timestamp": "2026-12-31T10:20:00.000Z"
+        "timestamp": "2026-12-31T10:30:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2026-12-31T10:47:06Z"
+        "timestamp": "2026-12-31T10:57:08Z"
       }
     },
     "votes_confirmed": 0,
@@ -180,8 +163,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2026-12-31T10:48:05Z"
+      "timestamp": "2026-12-31T10:57:57Z"
     }
   },
-  "verdict": "CLM отметил цель в 22км Ю, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (101593км²) в 30км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "CLM отметил цель в 102км ЮВ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (101593км²) в 30км СЗ (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
