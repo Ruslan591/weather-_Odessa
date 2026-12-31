@@ -446,7 +446,29 @@ def ask_qwen(model, key, text):
     return c["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
 
 
+def record_call(provider, model, sec, ok, err=""):
+    """How long each model request took, the failed ones too. kind: check = the quick entry check, other = the rest."""
+    try:
+        c = sqlite3.connect(DB, timeout=5)
+        c.execute("create table if not exists calls(t integer, prov text, model text, kind text, sec real, ok integer, err text)")
+        c.execute("insert into calls values(?,?,?,?,?,?,?)", (int(time.time()), provider, model, "check" if TIMEOUT < 240 else "other", round(sec, 1), ok, err))
+        c.commit(); c.close()
+    except Exception as e:
+        print("record_call:", e, flush=True)
+
+
 def ask(provider, model, key, text):
+    start = time.time()
+    try:
+        out = ask_model(provider, model, key, text)
+    except Exception as e:
+        record_call(provider, model, time.time() - start, 0, str(e)[:120])
+        raise
+    record_call(provider, model, time.time() - start, 1)
+    return out
+
+
+def ask_model(provider, model, key, text):
     if provider == "qwen": return ask_qwen(model, key, text)
     if provider == "groq":
         r = http("https://api.groq.com/openai/v1/chat/completions",
