@@ -237,6 +237,7 @@ def parse_obs(o):
         "p": pr,
         "rate": m.get("precipRate") or 0.0,
         "ptot": m.get("precipTotal"),
+        "sr": o.get("solarRadiationHigh"),
     }
 
 
