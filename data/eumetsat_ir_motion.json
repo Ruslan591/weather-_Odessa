@@ -12,40 +12,40 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 54.2,
+  "speed_kmh": 52.2,
   "direction_compass": "В",
-  "bearing_deg": 99.3,
+  "bearing_deg": 98.7,
   "frame_pairs_used": 5,
-  "acceleration_kmh": 4.2,
-  "turning_deg": -14.2,
+  "acceleration_kmh": -0.7,
+  "turning_deg": -12.1,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 30.6,
+      "distance_km": 26.4,
       "bearing_deg": 84.0,
       "compass": "В"
     },
     "60min": {
-      "distance_km": 66.0,
+      "distance_km": 54.4,
       "bearing_deg": 77.0,
       "compass": "В"
     },
     "120min": {
-      "distance_km": 155.4,
-      "bearing_deg": 67.0,
+      "distance_km": 119.2,
+      "bearing_deg": 65.0,
       "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
-    0.35,
-    0.221,
+    0.357,
+    0.217,
     0.171,
     0.117,
     0.121,
-    0.119
+    0.122
   ],
-  "area_trend_delta": -0.231,
+  "area_trend_delta": -0.235,
   "area_trend_verdict": "сокращается",
   "mean_brightness_over_time": [
     167.3,
@@ -53,40 +53,61 @@
     167.1,
     166.5,
     163.1,
-    158.7
+    158.8
   ],
-  "brightness_trend_delta": -8.6,
+  "brightness_trend_delta": -8.5,
   "station_state": "clear",
-  "station_area_fraction": 0.048,
+  "station_area_fraction": 0.051,
   "cloud_mass_distance_km": 6.3,
-  "cloud_mass_bearing_deg": 184.0,
+  "cloud_mass_bearing_deg": 176.0,
   "cloud_mass_compass": "Ю",
-  "cloud_mass_area_km2": 1336,
+  "cloud_mass_area_km2": 1328,
   "cloud_mass_contrast_sigma": 1.12,
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
-    "confirmed": null,
-    "reason": "известный шумовой объект в этой точке подавлен (сигнатура -155_-125), других локальных целей нет"
+    "confirmed": false,
+    "target_id": 0,
+    "target_area_km2": 182.8,
+    "roi_contrast_sigma": -1.68,
+    "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
-      "target_id": 0,
+      "target_id": 1,
       "available": true,
-      "roi_contrast_sigma": -1.82,
+      "roi_contrast_sigma": -1.96,
       "confirmed": false
     },
     {
-      "target_id": 2,
+      "target_id": 3,
       "available": true,
-      "roi_contrast_sigma": -1.8,
+      "roi_contrast_sigma": -1.84,
+      "confirmed": false
+    },
+    {
+      "target_id": 4,
+      "available": true,
+      "roi_contrast_sigma": -2.1,
       "confirmed": false
     }
   ],
   "local_analysis_all": [
     {
-      "target_id": 1,
+      "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": -1.53,
+      "roi_contrast_sigma": -1.68,
+      "confirmed": false
+    },
+    {
+      "target_id": 2,
+      "available": true,
+      "roi_contrast_sigma": -1.42,
+      "confirmed": false
+    },
+    {
+      "target_id": 5,
+      "available": true,
+      "roi_contrast_sigma": -2.03,
       "confirmed": false
     }
   ],
