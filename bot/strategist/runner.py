@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Daemon: asks models on each 4h close, places orders (forex: broker demo, crypto: paper), tracks results."""
-import datetime, json, re, sys, time
+import datetime, json, re, sqlite3, sys, threading, time
 from zoneinfo import ZoneInfo
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
 import strategist as S
@@ -293,7 +293,8 @@ def set_skip(db, prov, sym, s):
 
 def memo(db, prov, market, sym):
     """Gemini only: what it decided on this symbol in the last 24 h, and the cancel condition of its open trade."""
-    if not is_gem(prov): return ""
+    told = bot_note(db, prov, sym)
+    if not is_gem(prov): return told
     now = time.time(); since = now - 86400; ev = []
     ago = lambda x: "%.0f h ago" % ((now - x) / 3600)
     for sid, side, typ, entry, stop, take, t0, state, t_out, pnl, err, why, cancel in db.execute(
@@ -309,8 +310,8 @@ def memo(db, prov, market, sym):
             if state == "closed": ev.append((t_out, "the %s was closed by stop or take, result %+.2f USD" % (side, pnl or 0)))
             elif state == "canceled": ev.append((t_out, "the %s order expired unfilled" % side))
         if state == "open" and cancel: ev.append((now, "cancel condition you named for the open trade: %s" % cancel))
-    if not ev: return ""
-    return "\nYour own earlier decisions on %s (for information):\n%s" % (sym, "\n".join(
+    if not ev: return told
+    return told + "\nYour own earlier decisions on %s (for information):\n%s" % (sym, "\n".join(
         "- %s: %s" % ("now" if x >= now else ago(x), y) for x, y in sorted(ev)))
 
 
@@ -553,6 +554,7 @@ def manage(db, prov, market, sym, text, price, keys):
                 S.BARS.update(full); S.EXTRA = extra
             time.sleep(30); model, raw = ask(prov, keys, short + tail)[:2]
         s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        stop, take = db.execute("select stop,take from trades where sid=?", (sid,)).fetchone()     # the bot may have moved the stop meanwhile
         act, note, new_sl, new_tp = s.get("action"), str(s.get("reason", ""))[:400], stop, take
         px = broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else price
         result = "hold"
@@ -587,6 +589,7 @@ def manage(db, prov, market, sym, text, price, keys):
                 if ok: upd(db, sid, stop=new_sl, take=new_tp); result = "updated"
                 else: result = "broker refused"
         db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, model, result, new_sl, new_tp, px, note))
+        meta(db, "auto:%s" % sid, 0)
         db.commit(); log("manage", prov, sym, result, new_sl, new_tp)
         return True
     except Exception as e:
@@ -628,8 +631,65 @@ def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
     db.commit(); log("guard", prov, sym, result, new)
 
 
+def quote(prov, market, sym, side):
+    """Price at which the trade would close now: from the quote recorder (seconds old), else asked from the broker at most every 10 s."""
+    if market != "forex": return S.candles(market, sym, "15m")[-1][4]
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % S.QDB, uri=True, timeout=2)
+        t, bid, ask_ = c.execute("select t,bid,ask from last where sym=?", (sym,)).fetchone(); c.close()
+        if time.time() - t < 30: return bid if side == "buy" else ask_
+    except Exception:
+        pass
+    got = _PX.get((sym, side))
+    if not got or time.time() - got[0] > 10:
+        got = _PX[(sym, side)] = (time.time(), broker_price(prov, sym, "sell" if side == "buy" else "buy"))
+    return got[1]
+
+
+_PX = {}
+
+
+def fast_step(db):
+    """Every second, forex only: remember the peak profit and, while the model is silent, trail the stop.
+    Runs in its own thread, so a slow model answer or a 4h cycle does not stop it."""
+    for sid, prov, sym, side, fill, stop, stop0 in db.execute(
+            "select sid,prov,sym,side,fill,stop,stop0 from trades where market='forex' and state='open' and fill is not null").fetchall():
+        try:
+            if fx_closed() or not sym_open(sym) or rollover(entry=True, sym=sym): continue
+            k = 1 if side == "buy" else -1
+            risk = abs(fill - (stop0 or stop))
+            if not risk: continue
+            px = quote(prov, "forex", sym, side)
+            profit = k * (px - fill)
+            peak = meta(db, "peak:%s" % sid)
+            if profit > peak: peak = profit; meta(db, "peak:%s" % sid, peak)
+            if meta(db, "auto:%s" % sid): guard(db, prov, "forex", sid, sym, k, fill, peak, px, 0.1 * risk)
+        except Exception as e:
+            log("fast watch error", prov, sym, str(e)[:200])
+
+
+def fast_loop():
+    db = sqlite3.connect(S.DB, timeout=30)
+    while True:
+        try: fast_step(db)
+        except Exception as e: log("fast watch error", str(e)[:200])
+        time.sleep(1)
+
+
+def bot_note(db, prov, sym):
+    """Tells the model what the bot did with the stop while the model did not answer."""
+    row = db.execute("select sid,stop,stop0 from trades where prov=? and sym=? and state='open'", (prov, sym)).fetchone()
+    if not row: return ""
+    sid, stop, stop0 = row
+    last = db.execute("select max(t) from manage where sid=? and model!='bot'", (sid,)).fetchone()[0] or 0
+    n, t = db.execute("select count(*),max(t) from manage where sid=? and model='bot' and result='updated' and t>?", (sid, last)).fetchone()
+    if not n: return ""
+    return ("\nNOTE: you did not answer when you were called, so the bot itself moved your stop to keep part of the profit "
+            "(%d times, last at %s UTC). The stop is now %.6g, at first it was %.6g. You decide from here." % (n, time.strftime("%H:%M", time.gmtime(t)), stop, stop0 or stop))
+
+
 def watch(db):
-    if time.time() - _WATCHED[0] < 60: return
+    if time.time() - _WATCHED[0] < 10: return
     _WATCHED[0] = time.time()
     keys = None
     for sid, prov, market, sym, side, fill, stop, stop0 in db.execute(
@@ -639,11 +699,10 @@ def watch(db):
             k = 1 if side == "buy" else -1
             risk = abs(fill - (stop0 or stop))
             if not risk: continue
-            if market == "forex": px = broker_price(prov, sym, "sell" if k == 1 else "buy")
-            else: px = S.candles(market, sym, "15m")[-1][4]
+            px = quote(prov, market, sym, side)
             profit = k * (px - fill)
             peak = max(profit, meta(db, "peak:%s" % sid)); meta(db, "peak:%s" % sid, peak)
-            if meta(db, "auto:%s" % sid):     # the model is silent: the bot keeps trailing until it answers again
+            if market != "forex" and meta(db, "auto:%s" % sid):     # forex is trailed by fast_step
                 guard(db, prov, market, sid, sym, k, fill, peak, px, 0.1 * risk)
             if peak < EV_START * risk or time.time() - meta(db, "evt:%s" % sid) < EV_PAUSE: continue
             if not meta(db, "evt:%s" % sid):
@@ -661,7 +720,7 @@ def watch(db):
             cur, CUR[0] = CUR[0], None
             try:
                 text, price = S.snapshot(market, sym)
-                text += ("\\nWHY YOU ARE CALLED NOW: %s. Current price %.6g, entry %.6g, profit now %.2f R, peak profit %.2f R "
+                text += ("\nWHY YOU ARE CALLED NOW: %s. Current price %.6g, entry %.6g, profit now %.2f R, peak profit %.2f R "
                          "(R = initial risk). Decide what to do with the stop, the take or the position." % (event, px, fill, profit / risk, peak / risk))
                 answered = manage(db, prov, market, sym, text, price, keys)
             finally:
@@ -872,6 +931,7 @@ def cycle(db):
 
 def main():
     db = init()
+    threading.Thread(target=fast_loop, daemon=True).start()
     while True:
         try:
             sync(db)
