@@ -117,7 +117,9 @@ def flatten(db, now=None):
                 log("flatten quote error", sym, str(e)[:100]); continue
         kind, x = ("orders", oid) if state == "pending" else ("deals", deal)
         st = call("DELETE", "/api/v1/accounts/%s/%s/%s" % (ACCS[prov], kind, x))[0]
-        if st == 200: upd(db, sid, err="закрыто перед ролловером")
+        if st == 200:
+            upd(db, sid, err="закрыто перед ролловером")
+            note_card(db, sid, "rollover", "снял заявку перед ролловером" if state == "pending" else "закрыл сделку перед ролловером")
         log("rollover close", prov, sym, kind, st)
 
 
@@ -540,6 +542,13 @@ def be_buffer(market, sym, fill):
     return fill * 0.0002 if sym == "US500" else 0.02 if sym.endswith("JPY") else 0.0002
 
 
+def note_card(db, sid, result, note, price=None, model="bot"):
+    """A line in the trade card about what the bot did."""
+    stop, take = db.execute("select stop,take from trades where sid=?", (sid,)).fetchone()
+    db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, model, result, stop, take, price, note))
+    db.commit()
+
+
 def manage(db, prov, market, sym, text, price, keys):
     row = db.execute("""select t.sid,t.side,t.fill,t.stop,t.take,t.deal_id,s.approach,s.reason from trades t join signals s on s.id=t.sid
         where t.prov=? and t.market=? and t.sym=? and t.state='open'""", (prov, market, sym)).fetchone()
@@ -604,6 +613,8 @@ def manage(db, prov, market, sym, text, price, keys):
         return True
     except Exception as e:
         log("manage error", prov, sym, str(e)[:200])
+        code = re.search(r"HTTP(?: Error)? (\d{3})", str(e))
+        note_card(db, sid, "no answer", "%s: %s" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), price)
     finally:
         S.SYSTEM = keep
 
@@ -631,6 +642,7 @@ def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
     new = fill + k * max(be, LOCK * peak)
     if k * (px - new) < gap: new = px - k * gap             # the price is already close: as tight as allowed
     if k * (new - fill) < be * 0.999 or k * (new - stop) <= step:
+        if step < fill * 1e-5: note_card(db, sid, "no room", "Модель не ответила, а переставить стоп в прибыль уже или ещё некуда", px)
         return
     result = "updated"
     if market == "forex":
@@ -736,6 +748,8 @@ def watch(db):
             else:
                 continue
             meta(db, "evt:%s" % sid, time.time())
+            note_card(db, sid, "call", "%s, прибыль %.2f R (пик %.2f R)" % (
+                "отдана треть пика" if "third" in event else "прибыль дошла до уровня слежки", profit / risk, peak / risk), px)
             log("event", prov, sym, event, "peak", round(peak, 5), "now", round(profit, 5))
             db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where sid=?", (sid,)); db.commit()
             answered = False
@@ -749,7 +763,7 @@ def watch(db):
             finally:
                 CUR[0] = cur
                 meta(db, "auto:%s" % sid, 0 if answered else 1)
-                if not answered: guard(db, prov, market, sid, sym, k, fill, peak, broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else px, fill * 1e-6)
+                if not answered: guard(db, prov, market, sid, sym, k, fill, peak, quote(prov, market, sym, side), fill * 1e-6)
             sync(db)
         except Exception as e:
             log("watch error", prov, sym, str(e)[:200])
