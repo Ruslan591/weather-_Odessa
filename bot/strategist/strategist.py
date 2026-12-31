@@ -43,7 +43,7 @@ def http(url, data=None, headers=None):
     return json.loads(r.read())
 
 
-VOL = {"US500": 0.01}          # minimum order volume, default 1000 units
+VOL = {"US500": 0.08}          # order volume, default 1000 units. US500: 0.01 risked only ~0.15 USD a trade, 0.08 is ~1.2 USD like a pair
 _MID = {}
 
 
