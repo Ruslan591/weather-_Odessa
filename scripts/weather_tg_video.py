@@ -45,7 +45,7 @@ MUSIC_VOL = 0.13
 
 C_TEMP, C_WIND, C_RAIN, C_PRESS, C_SKY, C_INTRO = (255, 179, 71), (110, 224, 180), (86, 176, 255), (190, 150, 255), (205, 220, 240), (86, 176, 255)
 C_SEA = (70, 205, 220)
-TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP, "sun": C_TEMP, "districts": C_TEMP, "vs": C_TEMP, "moon": C_SKY}
+TOPIC_COLOR = {"temp": C_TEMP, "wind": C_WIND, "rain": C_RAIN, "press": C_PRESS, "sky": C_SKY, "intro": C_INTRO, "sea": C_SEA, "hum": (120, 190, 255), "wave": C_SEA, "days": C_TEMP, "sun": C_TEMP, "districts": C_TEMP, "vs": C_TEMP, "moon": C_SKY, "shine": C_TEMP}
 TOPIC_LABEL = {"temp": "ТЕМПЕРАТУРА", "wind": "ВЕТЕР", "rain": "ОСАДКИ", "press": "ДАВЛЕНИЕ", "sky": "ОБЛАЧНОСТЬ", "intro": "ОДЕССА", "sea": "МОРЕ", "hum": "ВЛАЖНОСТЬ", "wave": "ВОЛНЫ", "days": "ТРИ ДНЯ"}
 
 
@@ -364,6 +364,26 @@ class Scene:
             d.ellipse([x, 139, x + 22, 161], fill=col + (255,))
             d.text((x + 30, 150), txt, font=F(32, True), fill=(255, 255, 255), anchor="lm")
 
+    # --- сколько светило солнце: итог и по часам
+    def s_shine(self, img, d, tl, p):
+        S = self.data_extra
+        h = S["hours"]
+        d.text((54, 54), "СОЛНЕЧНОЕ СИЯНИЕ", font=F(34, True), fill=C_TEMP, anchor="lm")
+        d.text((54, 165), "%s ч" % fnum(h * ease(p), 0 if h == int(h) else 1), font=F(150, True), fill=(255, 255, 255), anchor="lm")
+        d.text((56, 270), "светило солнце сегодня", font=F(36), fill=(200, 215, 240), anchor="lm")
+        d.text((56, 322), "световой день %s" % S["day"], font=F(32), fill=(150, 180, 220), anchor="lm")
+        x0, w, base_y, top = 70, 940, 660, 390
+        for i, hr in enumerate(range(7, 18)):
+            x = x0 + i * w / 11.0
+            v = S["bars"].get(str(hr), 0.0) * ease(tl / 0.9 - i * 0.12)
+            d.rounded_rectangle([x + 8, top, x + w / 11.0 - 8, base_y], radius=14, fill=(255, 255, 255, 22))
+            if v > 0.02:
+                d.rounded_rectangle([x + 8, base_y - max(16.0, (base_y - top) * v), x + w / 11.0 - 8, base_y], radius=14, fill=C_TEMP + (240,))
+            d.text((x + w / 22.0, base_y + 34), "%02d" % hr, font=F(28), fill=(150, 180, 220), anchor="mm")
+        y_ = S.get("yesterday")
+        if y_ is not None:
+            d.text((54, 760), "по метеостанции вчера: %s ч" % fnum(y_, 0 if y_ == int(y_) else 1), font=F(36, True), fill=C_SKY, anchor="lm")
+
     # --- восход и закат: солнце идёт по дуге, названное диктором время подсвечивается
     def s_sun(self, img, d, tl, p):
         ev = self.data_extra
@@ -421,7 +441,7 @@ class Scene:
             d.text((390, 405), "с %s — %s" % (mo["next_at"], mo["next"]), font=F(32), fill=(200, 215, 240), anchor="lm")
         hor, x0, x1, top = 700, 150, 930, 500
         total = (mo["p_set"] - mo["p_rise"]).total_seconds()
-        t7 = mo["p_rise"].replace(year=mo["day"].year, month=mo["day"].month, day=mo["day"].day, hour=7, minute=0)
+        t7 = mo["p_rise"].replace(year=mo["day"].year, month=mo["day"].month, day=mo["day"].day, hour=mo.get("hour", 7), minute=0)
         stop = min(1.0, max(0.06, (t7 - mo["p_rise"]).total_seconds() / total)) if mo["up"] else 1.0   # утром Луна там, где она сейчас
         u = stop * ease(tl / max(1.0, dur * 0.6))
         pos = lambda v: (x0 + (x1 - x0) * v, hor - (hor - top) * math.sin(math.pi * v))
@@ -1836,6 +1856,8 @@ def sun_facts(para):
 
 def _extra_scene(sp, shown, t, dur, speech, i):
     """Свои картинки для абзацев про солнце и районы. -> сцена или None."""
+    if re.match(r"\W*Солн(?:це светило|ца сегодня)", shown):
+        return {"t0": t, "t1": t + dur, "topic": "shine", "day": 0, "extra": None, "marks": []}
     if re.match(r"\W*Луна\b", shown):
         return {"t0": t, "t1": t + dur, "topic": "moon", "day": 0, "extra": None, "marks": []}
     ev = sun_facts(shown)
@@ -2344,6 +2366,8 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         log("видео: синхронизация по озвучке недоступна (%s), оценка по знакам" % e)
     if not data.get("T_prev") and "vs" not in skip:
         skip.append("vs")
+    if not data.get("shine") and "shine" not in skip:
+        skip.append("shine")
     scenes, ptimes = build_scenes(paras_spoken, durs, paras_display, data.get("day_pats"), skip, data.get("sentence_only", ()), data.get("day_paras"), speech, days_ok=(len(data.get("alts") or []) >= 2 and "days" not in skip), day0_skip=(("sky",) if data.get("past") else ()),
                                   clause_split=bool(data.get("clause_split")),
                                   hl_fn=(make_hl_fn([getattr(h_, "label", None) for h_ in data["hours"]]) if all(getattr(h_, "label", None) for h_ in data["hours"]) else None))
@@ -2352,7 +2376,9 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         if s_["topic"] == "moon":
             import weather_tg_astro as astro
             h0_ = data["hours"][0]
-            s_["extra"] = astro.card(h0_.date(), h0_.tzinfo)
+            s_["extra"] = astro.card(h0_.date(), h0_.tzinfo, 21 if data.get("past") else 7)
+        elif s_["topic"] == "shine":
+            s_["extra"] = data["shine"]
     alts = data.get("alts") or []
     sea = sea_facts(paras_display)
     pnow, pkind = precip_facts(paras_display)
@@ -2454,7 +2480,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
             prev = base_stage.copy()
             objs[si - 1].draw(prev, 99, 1.0)
             stage = Image.blend(prev, stage, ease(tl / CROSS))
-        if sc["topic"] in ("now", "moon"):   # пока читают «сейчас», прогноза на экране нет
+        if sc["topic"] in ("now", "moon", "shine"):   # пока читают «сейчас», прогноза на экране нет
             pass
         elif sc["topic"] != "intro" or t > scenes[0]["t1"]:
             draw_chips(ImageDraw.Draw(stage, "RGBA"), day_data(sc.get("day", 0))["chips"], t, seen[sc.get("day", 0)], "press" if sc["topic"] == "hum" else "wind" if sc["topic"] == "wave" else "temp" if sc["topic"] in ("days", "vs") else sc["topic"])
@@ -2897,6 +2923,7 @@ def prepare_issue(text, parts, hours, ln, log=print, kind="morning", st=None, no
             raise RuntimeError("мало фактических часов для графиков (%d)" % len(hobs))
         data = facts_from(hobs, extra, {"sky": None}, head, dstr)
         ob = parts.get("obs") or {}
+        data["shine"] = parts.get("shine")
         data.update({"label": "ВЕЧЕРНИЕ ИТОГИ", "past": True, "span": _day_label("ФАКТ", hobs[0]["dt"], hobs[-1]["dt"])})
         _obs_overrides(data, ob)
         evening_exact(data, hobs, st, ln, now, parts.get("gmc"))
