@@ -20,7 +20,7 @@ MAX_OPEN = 5             # forex from T100: trades and orders at once on one acc
 MAX_SAME = 2             # forex from T100: trades in one direction on one currency
 MIN_RR = 1.0
 BARS = {"1d": 20, "4h": 48, "1h": 16}
-TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000, "15m": 900000}
+TFMS = {"1d": 86400000, "4h": 14400000, "1h": 3600000, "15m": 900000, "5m": 300000, "1m": 60000}
 # Extended data set, forex and crypto (30.12, asked from the models). STRAT_EXTRA=0 brings the old set back.
 EXTRA = os.environ.get("STRAT_EXTRA", "1") == "1"
 FXBARS = {"1d": 10, "4h": 20, "1h": 40, "15m": 20}
