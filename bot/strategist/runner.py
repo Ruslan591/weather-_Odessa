@@ -30,7 +30,7 @@ def follows(prov): return prov == "qwen" and time.time() < FOLLOW_UNTIL
 
 
 # Groq gives qwen 200K tokens a day: it looks for entries on 5 symbols only (open trades are managed on any).
-QWEN_SYMS = "EURUSD GBPUSD USDJPY AUDUSD US500 SOL XRP DOGE ADA LINK".split()
+QWEN_SYMS = "EURUSD GBPUSD USDJPY AUDUSD US500 SOL XRP ZEC NEAR HYPE".split()
 
 
 def watches(prov, sym): return prov != "qwen" or sym in QWEN_SYMS
@@ -226,6 +226,13 @@ def sync_broker(db):
                 x = deals[did]; upd(db, sid, state="closed", exit=x.get("close_price"), pnl=x.get("profit"), t_out=now)
 
 
+def stop_moved(db, sid, old):
+    """Paper crypto: remember the stop in force before a move, so that earlier candles are not checked against the new one."""
+    seen = db.execute("select seen from trades where sid=?", (sid,)).fetchone()[0] or 0
+    if meta(db, "moved:%s" % sid) <= seen: meta(db, "old:%s" % sid, old)
+    meta(db, "moved:%s" % sid, int(time.time()))
+
+
 def sync_paper(db):
     """Crypto paper trades on Binance 1m candles. Stop is checked before take. Fee 0.1% per side."""
     for sid, sym, side, typ, state, price, stop, take, t, expire, fill, seen in db.execute(
@@ -244,7 +251,8 @@ def sync_paper(db):
                 below = (typ == "limit") == (k == 1)
                 if not (lo <= price if below else hi >= price): continue
                 state, fill = "open", price; upd(db, sid, state=state, fill=fill, t_in=ts)
-            out = stop if (lo <= stop if k == 1 else hi >= stop) else take if (hi >= take if k == 1 else lo <= take) else None
+            sl = meta(db, "old:%s" % sid) if ts <= meta(db, "moved:%s" % sid) else stop
+            out = sl if (lo <= sl if k == 1 else hi >= sl) else take if (hi >= take if k == 1 else lo <= take) else None
             if out:
                 qty = 5.5 / fill
                 upd(db, sid, state="closed", exit=out, t_out=ts, pnl=round(qty * k * (out - fill) - 0.001 * qty * (out + fill), 4)); break
@@ -279,7 +287,7 @@ def skipped(db, prov, sym):
     def later(key):
         r = db.execute("select v from meta where k=?", (key,)).fetchone()
         return bool(r) and time.time() < float(r[0])
-    market = "crypto" if sym in S.CRYPTO else "forex"
+    market = "forex" if sym == "US500" or len(sym) == 6 else "crypto"
     return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market) if not follows(p) and watches(p, sym))
 
 
@@ -322,13 +330,13 @@ def ask_batch(db, keys, market, prov, syms):
         q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
         held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov=? and t.market=? and t.sym=? and t.state='open'", (prov, market, sym)).fetchone()
         busy = db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0]
-        if not held and (busy or (market == "forex" and sym not in S.FX) or db.execute(q, (prov, market)).fetchone()[0] >= MAXN or skipped(db, prov, sym)): continue
+        if not held and (busy or sym not in (S.FX if market == "forex" else S.CRYPTO) or db.execute(q, (prov, market)).fetchone()[0] >= MAXN or skipped(db, prov, sym)): continue
         try:
             text = S.snapshot(market, sym)[0]
         except Exception as e:
             BATCH[(prov, sym)] = "data error %s" % e; continue
         if held:
-            if market == "forex": text += S.related(sym)
+            text += S.related(sym)
             text += "\nOPEN TRADE to manage: %s filled at %s, stop %s, take %s. Idea: %s" % held
         parts.append("=== %s ===\n%s" % (sym, text + memo(db, prov, market, sym))); want.append(sym)
     if not want: return
@@ -538,7 +546,7 @@ def manage(db, prov, market, sym, text, price, keys):
     if not row: return
     sid, side, fill, stop, take, deal, how, why = row
     k = 1 if side == "buy" else -1
-    if market == "forex": text += S.related(sym)
+    text += S.related(sym)
     keep = S.SYSTEM
     try:
         S.SYSTEM = MANAGE
@@ -549,7 +557,7 @@ def manage(db, prov, market, sym, text, price, keys):
             if prov not in GROQ or "429" not in str(e): raise
             full, extra = dict(S.BARS), S.EXTRA
             try:
-                S.EXTRA = False; S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0] + (S.related(sym) if market == "forex" else "")
+                S.EXTRA = False; S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0] + S.related(sym)
             finally:
                 S.BARS.update(full); S.EXTRA = extra
             time.sleep(30); model, raw = ask(prov, keys, short + tail)[:2]
@@ -586,7 +594,9 @@ def manage(db, prov, market, sym, text, price, keys):
                     tk = S.tick(sym)
                     st, r = call("PUT", "/api/v1/accounts/%s/deals/%s" % (ACCS[prov], deal), {"stop_loss": F.rnd(new_sl, tk), "take_profit": F.rnd(new_tp, tk)})
                     ok = st == 200 and isinstance(r, dict) and r.get("code") == "ok"
-                if ok: upd(db, sid, stop=new_sl, take=new_tp); result = "updated"
+                if ok:
+                    if market == "crypto": stop_moved(db, sid, stop)
+                    upd(db, sid, stop=new_sl, take=new_tp); result = "updated"
                 else: result = "broker refused"
         db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, model, result, new_sl, new_tp, px, note))
         meta(db, "auto:%s" % sid, 0)
@@ -602,6 +612,7 @@ def manage(db, prov, market, sym, text, price, keys):
 # R = distance from the entry to the first stop. Events: profit reached R/2; then a third of the peak profit given back.
 EV_START, EV_BACK, EV_PAUSE, LOCK = 0.5, 1 / 3, 600, 0.5
 EV_MIN, EV_MAX = 0.30, 1.00          # USD bounds of the first level
+EV_CRYPTO = 0.006                    # crypto: the first level is at least this share of the price
 _WATCHED = [0.0]
 
 
@@ -626,7 +637,9 @@ def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
         tk = S.tick(sym); new = float(F.rnd(new, tk))
         st, r = call("PUT", "/api/v1/accounts/%s/deals/%s" % (ACCS[prov], deal), {"stop_loss": F.rnd(new, tk), "take_profit": F.rnd(take, tk)})
         if not (st == 200 and isinstance(r, dict) and r.get("code") == "ok"): result = "broker refused"
-    if result == "updated": upd(db, sid, stop=new)
+    if result == "updated":
+        if market == "crypto": stop_moved(db, sid, stop)
+        upd(db, sid, stop=new)
     db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, "bot", result, new, take, px,
                "Модель не ответила: бот сам подтянул стоп, чтобы сохранить часть прибыли"))
     db.commit(); log("guard", prov, sym, result, new)
@@ -634,7 +647,11 @@ def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
 
 def quote(prov, market, sym, side):
     """Price at which the trade would close now: from the quote recorder (seconds old), else asked from the broker at most every 10 s."""
-    if market != "forex": return S.candles(market, sym, "15m")[-1][4]
+    if market != "forex":
+        got = _PX.get(sym)
+        if not got or time.time() - got[0] > 1:
+            got = _PX[sym] = (time.time(), float(S.http("https://api.binance.com/api/v3/ticker/price?symbol=%sUSDT" % sym)["price"]))
+        return got[1]
     try:
         c = sqlite3.connect("file:%s?mode=ro" % S.QDB, uri=True, timeout=2)
         t, bid, ask_ = c.execute("select t,bid,ask from last where sym=?", (sym,)).fetchone(); c.close()
@@ -651,20 +668,20 @@ _PX = {}
 
 
 def fast_step(db):
-    """Every second, forex only: remember the peak profit and, while the model is silent, trail the stop.
+    """Every second: remember the peak profit and, while the model is silent, trail the stop.
     Runs in its own thread, so a slow model answer or a 4h cycle does not stop it."""
-    for sid, prov, sym, side, fill, stop, stop0 in db.execute(
-            "select sid,prov,sym,side,fill,stop,stop0 from trades where market='forex' and state='open' and fill is not null").fetchall():
+    for sid, prov, market, sym, side, fill, stop, stop0 in db.execute(
+            "select sid,prov,market,sym,side,fill,stop,stop0 from trades where state='open' and fill is not null").fetchall():
         try:
-            if fx_closed() or not sym_open(sym) or rollover(entry=True, sym=sym): continue
+            if market == "forex" and (fx_closed() or not sym_open(sym) or rollover(entry=True, sym=sym)): continue
             k = 1 if side == "buy" else -1
             risk = abs(fill - (stop0 or stop))
             if not risk: continue
-            px = quote(prov, "forex", sym, side)
+            px = quote(prov, market, sym, side)
             profit = k * (px - fill)
             peak = meta(db, "peak:%s" % sid)
             if profit > peak: peak = profit; meta(db, "peak:%s" % sid, peak)
-            if meta(db, "auto:%s" % sid): guard(db, prov, "forex", sid, sym, k, fill, peak, px, 0.1 * risk)
+            if meta(db, "auto:%s" % sid): guard(db, prov, market, sid, sym, k, fill, peak, px, 0.1 * risk)
         except Exception as e:
             log("fast watch error", prov, sym, str(e)[:200])
 
@@ -691,7 +708,7 @@ def bot_note(db, prov, sym):
 
 def start_move(prov, market, sym, fill, risk):
     """Price move in profit that makes the first call. Forex: half of R, but not less than 0.30 and not more than 1 USD."""
-    if market != "forex": return EV_START * risk
+    if market != "forex": return max(EV_START * risk, EV_CRYPTO * fill)     # not less than 3 fees
     money = S.risk_usd(market, sym, fill, fill - risk, lambda x: quote(prov, "forex", x, "buy"))
     return risk * min(EV_MAX, max(EV_MIN, EV_START * money)) / money
 
@@ -710,8 +727,6 @@ def watch(db):
             px = quote(prov, market, sym, side)
             profit = k * (px - fill)
             peak = max(profit, meta(db, "peak:%s" % sid)); meta(db, "peak:%s" % sid, peak)
-            if market != "forex" and meta(db, "auto:%s" % sid):     # forex is trailed by fast_step
-                guard(db, prov, market, sid, sym, k, fill, peak, px, 0.1 * risk)
             if peak < start_move(prov, market, sym, fill, risk) or time.time() - meta(db, "evt:%s" % sid) < EV_PAUSE: continue
             if not meta(db, "evt:%s" % sid):
                 event = "the profit has reached the first watch level"
@@ -842,7 +857,7 @@ def hourly(db, every=None):
         keep = S.SYSTEM
         try:
             S.SYSTEM = MANAGE + '\nSeveral trades at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per trade.'
-            model, raw, ti, to = ask_one(gp, keys, "\n\n".join("=== %s ===\n%s%s\nOPEN TRADE: %s" % (d[2], d[3], S.related(d[2]) if d[1] == "forex" else "", d[5]) for d in gem))
+            model, raw, ti, to = ask_one(gp, keys, "\n\n".join("=== %s ===\n%s%s\nOPEN TRADE: %s" % (d[2], d[3], S.related(d[2]), d[5]) for d in gem))
             for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
                 BATCH[(gp, item.pop("symbol", None))] = (model, json.dumps(item, ensure_ascii=False), 0, 0)
         except Exception as e:
@@ -873,8 +888,8 @@ def cycle(db):
     except Exception as e: log("shadow error", str(e)[:200])
     try: review_orders(db, market, keys, price_of)
     except Exception as e: log("order review error", str(e)[:200])
-    live = [x[0] for x in db.execute("select distinct sym from trades where market='forex' and state in('pending','open')")]
-    syms = [x for x in S.FX + sorted(set(live) - set(S.FX)) if sym_open(x)] if market == "forex" else S.CRYPTO     # removed pairs stay until their trades end
+    live = [x[0] for x in db.execute("select distinct sym from trades where market=? and state in('pending','open')", (market,))]
+    syms = [x for x in S.FX + sorted(set(live) - set(S.FX)) if sym_open(x)] if market == "forex" else S.CRYPTO + sorted(set(live) - set(S.CRYPTO))     # removed pairs stay until their trades end
     BATCH.clear(); CUR[0] = None
     parts = provs(market)
     for gp in filter(is_gem, parts):      # symbols a participant put aside leave no holes in its batches
@@ -886,7 +901,7 @@ def cycle(db):
         busy, idea = [], None      # idea: the trade GPT has just placed on this symbol
         for prov in parts:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
-            if (market != "forex" or sym in S.FX) and watches(prov, sym) and db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
+            if sym in (S.FX if market == "forex" else S.CRYPTO) and watches(prov, sym) and db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
                 busy.append(prov)
         held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
         if not busy and not held: continue
