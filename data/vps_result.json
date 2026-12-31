@@ -1,7 +1,7 @@
 {
-  "task_id": "ms-1798720216",
-  "returncode": 1,
-  "stdout": "Traceback (most recent call last):\n  File \"<stdin>\", line 11, in <module>\n  File \"rt\", line 738, in bars_text\n  File \"/opt/trading-bot/strategist/strategist.py\", line 112, in candles\n    closed = [[int(r[0])] + [float(x) for x in r[1:6 if vol else 5]] for r in rows if int(r[0]) + TFMS[tf] <= now]\n                                                                                                  ~~~~^^^^\nKeyError: '5m'\n",
+  "task_id": "ms-1798720267",
+  "returncode": 0,
+  "stdout": "\n5m candles, the latest closed ones, oldest first (UTC hour:minute, open high low close):\n12:15 1.05899 1.05899 1.05887 1.05899\n12:20 1.05899 1.0591 1.05899 1.05899\n12:25 1.05899 1.05899 1.05865 1.05887\n\n1m candles, the latest closed ones, oldest first (UTC hour:minute, open high low close):\n12:28 1.05865 1.05865 1.05865 1.05865\n12:29 1.05887 1.05887 1.05887 1.05887\n12:30 1.05887 1.05887 1.05887 1.05887\n12-31 12:32:02 entry check groq EURUSD buy limit 1.1 price 1.101\nchars 7795\n12-31 12:32:03 order review groq EURUSD canceled\n('bot', 'call', 'цена подошла к заявке (1.101, вход 1.1)')\n('m1', 'canceled', 'test')\n('canceled',)\n",
   "stderr": "",
-  "completed_at_utc": "2026-12-31T12:31:01Z"
+  "completed_at_utc": "2026-12-31T12:32:03Z"
 }
