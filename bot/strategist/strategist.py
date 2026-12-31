@@ -37,9 +37,12 @@ symbol is worth looking at again (4 if a trade may appear soon, larger if it is 
 Write approach, reason and cancel_if in Russian. Keys and the values of action, side, order_type stay in English."""
 
 
+TIMEOUT = 240
+
+
 def http(url, data=None, headers=None):
     h = {"User-Agent": "strategist/1.0", "Content-Type": "application/json"}; h.update(headers or {})
-    r = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=h), timeout=240)
+    r = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=h), timeout=TIMEOUT)
     return json.loads(r.read())
 
 
