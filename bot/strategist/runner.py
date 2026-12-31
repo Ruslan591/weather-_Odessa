@@ -601,6 +601,7 @@ def manage(db, prov, market, sym, text, price, keys):
 # Between the 4h and 1h reviews the bot watches open trades itself and calls the model on an event.
 # R = distance from the entry to the first stop. Events: profit reached R/2; then a third of the peak profit given back.
 EV_START, EV_BACK, EV_PAUSE, LOCK = 0.5, 1 / 3, 600, 0.5
+EV_MIN, EV_MAX = 0.30, 1.00          # USD bounds of the first level
 _WATCHED = [0.0]
 
 
@@ -688,6 +689,13 @@ def bot_note(db, prov, sym):
             "(%d times, last at %s UTC). The stop is now %.6g, at first it was %.6g. You decide from here." % (n, time.strftime("%H:%M", time.gmtime(t)), stop, stop0 or stop))
 
 
+def start_move(prov, market, sym, fill, risk):
+    """Price move in profit that makes the first call. Forex: half of R, but not less than 0.30 and not more than 1 USD."""
+    if market != "forex": return EV_START * risk
+    money = S.risk_usd(market, sym, fill, fill - risk, lambda x: quote(prov, "forex", x, "buy"))
+    return risk * min(EV_MAX, max(EV_MIN, EV_START * money)) / money
+
+
 def watch(db):
     if time.time() - _WATCHED[0] < 10: return
     _WATCHED[0] = time.time()
@@ -704,9 +712,9 @@ def watch(db):
             peak = max(profit, meta(db, "peak:%s" % sid)); meta(db, "peak:%s" % sid, peak)
             if market != "forex" and meta(db, "auto:%s" % sid):     # forex is trailed by fast_step
                 guard(db, prov, market, sid, sym, k, fill, peak, px, 0.1 * risk)
-            if peak < EV_START * risk or time.time() - meta(db, "evt:%s" % sid) < EV_PAUSE: continue
+            if peak < start_move(prov, market, sym, fill, risk) or time.time() - meta(db, "evt:%s" % sid) < EV_PAUSE: continue
             if not meta(db, "evt:%s" % sid):
-                event = "the profit has reached half of the initial risk"
+                event = "the profit has reached the first watch level"
             elif profit <= peak * (1 - EV_BACK) and peak > meta(db, "evback:%s" % sid):
                 event = "a third of the peak profit has been given back"
                 meta(db, "evback:%s" % sid, peak)
