@@ -321,12 +321,13 @@ def ask_batch(db, keys, market, prov, syms):
         q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
         held = db.execute("select t.side,t.fill,t.stop,t.take,s.reason from trades t join signals s on s.id=t.sid where t.prov=? and t.market=? and t.sym=? and t.state='open'", (prov, market, sym)).fetchone()
         busy = db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0]
-        if not held and (busy or db.execute(q, (prov, market)).fetchone()[0] >= MAXN or skipped(db, prov, sym)): continue
+        if not held and (busy or (market == "forex" and sym not in S.FX) or db.execute(q, (prov, market)).fetchone()[0] >= MAXN or skipped(db, prov, sym)): continue
         try:
             text = S.snapshot(market, sym)[0]
         except Exception as e:
             BATCH[(prov, sym)] = "data error %s" % e; continue
         if held:
+            if market == "forex": text += S.related(sym)
             text += "\nOPEN TRADE to manage: %s filled at %s, stop %s, take %s. Idea: %s" % held
         parts.append("=== %s ===\n%s" % (sym, text + memo(db, prov, market, sym))); want.append(sym)
     if not want: return
@@ -536,6 +537,7 @@ def manage(db, prov, market, sym, text, price, keys):
     if not row: return
     sid, side, fill, stop, take, deal, how, why = row
     k = 1 if side == "buy" else -1
+    if market == "forex": text += S.related(sym)
     keep = S.SYSTEM
     try:
         S.SYSTEM = MANAGE
@@ -546,7 +548,7 @@ def manage(db, prov, market, sym, text, price, keys):
             if prov not in GROQ or "429" not in str(e): raise
             full, extra = dict(S.BARS), S.EXTRA
             try:
-                S.EXTRA = False; S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0]
+                S.EXTRA = False; S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0] + (S.related(sym) if market == "forex" else "")
             finally:
                 S.BARS.update(full); S.EXTRA = extra
             time.sleep(30); model, raw = ask(prov, keys, short + tail)[:2]
@@ -694,7 +696,7 @@ def hourly(db, every=None):
         keep = S.SYSTEM
         try:
             S.SYSTEM = MANAGE + '\nSeveral trades at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per trade.'
-            model, raw, ti, to = ask_one(gp, keys, "\n\n".join("=== %s ===\n%s\nOPEN TRADE: %s" % (d[2], d[3], d[5]) for d in gem))
+            model, raw, ti, to = ask_one(gp, keys, "\n\n".join("=== %s ===\n%s%s\nOPEN TRADE: %s" % (d[2], d[3], S.related(d[2]) if d[1] == "forex" else "", d[5]) for d in gem))
             for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
                 BATCH[(gp, item.pop("symbol", None))] = (model, json.dumps(item, ensure_ascii=False), 0, 0)
         except Exception as e:
@@ -725,7 +727,8 @@ def cycle(db):
     except Exception as e: log("shadow error", str(e)[:200])
     try: review_orders(db, market, keys, price_of)
     except Exception as e: log("order review error", str(e)[:200])
-    syms = [x for x in S.FX if sym_open(x)] if market == "forex" else S.CRYPTO
+    live = [x[0] for x in db.execute("select distinct sym from trades where market='forex' and state in('pending','open')")]
+    syms = [x for x in S.FX + sorted(set(live) - set(S.FX)) if sym_open(x)] if market == "forex" else S.CRYPTO     # removed pairs stay until their trades end
     BATCH.clear(); CUR[0] = None
     parts = provs(market)
     for gp in filter(is_gem, parts):      # symbols a participant put aside leave no holes in its batches
@@ -737,7 +740,7 @@ def cycle(db):
         busy, idea = [], None      # idea: the trade GPT has just placed on this symbol
         for prov in parts:
             q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
-            if watches(prov, sym) and db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
+            if (market != "forex" or sym in S.FX) and watches(prov, sym) and db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
                 busy.append(prov)
         held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
         if not busy and not held: continue
