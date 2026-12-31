@@ -10,7 +10,7 @@ DB = os.environ.get("STRAT_DB", HERE + "/journal.db")
 KEYS = "/etc/strategist/keys.env"
 MODELS = [("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-helium")]
 FX = "EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD EURJPY EURAUD US500".split()   # 31.12: chosen by spread/range and correlation
-CRYPTO = "SOL XRP DOGE ADA LINK AVAX LTC DOT NEAR SUI".split()
+CRYPTO = "ETH SOL XRP ZEC NEAR HYPE UNI LTC STRK".split()   # 31.12: volume, cost/range, correlation with BTC
 T100 = 1798754400        # 2027-01-01 00:00 Odessa: forex demo accounts start with 100 USD, as a real account would
 NEW = time.time() >= T100    # read at start: the service is restarted during the New Year closure
 START = {"forex": 100.0 if NEW else 45.0, "crypto": 25.0}
@@ -330,19 +330,26 @@ RELATED = {"EURUSD": [("GBPUSD", 0.86), ("USDCHF", -0.74), ("NZDUSD", 0.67)],
            "EURAUD": [("GBPAUD", 0.90), ("AUDUSD", -0.68), ("AUDJPY", -0.73)]}
 
 
+# 4h return correlation with BTC, 60 days to 31.12.2026
+BTC_CORR = {"ETH": 0.88, "SOL": 0.87, "XRP": 0.82, "ZEC": 0.61, "NEAR": 0.70, "HYPE": 0.72, "UNI": 0.76, "LTC": 0.69,
+            "STRK": 0.19, "DOGE": 0.86, "ADA": 0.83, "LINK": 0.84, "AVAX": 0.79, "SUI": 0.83}
+
+
 def related(sym):
     """How the pairs that usually move with this one have moved: for managing an open trade."""
     out = []
-    for other, c in [(sym, None)] + RELATED.get(sym, []):
+    market = "forex" if sym == "US500" or len(sym) == 6 else "crypto"
+    rel = RELATED.get(sym, []) if market == "forex" else [("BTC", BTC_CORR[sym])] if sym in BTC_CORR else []
+    for other, c in [(sym, None)] + rel:
         try:
-            r = candles("forex", other, "1h", 30)
+            r = candles(market, other, "1h", 30)
             ch = lambda n: (r[-1][4] / r[-1 - n][4] - 1) * 100
             out.append("%s%s: last 4h %+.2f%%, last 24h %+.2f%%" % (other, " (this pair)" if c is None else " (correlation %+.2f)" % c, ch(4), ch(24)))
         except Exception:
             pass
     if len(out) < 2: return ""
     return ("\nRELATED PAIRS (price change): " + "; ".join(out) + ". If the related pairs confirm a move against your trade, "
-            "it is a currency-wide move; if only this pair moves, the cause is specific to it.")
+            "it is a %s-wide move; if only this pair moves, the cause is specific to it." % ("currency" if market == "forex" else "market"))
 
 
 def snapshot(market, sym):
