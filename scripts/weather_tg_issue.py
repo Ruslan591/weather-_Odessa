@@ -553,7 +553,7 @@ def gmc_day(ln):
     return res
 
 
-def day_block(gmc, city_min, city_max, rd_max):
+def day_block(gmc, city_min, city_max, rd_max, dfy=None):
     """Текст о суточных экстремумах и осадках. rd_max: (мм, станция) максимум по городу или None."""
     lo, hi = gmc["tmin"], gmc["tmax"]
     s = []
@@ -562,6 +562,9 @@ def day_block(gmc, city_min, city_max, rd_max):
     else:
         lo, hi = city_min, city_max
         s.append("Ночной минимум по городу %s°, дневной максимум %s°." % (tv(lo, 1), tv(hi, 1)))
+    if dfy is not None:   # сравнение со вчера в той же фразе, без отдельного пункта (решение пользователя 31.12)
+        cmp_ = "как и вчера" if abs(dfy) < 0.5 else "на %s° %s, чем вчера" % (ch.f1(abs(dfy)), "теплее" if dfy > 0 else "холоднее")
+        s[0] = s[0][:-1] + " (%s)." % cmp_
     if hi < lo:
         s.append("Необычный ход суток: днём было холоднее, чем ночью.")
     if gmc["tmin"] is not None and gmc["tmax"] is not None:
@@ -630,14 +633,11 @@ def build_evening(st, hours, now, hist):
     nt = [x[1] for x in ts if x[0] < ln.replace(hour=8, minute=0, second=0, microsecond=0)]
     dy = [x[1] for x in ts if x[0] >= ln.replace(hour=8, minute=0, second=0, microsecond=0) and x[0] < ln.replace(hour=20, minute=0, second=0, microsecond=0)]
     cmin, cmax = (min(nt) if nt else tmn[1]), (max(dy) if dy else tmx[1])
-    sutki = "🌡 " + esc(day_block(gmc, cmin, cmax, (rain_max[1], rain_max[0]) if had_rain else None))
-    lines.append(sutki)
     yd = (ln - timedelta(days=1)).strftime("%Y-%m-%d")
     prev = [x for x in hist.get("days", []) if x.get("date") == yd and "obs_tmax" in x]
     dfy = (round(tmx[1], 1) - round(prev[0]["obs_tmax"], 1)) if prev else None
-    if prev:
-        lines.append("📈 По частным станциям города вчера максимум был %s°, сегодня %s° (%s)." % (
-            tv(prev[0]["obs_tmax"], 1), tv(tmx[1], 1), "почти так же" if abs(dfy) < 0.5 else "максимум на %s° %s" % (ch.f1(abs(dfy)), "выше" if dfy > 0 else "ниже")))
+    sutki = "🌡 " + esc(day_block(gmc, cmin, cmax, (rain_max[1], rain_max[0]) if had_rain else None, dfy))
+    lines.append(sutki)
     if gust and g >= 8:
         lines.append("💨 Самый сильный порыв: %s м/с (%s, %s)." % (ch.f1(g), esc(gust[1]), hhmm(gust[2])))
     else:
@@ -646,13 +646,6 @@ def build_evening(st, hours, now, hist):
     sl = sea_line(sea)
     if sl:
         lines.append(sl)
-    # цифра дня: число + понятный масштаб
-    if g >= 12:
-        lines.append("🔢 Цифра дня: %s м/с (около %s км/ч), %s порыв за сутки." % (ch.f1(g), ch.f0(g * 3.6), "сильнейший" if g >= 25 else "самый сильный"))   # «сильнейший» только от 25 м/с (решение пользователя 12.12)
-    elif had_rain and rain_max[1] >= 1.0:
-        lines.append("🔢 Цифра дня: %s мм, столько осадков выпало за сутки." % mm_txt(rain_max[1]))
-    elif dfy is not None and abs(dfy) >= 2.0:
-        lines.append("🔢 Цифра дня: %s°, на столько дневной максимум %s, чем вчера." % (ch.f1(abs(dfy)), "выше" if dfy > 0 else "ниже"))
     # точность прогноза: один параметр случайно + всегда осадки (если были или ожидались)
     today = hist.get("today")
     if today and today.get("date") == ln.strftime("%Y-%m-%d"):
@@ -666,39 +659,31 @@ def build_evening(st, hours, now, hist):
             opts.append("gust")
         which = random.Random(ln.strftime("%Y-%m-%d") + "acc").choice(opts)
 
-        def verdict_(df, ok, small):
-            return "прогноз совпал" if abs(df) <= ok else "небольшое расхождение" if abs(df) <= small else "прогноз разошёлся с фактом"
-        title = pick(rng, ["Немного о точности нашего прогноза", "О точности прогноза", "Точность прогноза"])
         if which == "tmax":
-            body = "Максимум температуры: ожидали %s°, вышло %s° (%s, разница %s°)." % (
-                tv(today["pred_tmax"], 1), tv(tmx[1], 1), verdict_(diff, 1.0, 2.0), ch.f1(abs(diff)))
+            if abs(diff) <= 1.0:
+                body = "Прогноз не подвёл: обещали днём %s°, вышло %s°." % (tv(today["pred_tmax"], 1), tv(tmx[1], 1))
+            else:
+                body = "Утром обещали днём %s°, а вышло %s°: день оказался %s, чем ждали." % (
+                    tv(today["pred_tmax"], 1), tv(tmx[1], 1), "теплее" if diff > 0 else "холоднее")
         elif which == "tmin":
-            df_ = obs_acc["obs_tmin"] - today["pred_tmin"]
-            body = "Минимум с 07:00 по городу: ожидали %s°, вышло %s° (%s, разница %s°)." % (
-                tv(today["pred_tmin"], 1), tv(obs_acc["obs_tmin"], 1), verdict_(df_, 1.0, 2.0), ch.f1(abs(df_)))
+            body = "%s минимум %s°, вышло %s°." % ("Прогноз не подвёл: ждали" if abs(obs_acc["obs_tmin"] - today["pred_tmin"]) <= 1.0 else "Утром ждали",
+                                                 tv(today["pred_tmin"], 1), tv(obs_acc["obs_tmin"], 1))
         elif which == "pmin":
-            df_ = obs_acc["obs_pmin"] - today["pred_pmin"]
-            body = "Давление: минимум ожидали %s гПа, по станциям вышло %s гПа (%s, разница %s гПа)." % (
-                ch.f1(today["pred_pmin"]), ch.f1(obs_acc["obs_pmin"]), verdict_(df_, 1.5, 3.0), ch.f1(abs(df_)))
+            body = "%s давление не ниже %s гПа, самое низкое было %s гПа." % (
+                "Прогноз не подвёл: ждали" if abs(obs_acc["obs_pmin"] - today["pred_pmin"]) <= 1.5 else "Утром ждали", ch.f1(today["pred_pmin"]), ch.f1(obs_acc["obs_pmin"]))
         else:
-            df_ = obs_acc["obs_gust"] - today["pred_gust"]
-            body = "Ветер: порывы ожидали до %s м/с, максимальный порыв составил %s м/с (%s, разница %s м/с)." % (
-                ch.f1(today["pred_gust"]), ch.f1(obs_acc["obs_gust"]), verdict_(df_, 2.0, 4.0), ch.f1(abs(df_)))
+            body = "%s порывы до %s м/с, было до %s м/с." % (
+                "Прогноз не подвёл: ждали" if abs(obs_acc["obs_gust"] - today["pred_gust"]) <= 2.0 else "Утром ждали", ch.f1(today["pred_gust"]), ch.f1(obs_acc["obs_gust"]))
         # осадки: всегда, если они были или ожидались
         pr_ = today.get("pred_rain") or 0.0
         pred_wet, obs_wet = pr_ >= 0.5, bool(obs_acc["had_rain"])
         if pred_wet and obs_wet:
-            body += " По осадкам прогноз совпал: ожидали около %s мм, на станциях до %s мм." % (mm_txt(pr_), mm_txt(obs_acc["obs_rain"]))
+            body += " Дождь тоже угадали."
         elif pred_wet:
-            body += " По осадкам прогноз не сбылся: ожидали около %s мм, но на станциях осадков не зафиксировали." % mm_txt(pr_)
+            body += " А обещанные %s мм осадков так и не выпали." % mm_txt(pr_)
         elif obs_wet:
-            body += " По осадкам прогноз не сработал: в нём их не было, а на станциях выпало до %s мм." % mm_txt(obs_acc["obs_rain"])
-        lines += ["", "🎯 <b>%s.</b> %s" % (esc(title), body)]
-        if which == "tmax":
-            errs = [abs(x["obs_tmax"] - x["pred_tmax"]) for x in hist.get("days", []) if "obs_tmax" in x] + [abs(diff)]
-            errs = errs[-7:]
-            if len(errs) >= 3:
-                lines.append("За последние %d дн. средняя ошибка прогноза максимума — %s °C." % (len(errs), ch.f1(statistics.mean(errs))))
+            body += " А вот осадки прогноз пропустил: выпало до %s мм." % mm_txt(obs_acc["obs_rain"])
+        lines += ["", "🎯 " + body]
     # завтра
     tom = (ln + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     dt_ = dayfc(hours, tom.replace(hour=7), tom.replace(hour=23)) if hours else None
@@ -759,7 +744,7 @@ STYLE = (
     "Тон: наблюдательный, точный, как колонка в хорошем городском издании. Один ясный образ или наблюдение на весь текст. "
     "без обращений к читателям («одесситы», «друзья», «дорогие») и пожеланий, без штампов («расслабляться не стоит», «порадует», «не будут лишними», «главный нюанс»), без восклицаний. "
     "Не пересказывай все цифры подряд: выбери главное и объясни, что оно значит для человека (как погода ощущается на улице, на что обратить внимание при выходе, какие нюансы по ветру, осадкам и морю); подробности остаются в блоке «Подробно». "
-    "Объём body 800-1200 знаков. Структура: 1) лид одной-двумя фразами; 2) два-три абзаца с главным и практикой; 3) отдельный короткий абзац про море, если в сводке есть строка «Море» (ОБЯЗАТЕЛЬНО, температура воды, волны, ветер над морем); 4) если в сводке есть строка «Цифра дня», она последняя: число из сводки в понятном масштабе (км/ч, разница с прогнозом или со вчера) и один вывод, что оно значит, без повтора фактов из текста выше; если строки «Цифра дня» в сводке нет, не придумывай её.  Все блоки сводки (ночью по районам, осадки, фронт, море, светлое время) должны найти место в тексте. "
+    "Объём body 800-1200 знаков. Структура: 1) лид одной-двумя фразами; 2) два-три абзаца с главным и практикой; 3) отдельный короткий абзац про море, если в сводке есть строка «Море» (ОБЯЗАТЕЛЬНО, температура воды, волны, ветер над морем); 4) если в сводке есть строка «Цифра дня», она последняя: число из сводки в понятном масштабе (км/ч, разница с прогнозом или со вчера) и один вывод, что оно значит, без повтора фактов из текста выше; если строки «Цифра дня» в сводке нет, не придумывай её. Строку 🎯 о прогнозе передай одной короткой живой фразой, без слов «погрешность», «расхождение», «точность». Сравнение со вчера отдельно не повторяй. Слова «станция», «метеостанция», «прохладный» не пиши.   Все блоки сводки (ночью по районам, осадки, фронт, море, светлое время) должны найти место в тексте. "
     "Северная окраина и Южная окраина это окраины, а не районы города: никогда не называй их районами. "
     "Дни недели в тексте не называй (ни «среда», ни «четверг»): пиши «сегодня», «вчера», «завтра». Небо описывай прилагательными и наречиями (ясно, пасмурно, облачно), без существительных «пасмурность», «ясность». Не используй оборот «главной особенностью дня стал». Заголовок вечерних итогов не содержит слов «итоги дня» (они уже стоят в строке даты). "
     "Заголовок короткий и конкретный, без даты, дня недели и слова «сводка» (дата уже стоит под заголовком), и в body дату тоже не повторяй. Блок «Ночью» в сводке описывает уже прошедшую ночь: пиши о нём в прошедшем времени. "
