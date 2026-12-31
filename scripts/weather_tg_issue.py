@@ -876,6 +876,9 @@ def ai_text(kind, parts, ist):
         facts += "\nСВЕТЛОЕ ВРЕМЯ: на подходящем месте отдельным абзацем поставь ровно {ДЕНЬ}; про восход, закат, сумерки и светлое или тёмное время суток сам не пиши."
     except Exception:
         pass
+    acc_line = next((l for l in facts.split("\n") if l.startswith("🎯")), None) if kind == "evening" else None
+    if acc_line:   # строка о прогнозе уже живая: вставляем как есть, нейросеть её не видит и разницу сама не считает
+        facts = "\n".join(l for l in facts.split("\n") if l != acc_line)
     cl_line = next((l for l in facts.split("\n") if l.startswith("🧥")), None)
     if cl_line:
         facts = "\n".join(l for l in facts.split("\n") if not l.startswith("🧥"))
@@ -922,6 +925,8 @@ def ai_text(kind, parts, ist):
             probs.append("фразу «это ещё вечер» не пиши")
         if not probs:
             body_ = str(art["body"]).strip()
+            if acc_line:
+                body_ += "\n\n" + esc(acc_line)
             if cl_line:
                 body_ = body_.replace("{ОДЕЖДА}", esc(cl_line))
             if day_line:
