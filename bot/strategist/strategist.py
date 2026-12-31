@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("STRAT_DB", HERE + "/journal.db")
 KEYS = "/etc/strategist/keys.env"
 MODELS = [("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-helium")]
-FX = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY GBPJPY EURGBP US500".split()
+FX = "EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD EURJPY EURAUD US500".split()   # 31.12: chosen by spread/range and correlation
 CRYPTO = "SOL XRP DOGE ADA LINK AVAX LTC DOT NEAR SUI".split()
 T100 = 1798754400        # 2027-01-01 00:00 Odessa: forex demo accounts start with 100 USD, as a real account would
 NEW = time.time() >= T100    # read at start: the service is restarted during the New Year closure
@@ -317,6 +317,32 @@ def fut_volume(sym, tf, now=None):
         return out
     except Exception:
         return {}
+
+
+# 4h return correlation, 60 days to 30.12.2026
+RELATED = {"EURUSD": [("GBPUSD", 0.86), ("USDCHF", -0.74), ("NZDUSD", 0.67)],
+           "GBPUSD": [("EURUSD", 0.86), ("USDCHF", -0.71), ("USDCAD", -0.64)],
+           "USDJPY": [("USDCHF", 0.63), ("CADJPY", 0.62)],
+           "USDCHF": [("EURUSD", -0.74), ("GBPUSD", -0.71), ("USDJPY", 0.63)],
+           "USDCAD": [("GBPUSD", -0.64), ("NZDUSD", -0.61)],
+           "AUDUSD": [("AUDJPY", 0.80), ("NZDUSD", 0.71), ("GBPUSD", 0.60)],
+           "EURJPY": [("GBPJPY", 0.86), ("CHFJPY", 0.63), ("EURUSD", 0.61)],
+           "EURAUD": [("GBPAUD", 0.90), ("AUDUSD", -0.68), ("AUDJPY", -0.73)]}
+
+
+def related(sym):
+    """How the pairs that usually move with this one have moved: for managing an open trade."""
+    out = []
+    for other, c in [(sym, None)] + RELATED.get(sym, []):
+        try:
+            r = candles("forex", other, "1h", 30)
+            ch = lambda n: (r[-1][4] / r[-1 - n][4] - 1) * 100
+            out.append("%s%s: last 4h %+.2f%%, last 24h %+.2f%%" % (other, " (this pair)" if c is None else " (correlation %+.2f)" % c, ch(4), ch(24)))
+        except Exception:
+            pass
+    if len(out) < 2: return ""
+    return ("\nRELATED PAIRS (price change): " + "; ".join(out) + ". If the related pairs confirm a move against your trade, "
+            "it is a currency-wide move; if only this pair moves, the cause is specific to it.")
 
 
 def snapshot(market, sym):
