@@ -725,6 +725,85 @@ def start_move(prov, market, sym, fill, risk):
     return risk * min(EV_MAX, max(EV_MIN, EV_START * money)) / money
 
 
+# A pending order is checked once more when the price comes near it: within NEAR of the distance entry-stop.
+NEAR, FAR, AGAIN, YOUNG = 0.35, 0.75, 900, 300
+
+ENTRY_CHECK = """The price is now close to your own PENDING order and may fill it within minutes. Look at HOW the price is coming to the level
+(5m and 1m candles): a calm retest or a strong impulse that is likely to run through the stop. Is your idea still valid?
+The order cannot be changed: keep it or cancel it. Reply with ONE JSON object only:
+{"action":"keep"|"cancel","reason":"1-2 sentences in Russian"}"""
+
+
+def broker_bars(sym, tf, n):
+    """5m/1m from the broker's own 1m recorder: Yahoo 1m forex candles are often flat."""
+    step = {"1m": 60, "5m": 300}[tf]
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % S.QDB, uri=True, timeout=2)
+        raw = c.execute("select t,o,h,l,c from bars where sym=? and t>=? order by t", (sym, int(time.time()) - step * (n + 2))).fetchall(); c.close()
+    except Exception:
+        return []
+    B = {}
+    for t, o, h, l, cl in raw:
+        z = t // step * step
+        if z + step > time.time(): continue
+        b = B.get(z)
+        B[z] = [b[0], b[1], max(b[2], h), min(b[3], l), cl] if b else [z * 1000, o, h, l, cl]
+    return [B[z] for z in sorted(B)][-n:]
+
+
+def bars_text(market, sym, tf, n):
+    rows = broker_bars(sym, tf, n) if market == "forex" else []
+    if len(rows) < n // 2: rows = S.candles(market, sym, tf, n)
+    return "\n%s candles, the latest closed ones, oldest first (UTC hour:minute, open high low close):\n%s" % (
+        tf, "\n".join("%s %s" % (time.strftime("%H:%M", time.gmtime(r[0] / 1000)), " ".join("%.6g" % x for x in r[1:5])) for r in rows))
+
+
+def near_orders(db, keys=None):
+    for row in db.execute("select sid,prov,market,sym,side,typ,price,stop,take,order_id,expire,t from trades where state='pending'").fetchall():
+        sid, prov, market, sym, side, typ, entry, stop, take, oid, expire, placed = row
+        try:
+            if market == "forex" and (fx_closed() or not sym_open(sym) or rollover(entry=True, sym=sym)): continue
+            risk = abs(entry - stop)
+            if not risk or time.time() - placed < YOUNG: continue
+            px = quote(prov, market, sym, "sell" if side == "buy" else "buy")     # the price the order fills at
+            dist = abs(px - entry)
+            if dist > FAR * risk: meta(db, "armed:%s" % sid, 1)
+            if dist > NEAR * risk: continue
+            last = meta(db, "chk:%s" % sid)
+            if last and (not meta(db, "armed:%s" % sid) or time.time() - last < AGAIN): continue
+            meta(db, "chk:%s" % sid, time.time()); meta(db, "armed:%s" % sid, 0)
+            note_card(db, sid, "call", "цена подошла к заявке (%.6g, вход %.6g)" % (px, entry), px)
+            log("entry check", prov, sym, side, typ, entry, "price", px)
+            why = db.execute("select approach,reason,cancel_if from signals where id=?", (sid,)).fetchone() or ("", "", "")
+            keys = keys or S.keys()
+            cur, CUR[0] = CUR[0], None
+            keep = S.SYSTEM
+            try:
+                text, price = S.snapshot(market, sym)
+                text += S.related(sym) + bars_text(market, sym, "5m", 24) + bars_text(market, sym, "1m", 15)
+                text += ("\nYour pending order: %s %s at %.6g, stop %.6g, take %.6g, placed %d minutes ago. Current price %.6g. "
+                         "Your idea was: %s. %s Cancel condition you named: %s" % (side, typ, entry, stop, take, (time.time() - placed) / 60, px, *why))
+                S.SYSTEM = ENTRY_CHECK
+                model, raw = ask(prov, keys, text)[:2]
+                S.SYSTEM = keep
+                s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+                if s.get("action") not in ("keep", "cancel"): raise ValueError("no action")
+                sync(db)                        # the order may have filled while the model was thinking
+                if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] != "pending":
+                    note_card(db, sid, "filled", "ответ пришел поздно, модель советовала %s: %s" % (
+                        "снять" if s["action"] == "cancel" else "оставить", str(s.get("reason", ""))[:300]), px, model)
+                else:
+                    apply_order(db, row[:11], s, model, px, None)
+            except Exception as e:
+                code = re.search(r"HTTP(?: Error)? (\d{3})", str(e))
+                log("entry check error", prov, sym, str(e)[:200])
+                note_card(db, sid, "no answer", "%s: %s. Заявка оставлена как есть" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), px)
+            finally:
+                S.SYSTEM, CUR[0] = keep, cur
+        except Exception as e:
+            log("entry check error", prov, sym, str(e)[:200])
+
+
 def watch(db):
     if time.time() - _WATCHED[0] < 10: return
     _WATCHED[0] = time.time()
@@ -767,6 +846,7 @@ def watch(db):
             sync(db)
         except Exception as e:
             log("watch error", prov, sym, str(e)[:200])
+    near_orders(db, keys)
 
 
 ORDERS = """You review your own PENDING order (not filled yet) with full freedom of method. Decide: keep it or cancel it.
