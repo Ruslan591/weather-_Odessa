@@ -727,6 +727,7 @@ def start_move(prov, market, sym, fill, risk):
 
 # A pending order is checked once more when the price comes near it: within NEAR of the distance entry-stop.
 NEAR, FAR, AGAIN, YOUNG = 0.35, 0.75, 900, 300
+QUICK, QUICK_WAIT = ["gemini-3.6-flash", "gemini-3.5-flash"], 30     # the answer is needed before the order fills
 
 ENTRY_CHECK = """The price is now close to your own PENDING order and may fill it within minutes. Look at HOW the price is coming to the level
 (5m and 1m candles): a calm retest or a strong impulse that is likely to run through the stop. Is your idea still valid?
@@ -778,12 +779,15 @@ def near_orders(db, keys=None):
             keys = keys or S.keys()
             cur, CUR[0] = CUR[0], None
             keep = S.SYSTEM
+            chain, wait = CHAIN.get(prov), S.TIMEOUT
             try:
                 text, price = S.snapshot(market, sym)
                 text += S.related(sym) + bars_text(market, sym, "5m", 24) + bars_text(market, sym, "1m", 15)
                 text += ("\nYour pending order: %s %s at %.6g, stop %.6g, take %.6g, placed %d minutes ago. Current price %.6g. "
                          "Your idea was: %s. %s Cancel condition you named: %s" % (side, typ, entry, stop, take, (time.time() - placed) / 60, px, *why))
                 S.SYSTEM = ENTRY_CHECK
+                S.TIMEOUT = QUICK_WAIT
+                if chain: CHAIN[prov] = QUICK
                 model, raw = ask(prov, keys, text)[:2]
                 S.SYSTEM = keep
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
@@ -799,7 +803,8 @@ def near_orders(db, keys=None):
                 log("entry check error", prov, sym, str(e)[:200])
                 note_card(db, sid, "no answer", "%s: %s. Заявка оставлена как есть" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), px)
             finally:
-                S.SYSTEM, CUR[0] = keep, cur
+                S.SYSTEM, CUR[0], S.TIMEOUT = keep, cur, wait
+                if chain: CHAIN[prov] = chain
         except Exception as e:
             log("entry check error", prov, sym, str(e)[:200])
 
