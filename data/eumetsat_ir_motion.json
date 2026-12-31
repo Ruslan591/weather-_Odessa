@@ -1,6 +1,6 @@
 {
   "timestamp": "2026-12-31T10:20:00.000Z",
-  "buffer_size": 5,
+  "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
     "center_lat": 46.4406,
@@ -12,42 +12,44 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 0.4,
+  "speed_kmh": 0.1,
   "direction_compass": "С",
-  "bearing_deg": 337.6,
-  "frame_pairs_used": 4,
-  "acceleration_kmh": 0.4,
-  "turning_deg": -130.5,
+  "bearing_deg": 353.0,
+  "frame_pairs_used": 5,
+  "acceleration_kmh": 0.1,
+  "turning_deg": -132.6,
   "acceleration_verdict": "скорость стабильна",
   "turning_verdict": "меняет направление (против часовой)",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 0.9,
-      "bearing_deg": 298.0,
+      "distance_km": 0.3,
+      "bearing_deg": 293.0,
       "compass": "СЗ"
     },
     "60min": {
-      "distance_km": 2.7,
-      "bearing_deg": 295.0,
-      "compass": "СЗ"
+      "distance_km": 0.8,
+      "bearing_deg": 291.0,
+      "compass": "З"
     },
     "120min": {
-      "distance_km": 8.8,
-      "bearing_deg": 292.0,
+      "distance_km": 2.5,
+      "bearing_deg": 288.0,
       "compass": "З"
     }
   },
   "area_fraction_over_time": [
-    0.359,
+    0.36,
+    0.372,
     0.422,
     0.492,
     0.52,
-    0.602
+    0.601
   ],
-  "area_trend_delta": 0.243,
+  "area_trend_delta": 0.241,
   "area_trend_verdict": "растёт",
   "mean_brightness_over_time": [
     60.9,
+    61.1,
     61.8,
     62.6,
     63.5,
@@ -55,11 +57,11 @@
   ],
   "brightness_trend_delta": 4.6,
   "station_state": "variable",
-  "station_area_fraction": 0.533,
-  "cloud_mass_distance_km": 134.9,
+  "station_area_fraction": 0.536,
+  "cloud_mass_distance_km": 135.6,
   "cloud_mass_bearing_deg": 310.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 73,
+  "cloud_mass_area_km2": 63,
   "cloud_mass_contrast_sigma": 2.15,
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
@@ -91,7 +93,7 @@
     {
       "target_id": 9,
       "available": true,
-      "roi_contrast_sigma": 0.3,
+      "roi_contrast_sigma": 0.29,
       "confirmed": false
     },
     {
@@ -109,7 +111,7 @@
     {
       "target_id": 15,
       "available": true,
-      "roi_contrast_sigma": -0.37,
+      "roi_contrast_sigma": -0.36,
       "confirmed": false
     },
     {
@@ -177,7 +179,7 @@
     {
       "target_id": 16,
       "available": true,
-      "roi_contrast_sigma": -0.06,
+      "roi_contrast_sigma": -0.07,
       "confirmed": false
     },
     {
@@ -207,7 +209,7 @@
     {
       "target_id": 22,
       "available": true,
-      "roi_contrast_sigma": -0.17,
+      "roi_contrast_sigma": -0.16,
       "confirmed": false
     },
     {
@@ -235,5 +237,5 @@
       "confirmed": false
     }
   ],
-  "method_note": "Буфер 5/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
+  "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
 }
