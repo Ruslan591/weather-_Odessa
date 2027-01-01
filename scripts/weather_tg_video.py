@@ -146,7 +146,7 @@ def make_base():
     return img
 
 
-TG_NAME = "@odesa_meteo"
+TG_NAME = "t.me/odesa_meteo"
 END_TAIL = 2.8   # сек после озвучки: финальная карточка с именем канала
 
 
@@ -154,7 +154,7 @@ def end_card():
     img = make_base()
     d = ImageDraw.Draw(img)
     d.text((W // 2, H // 2 - 170), "Погода Одессы в Telegram", font=F(56, True), fill=(255, 255, 255), anchor="mm")
-    d.text((W // 2, H // 2), TG_NAME, font=F(104, True), fill=(255, 214, 120), anchor="mm")
+    d.text((W // 2, H // 2), TG_NAME, font=F(88, True), fill=(255, 214, 120), anchor="mm")
     d.text((W // 2, H // 2 + 160), "Подписывайтесь", font=F(48), fill=(120, 190, 255), anchor="mm")
     return img
 
@@ -2248,7 +2248,7 @@ def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
     put(1000, t_, 200, (255, 214, 120))
     for y, (lab, v, unit, col) in zip((1230, 1330), tiles[1:3]):
         put(y, "%s %s %s" % (lab.capitalize(), val(v), unit), 72, col)
-    put(1500, TG_NAME, 60, (120, 190, 255))
+    put(1500, "Telegram: " + TG_NAME, 60, (120, 190, 255))
     return img
 
 
