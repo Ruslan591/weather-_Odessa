@@ -150,6 +150,9 @@ TG_NAME = "t.me/odesa_meteo"
 END_TAIL = 2.8   # сек после озвучки: финальная карточка с именем канала
 
 
+END_CARD = True   # в TikTok-копии выключено: там в конце уже есть обложка
+
+
 def end_card():
     img = make_base()
     d = ImageDraw.Draw(img)
@@ -2184,7 +2187,8 @@ def declick_voice(path, log=print):
 
 def tiktok_layout():
     """Ужатая вёрстка для TikTok: справа у него столбец кнопок, снизу ник и хештеги."""
-    global TEXT_BOT, TX1, CHIP_W, CHIP_GAP
+    global TEXT_BOT, TX1, CHIP_W, CHIP_GAP, END_CARD
+    END_CARD = False
     TEXT_BOT, TX1, CHIP_W, CHIP_GAP = 1640, W - 180, 415, 16
 
 
@@ -2452,7 +2456,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
                 log("видео: слова абзаца %d не сопоставлены (%s)" % (i_, e))
         log("видео: подсветка по словам озвучки: абзацы %s" % (sorted(wtimes) or "нет"))
     music = pick_music(log)
-    tail = END_TAIL
+    tail = END_TAIL if END_CARD else 0.4
     card = end_card()
     vid_len = total + tail
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", voice]
@@ -2509,7 +2513,7 @@ def render_video(out, paras_display, paras_spoken, audio_files, data, log=print,
         win_rgb = win.convert("RGB")
         win_rgb = Image.composite(win_rgb, win_bg, fade)
         frame.paste(win_rgb, (0, TEXT_TOP))
-        if t > total + 0.2:
+        if END_CARD and t > total + 0.2:
             frame = Image.blend(frame, card, ease(min(1.0, (t - total - 0.2) / 0.5)))
         try:
             ff.stdin.write(frame.tobytes())
