@@ -1,5 +1,5 @@
 {
-  "timestamp": "2027-01-01T08:08:30Z",
+  "timestamp": "2027-01-01T08:12:23Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2027-01-01T07:45:00.000Z",
   "target_id": 0,
@@ -23,23 +23,6 @@
     "has_lightning": false
   },
   "local_candidates": [
-    {
-      "target_id": 0,
-      "area_km2": 113.4,
-      "distance_km": 142.2,
-      "bearing_deg": 57.0,
-      "compass": "СВ",
-      "elongation_aspect_ratio": 1.7,
-      "elongation_axis_deg": 132.0,
-      "elongation_axis_compass": "ЮВ-СЗ",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "плотная/высокая",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    },
     {
       "target_id": 3,
       "area_km2": 174.8,
@@ -109,7 +92,7 @@
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 0,
+  "local_suppressed_count": 1,
   "system_candidates": [
     {
       "target_id": 2,
@@ -150,16 +133,16 @@
         "timestamp": "2027-01-01T07:50:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2027-01-01T07:40:00.000Z"
+        "confirmed": false,
+        "timestamp": "2027-01-01T07:50:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": true,
         "timestamp": "2027-01-01T08:07:23Z"
       }
     },
-    "votes_confirmed": 2,
-    "votes_not_confirmed": 1,
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 2,
     "consensus": "disputed"
   },
   "phenomena": {
@@ -172,5 +155,5 @@
       "timestamp": "2027-01-01T08:08:03Z"
     }
   },
-  "verdict": "Цель в 142км СВ, безоблачно — каналы расходятся: geocolour_motion/cloud_phase_type подтверждают, ir_motion нет. Почти не движется. Отдельно: система синоптического масштаба (1077км²) в 161км ЮВ."
+  "verdict": "Цель в 142км СВ, безоблачно — каналы расходятся: cloud_phase_type подтверждают, ir_motion/geocolour_motion нет. Почти не движется. Отдельно: система синоптического масштаба (1077км²) в 161км ЮВ."
 }
