@@ -586,7 +586,13 @@ def manage(db, prov, market, sym, text, price, keys):
             no = []
             v = float(s.get("stop") or stop)
             if abs(v - stop) > stop * 1e-6:
-                if k * (v - stop) < 0: no.append("стоп %s: это дальше от цены, чем сейчас, увеличивать риск нельзя" % v)
+                edge = fill + k * be_buffer(market, sym, fill)
+                back = market == "crypto" and k * (v - stop) < 0 and k * (stop - edge) > 0 and bot_moved(db, sid)
+                if back:                                         # the model may undo the bot's move, down to break-even
+                    if k * (v - edge) < 0: note += " [Бот: дальше безубытка нельзя, стоп поставлен на %.6g вместо %.6g]" % (edge, v); v = edge
+                    if k * (px - v) < gap: no.append("стоп %s: слишком близко к цене %.6g" % (v, px))
+                    else: new_sl = v
+                elif k * (v - stop) < 0: no.append("стоп %s: это дальше от цены, чем сейчас, увеличивать риск нельзя" % v)
                 elif k * (px - v) <= 0: no.append("стоп %s: цена %.6g уже за этим уровнем, стоп сработал бы сразу" % (v, px))
                 elif k * (px - v) < gap: no.append("стоп %s: слишком близко к цене %.6g" % (v, px))
                 elif k * (px - fill) > 0 and k * (v - fill) < be_buffer(market, sym, fill) * 0.999: no.append("стоп %s: сделка в плюсе, переносим только выше входа с запасом (для продажи ниже)" % v)
@@ -606,6 +612,7 @@ def manage(db, prov, market, sym, text, price, keys):
                 if ok:
                     if market == "crypto": stop_moved(db, sid, stop)
                     upd(db, sid, stop=new_sl, take=new_tp); result = "updated"
+                    if k * (new_sl - stop) < 0: meta(db, "wide:%s" % sid, meta(db, "peak:%s" % sid))
                 else: result = "broker refused"
         db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, model, result, new_sl, new_tp, px, note))
         meta(db, "auto:%s" % sid, 0)
@@ -615,6 +622,7 @@ def manage(db, prov, market, sym, text, price, keys):
         log("manage error", prov, sym, str(e)[:200])
         code = re.search(r"HTTP(?: Error)? (\d{3})", str(e))
         note_card(db, sid, "no answer", "%s: %s" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), price)
+        if market == "crypto": take_over(db, prov, market, sym, sid, side, fill)
     finally:
         S.SYSTEM = keep
 
@@ -634,15 +642,43 @@ def meta(db, key, value=None):
     db.execute("insert or replace into meta values(?,?)", (key, str(value))); db.commit()
 
 
+def bot_moved(db, sid):
+    """Did the bot move the stop after the last answer of a model?"""
+    last = db.execute("select max(t) from manage where sid=? and model!='bot'", (sid,)).fetchone()[0] or 0
+    return db.execute("select count(*) from manage where sid=? and model='bot' and result='updated' and t>?", (sid, last)).fetchone()[0] > 0
+
+
+def take_over(db, prov, market, sym, sid, side, fill):
+    """Any failed call, planned reviews included: the bot guards the stop until a model answers."""
+    try:
+        k = 1 if side == "buy" else -1
+        meta(db, "auto:%s" % sid, 1)
+        px = quote(prov, market, sym, side)
+        peak = max(k * (px - fill), meta(db, "peak:%s" % sid)); meta(db, "peak:%s" % sid, peak)
+        guard(db, prov, market, sid, sym, k, fill, peak, px, fill * 1e-6)
+    except Exception as e:
+        log("take over error", prov, sym, str(e)[:200])
+
+
+def kept(k, fill, stop, stop0):
+    """Text for the card: what the stop holds now."""
+    held = k * (stop - fill)
+    if held <= 0: return "стоп %.6g, прибыль он пока не защищает" % stop
+    risk = abs(fill - (stop0 or stop))
+    return "стоп %.6g держит +%.2f%%%s" % (stop, held / fill * 100, " (%.2f R)" % (held / risk) if risk else "")
+
+
 def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
     """The model did not answer: the bot keeps LOCK of the peak profit with the stop. It only tightens, never closes."""
-    stop, take, deal = db.execute("select stop,take,deal_id from trades where sid=? and state='open'", (sid,)).fetchone()
+    stop, take, deal, stop0 = db.execute("select stop,take,deal_id,stop0 from trades where sid=? and state='open'", (sid,)).fetchone()
     gap = S.min_gap(sym, px) if market == "forex" else px * 0.002
     be = be_buffer(market, sym, fill)
     new = fill + k * max(be, LOCK * peak)
     if k * (px - new) < gap: new = px - k * gap             # the price is already close: as tight as allowed
-    if k * (new - fill) < be * 0.999 or k * (new - stop) <= step:
-        if step < fill * 1e-5: note_card(db, sid, "no room", "Модель не ответила, а переставить стоп в прибыль уже или ещё некуда", px)
+    wide = meta(db, "wide:%s" % sid)                        # a model moved the stop back: wait for a clearly higher peak
+    held_back = wide and peak < wide + 0.25 * abs(fill - (stop0 or stop))
+    if held_back or k * (new - fill) < be * 0.999 or k * (new - stop) <= step:
+        if step < fill * 1e-5: note_card(db, sid, "no room", "Модель не ответила, бот следит за сделкой: " + kept(k, fill, stop, stop0), px)
         return
     result = "updated"
     if market == "forex":
@@ -653,7 +689,7 @@ def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
         if market == "crypto": stop_moved(db, sid, stop)
         upd(db, sid, stop=new)
     db.execute("insert into manage values(?,?,?,?,?,?,?,?)", (int(time.time()), sid, "bot", result, new, take, px,
-               "Модель не ответила: бот сам подтянул стоп, чтобы сохранить часть прибыли"))
+               "Модель не ответила, бот подтянул стоп: " + kept(k, fill, new, stop0)))
     db.commit(); log("guard", prov, sym, result, new)
 
 
@@ -708,14 +744,16 @@ def fast_loop():
 
 def bot_note(db, prov, sym):
     """Tells the model what the bot did with the stop while the model did not answer."""
-    row = db.execute("select sid,stop,stop0 from trades where prov=? and sym=? and state='open'", (prov, sym)).fetchone()
+    row = db.execute("select sid,stop,stop0,market from trades where prov=? and sym=? and state='open'", (prov, sym)).fetchone()
     if not row: return ""
-    sid, stop, stop0 = row
+    sid, stop, stop0, market = row
     last = db.execute("select max(t) from manage where sid=? and model!='bot'", (sid,)).fetchone()[0] or 0
     n, t = db.execute("select count(*),max(t) from manage where sid=? and model='bot' and result='updated' and t>?", (sid, last)).fetchone()
     if not n: return ""
     return ("\nNOTE: you did not answer when you were called, so the bot itself moved your stop to keep part of the profit "
-            "(%d times, last at %s UTC). The stop is now %.6g, at first it was %.6g. You decide from here." % (n, time.strftime("%H:%M", time.gmtime(t)), stop, stop0 or stop))
+            "(%d times, last at %s UTC). The stop is now %.6g, at first it was %.6g. You decide from here." % (n, time.strftime("%H:%M", time.gmtime(t)), stop, stop0 or stop)
+            + (" This once you may also move the stop back, further from the price, if your analysis calls for it (for example beyond a candle "
+               "low or high), but not past break-even: entry plus 0.25% for a buy, minus 0.25% for a sell." if market == "crypto" else ""))
 
 
 def start_move(prov, market, sym, fill, risk):
@@ -856,7 +894,7 @@ def watch(db):
             finally:
                 CUR[0] = cur
                 meta(db, "auto:%s" % sid, 0 if answered else 1)
-                if not answered: guard(db, prov, market, sid, sym, k, fill, peak, quote(prov, market, sym, side), fill * 1e-6)
+                if not answered and not (market == "crypto" and answered is None): guard(db, prov, market, sid, sym, k, fill, peak, quote(prov, market, sym, side), fill * 1e-6)
             sync(db)
         except Exception as e:
             log("watch error", prov, sym, str(e)[:200])
