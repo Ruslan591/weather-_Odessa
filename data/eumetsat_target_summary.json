@@ -1,12 +1,17 @@
 {
-  "timestamp": "2027-01-01T03:54:06Z",
-  "status": "ok",
+  "timestamp": "2027-01-01T03:57:41Z",
+  "status": "suppressed_known_false_positive",
   "cloud_forecast_timestamp": "2027-01-01T03:15:00.000Z",
-  "target_id": 4,
-  "target_area_km2": 117.4,
-  "target_distance_km": 203.0,
-  "target_bearing_deg": 237.0,
-  "target_compass": "ЮЗ",
+  "suppressed_target": {
+    "signature": "-85_-170",
+    "area_km2": 113.4,
+    "distance_km": 189.6,
+    "bearing_deg": 207.0,
+    "compass": "ЮЗ",
+    "not_confirmed_streak": 4,
+    "total_not_confirmed": 4,
+    "excluded_since": "2027-01-01T03:38:15Z"
+  },
   "system": {
     "target_id": 0,
     "area_km2": 491.0,
@@ -46,12 +51,13 @@
     }
   ],
   "system_suppressed_count": 2,
+  "verdict": "Известный шумовой объект в 190км ЮЗ (~113км²) — подавлено (не подтверждался 4 раз подряд). Отдельно: система синоптического масштаба (491км²) в 98км ЮЗ (вытянута В-З (90°), похоже на фронт).",
   "frontal_tracks": [
     {
       "track_id": 5007,
       "first_seen": "2027-01-01T02:15:00.000Z",
       "last_seen": "2027-01-01T03:15:00.000Z",
-      "points_count": 3,
+      "points_count": 5,
       "age_minutes": 60.0,
       "distance_from_odessa_km": 164.5,
       "dx_km": -129.93,
@@ -98,48 +104,27 @@
       "current_target_id": 2,
       "has_precip": false,
       "has_lightning": false,
-      "ahead_obs": null,
+      "ahead_obs": {
+        "obs_time": "2027-01-01T03:00:00Z",
+        "raw": "33829,2027,01,01,03,00,AAXX 01031 33829 42997 81406 10078 20051 30090 40140 57019 8807/ 333 55043 91112 555 20070 7000/=",
+        "temp": 7.8,
+        "station_pressure": 1009.0,
+        "sea_pressure": 1014.0,
+        "pressure_tendency_code": "7",
+        "pressure_tendency_value": -1.9,
+        "total_cloud_okta": 8,
+        "wind_dir_deg": 140,
+        "wind_speed_ms": 6,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": null,
+        "present_weather_label": null,
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
       "behind_obs": null,
       "front_type": null,
       "front_type_confidence": null
     }
-  ],
-  "also_suppressed_nearby": {
-    "signature": "-85_-170",
-    "area_km2": 113.4
-  },
-  "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.0
-  },
-  "existence": {
-    "modules": {
-      "ir_motion": {
-        "confirmed": false,
-        "timestamp": "2027-01-01T03:20:00.000Z"
-      },
-      "geocolour_motion": {
-        "confirmed": false,
-        "timestamp": "2027-01-01T03:30:00.000Z"
-      },
-      "cloud_phase_type": {
-        "confirmed": false,
-        "timestamp": "2027-01-01T03:37:41Z"
-      }
-    },
-    "votes_confirmed": 0,
-    "votes_not_confirmed": 3,
-    "consensus": "not_confirmed"
-  },
-  "phenomena": {
-    "precip_forecast": {
-      "confirmed": false,
-      "timestamp": "2027-01-01T03:37:55Z"
-    },
-    "lightning_forecast": {
-      "confirmed": false,
-      "timestamp": "2027-01-01T03:47:06Z"
-    }
-  },
-  "verdict": "CLM отметил цель в 203км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (491км²) в 98км ЮЗ (вытянута В-З (90°), похоже на фронт)."
+  ]
 }
