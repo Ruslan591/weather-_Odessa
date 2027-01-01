@@ -318,7 +318,7 @@ def memo(db, prov, market, sym):
             ev.append((mt, "you %s the %s at price %s. %s" % ("closed" if result == "closed" else "cancelled", side, price, str(note)[:250])))
         if not by_model and t_out and t_out >= since:
             if state == "closed": ev.append((t_out, "the %s was closed by stop or take, result %+.2f USD" % (side, pnl or 0)))
-            elif state == "canceled": ev.append((t_out, "the %s order expired unfilled" % side))
+            elif state == "canceled": ev.append((t_out, "the bot cancelled your %s order by your price levels or because the take was reached without a fill" % side if str(err).startswith("бот снял") else "the %s order expired unfilled" % side))
         if state == "open" and cancel: ev.append((now, "cancel condition you named for the open trade: %s" % cancel))
     if not ev: return told
     return told + "\nYour own earlier decisions on %s (for information):\n%s" % (sym, "\n".join(
@@ -462,7 +462,7 @@ def order_story(db, sid):
     if gone: after += "; before that price went to the take level without you"
     return ("%s %s %s %s entry %s stop %s take %s, price when placed %s, removed after %.0f h (%s)\nYour approach: %s. %s\n"
             "Closest to entry while waiting: %.2f%% short. Afterwards: %s.") % (
-        market, sym, side, typ, entry, stop, take, price, (t_out - t) / 3600, "cancelled by you" if err else "expired", how, why, miss, after)
+        market, sym, side, typ, entry, stop, take, price, (t_out - t) / 3600, "cancelled by the bot (price levels or take reached without a fill)" if str(err).startswith("бот снял") else "cancelled by you" if err else "expired", how, why, miss, after)
 
 
 def review_unfilled(db, keys, size=10):
@@ -470,7 +470,7 @@ def review_unfilled(db, keys, size=10):
         key = book(prov, market, True)
         ver, upto, old = lessons(db, key)
         ids = [r[0] for r in db.execute("""select sid from trades where prov=? and market=? and state='canceled' and typ!='market' and fill is null
-            and t_out is not null and t_out<=? and (err='модель сняла заявку' or (err is null and t_out>=expire-60))
+            and t_out is not null and t_out<=? and (err='модель сняла заявку' or err like 'бот снял%' or (err is null and t_out>=expire-60))
             order by t_out, sid""", (prov, market, int(time.time()) - AFTER))]
         if len(ids) < upto + size: continue
         keep = S.SYSTEM
@@ -860,6 +860,73 @@ def near_orders(db, keys=None):
             log("entry check error", prov, sym, str(e)[:200])
 
 
+_CXT = [0.0]
+TF = {"touch": ("1m", 60), "1h": ("1h", 3600), "4h": ("4h", 14400)}
+
+
+def levels(db, sid):
+    """Numeric cancel levels of an order: the latest from an order review, else from the signal itself."""
+    r = db.execute("select v from meta where k=?", ("cx:%s" % sid,)).fetchone()
+    price = None
+    try:
+        if r: items = json.loads(r[0])
+        else:
+            raw, price = db.execute("select raw,price from signals where id=?", (sid,)).fetchone()
+            items = json.loads(re.search(r"\{.*\}", raw, re.S).group(0)).get("cancel_levels")
+    except Exception:
+        return []
+    out = []
+    for x in (items if isinstance(items, list) else [])[:4]:
+        try:
+            ref, side, lvl, on = x["ref"], x["side"], float(x["price"]), x.get("on", "touch")
+            if ref not in ("pair", "btc") or side not in ("above", "below") or on not in TF or lvl <= 0: continue
+            if ref == "pair" and price and (price >= lvl if side == "above" else price <= lvl): continue   # true already when placed
+            out.append((ref, side, lvl, on))
+        except Exception:
+            continue
+    return out
+
+
+def candles(sym, on, since):
+    tf, sec = TF[on]
+    return S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&startTime=%d&limit=1000" % (sym, tf, since * 1000))
+
+
+def cancel_rules(db):
+    """Once a minute: pending crypto orders are removed by the levels the model named, or when the take was reached without a fill."""
+    if time.time() - _CXT[0] < 60: return
+    _CXT[0] = time.time()
+    if not db.execute("select 1 from trades where market='crypto' and state='pending'").fetchone(): return
+    sync_paper(db); db.commit()              # a fill always comes first
+    for sid, sym, side, typ, take, placed, seen in db.execute(
+            "select sid,sym,side,typ,take,t,seen from trades where market='crypto' and state='pending' and typ!='market'").fetchall():
+        try:
+            why = None
+            first = (placed // 60 + 1) * 60
+            rules = levels(db, sid)
+            if typ == "limit" and take: rules.append(("take", "above" if side == "buy" else "below", take, "touch"))
+            for ref, way, lvl, on in rules:
+                src = "BTC" if ref == "btc" else sym
+                sec = TF[on][1]
+                start = max(first, int(time.time()) - 60000) if on == "touch" else placed // sec * sec
+                for row in candles(src, on, start):
+                    ts = row[0] // 1000
+                    if ts + sec > time.time() or (on == "touch" and ts > (seen or 0)): break
+                    val = float(row[4]) if on != "touch" else float(row[2] if way == "above" else row[3])
+                    if val >= lvl if way == "above" else val <= lvl:
+                        what = "цена дошла до цели %.6g без входа" % lvl if ref == "take" else "%s %s %.6g (%s)" % (
+                            src, "выше" if way == "above" else "ниже", lvl, "касание" if on == "touch" else "закрытие " + on)
+                        why = what
+                        break
+                if why: break
+            if why:
+                upd(db, sid, state="canceled", err="бот снял: " + why, t_out=int(time.time()))
+                note_card(db, sid, "bot canceled", why)
+                log("bot cancel", sym, sid, why)
+        except Exception as e:
+            log("cancel rules error", sym, str(e)[:200])
+
+
 def watch(db):
     if time.time() - _WATCHED[0] < 10: return
     _WATCHED[0] = time.time()
@@ -902,12 +969,15 @@ def watch(db):
             sync(db)
         except Exception as e:
             log("watch error", prov, sym, str(e)[:200])
+    cancel_rules(db)
     near_orders(db, keys)
 
 
 ORDERS = """You review your own PENDING order (not filled yet) with full freedom of method. Decide: keep it or cancel it.
 The order cannot be changed. Reply with ONE JSON object only:
-{"action":"keep"|"cancel","reason":"1-2 sentences in Russian"}"""
+{"action":"keep"|"cancel","reason":"1-2 sentences in Russian"}
+For a crypto order you may add "cancel_levels" to set or replace the price levels the bot follows itself:
+[{"ref":"pair"|"btc","side":"above"|"below","price":number,"on":"touch"|"1h"|"4h"}] ("1h"/"4h" mean a candle close; any one cancels)."""
 
 
 def apply_order(db, row, s, model, price, price_of):
@@ -917,6 +987,8 @@ def apply_order(db, row, s, model, price, price_of):
     def drop():
         if market != "forex": return True
         return call("DELETE", "/api/v1/accounts/%s/orders/%s" % (ACCS[prov], oid))[0] == 200
+    if market == "crypto" and s.get("cancel_levels"):
+        db.execute("insert or replace into meta values(?,?)", ("cx:%s" % sid, json.dumps(s["cancel_levels"])))
     if act == "cancel":
         if drop():
             result = "canceled"; upd(db, sid, state="canceled", err="модель сняла заявку", t_out=now)
@@ -949,6 +1021,7 @@ def review_orders(db, market, keys, price_of):
             side, typ, entry, stop, take, max(expire - time.time(), 0) / 3600, how, why, cancel or "none")
         due.append((r[:11], sym, price, text + memo(db, prov, market, sym) + "\n" + tail))
     keep = S.SYSTEM
+    began = int(time.time())
     try:
         for prov in provs(market):
             mine = [d for d in due if d[0][1] == prov]
@@ -971,6 +1044,10 @@ def review_orders(db, market, keys, price_of):
                         time.sleep(30)
             except Exception as ex:
                 log("order review error", prov, str(ex)[:200])
+            for d in mine:                       # every order without an answer gets a line in its card
+                sid = d[0][0]
+                if not db.execute("select 1 from manage where sid=? and t>=? and model!='bot'", (sid, began)).fetchone():
+                    note_card(db, sid, "no answer", "%s: на разборе заявок ответа нет. Заявка оставлена, бот следит за уровнями отмены" % prov, d[2])
     finally:
         S.SYSTEM = keep
 
