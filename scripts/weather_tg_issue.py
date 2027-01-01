@@ -10,6 +10,7 @@
 Прогноз только по Ансамблю (в тексте слово «Ансамбль» не пишем).
 Состояние выпусков (для сравнения «обещали / вышло»): /opt/weather-tg/issue_state.json
 """
+import math
 import json
 import os
 import random
@@ -18,7 +19,7 @@ import statistics
 import sys
 import time
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import weather_tg_channel as ch  # noqa: E402
@@ -827,6 +828,63 @@ def validate(art, facts, pro, parts):
     return probs
 
 
+_MONTHS_GEN = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
+_LAT = 46.48   # Одесса
+SUN_NOTICE_DAYS = 7   # за сколько дней предупреждать о солнцестоянии и равноденствии
+
+
+def _sun_lon(d):
+    """Эклиптическая долгота Солнца (градусы) и склонение (радианы) на полдень UTC даты d; точности хватает для дней и минут."""
+    n = (d - date(2000, 1, 1)).days
+    g = math.radians((357.529 + 0.98560028 * n) % 360)
+    lon = (280.459 + 0.98564736 * n + 1.915 * math.sin(g) + 0.020 * math.sin(2 * g)) % 360
+    return lon, math.asin(math.sin(math.radians(23.439)) * math.sin(math.radians(lon)))
+
+
+def day_length(d):
+    """Долгота дня в Одессе, минуты (от восхода до заката с рефракцией)."""
+    dec, lat = _sun_lon(d)[1], math.radians(_LAT)
+    c = (math.sin(math.radians(-0.833)) - math.sin(lat) * math.sin(dec)) / (math.cos(lat) * math.cos(dec))
+    return math.degrees(math.acos(max(-1.0, min(1.0, c)))) * 8.0
+
+
+def sun_event(d):
+    """Ближайшее солнцестояние или равноденствие не дальше SUN_NOTICE_DAYS дней от d: (дата по Киеву, четверть 0..3) или None."""
+    n0 = (d - date(2000, 1, 1)).days
+    for k in range(SUN_NOTICE_DAYS + 1):
+        # долгота на киевские полночь начала и конца суток d+k: переход через 0/90/180/270 внутри суток
+        a, b = [(280.459 + 0.98564736 * n + 1.915 * math.sin(math.radians(357.529 + 0.98560028 * n))
+                 + 0.020 * math.sin(2 * math.radians(357.529 + 0.98560028 * n))) % 360 for n in (n0 + k - 0.5 - 2 / 24, n0 + k + 0.5 - 2 / 24)]
+        if int(a // 90) != int(b // 90):
+            return d + timedelta(days=k), int(b // 90) % 4
+    return None
+
+
+def sun_trend(d, kind=""):
+    """Растёт или убывает световой день; перед солнцестоянием и равноденствием заранее называет дату и что изменится."""
+    d = d.date() if hasattr(d, "date") else d
+    f = lambda x: "%d %s" % (x.day, _MONTHS_GEN[x.month - 1])
+    mins = int(round(day_length(d) - day_length(d - timedelta(days=7))))
+    m = abs(mins)
+    word = "минуту" if m % 10 == 1 and m % 100 != 11 else "минуты" if m % 10 in (2, 3, 4) and m % 100 not in (12, 13, 14) else "минут"
+    up = day_length(d + timedelta(days=1)) > day_length(d)
+    if m >= 2:
+        s = "Световой день %s: за неделю на %d %s." % ("прибавляется" if mins > 0 else "убывает", m, word)
+    else:
+        s = "Световой день почти не меняется, но понемногу %s." % ("прибавляется" if up else "убывает")
+    ev = sun_event(d)
+    if not ev:
+        return s
+    when, q = ev
+    head = ("Завтра" if kind == "evening" else "Сегодня") if when == d else f(when)
+    if q in (1, 3):   # солнцестояния: изменения идут в обратную сторону со следующего дня
+        name, peak, back = ("летнее", "самый длинный день", "убывать") if q == 1 else ("зимнее", "самый короткий день", "прибавляться")
+        before = "" if when == d else "Световой день %s до этой даты. " % ("растёт" if q == 1 else "убывает")
+        return before + "%s %s солнцестояние, %s в году. С %s день начнёт %s." % (head, name, peak, f(when + timedelta(days=1)), back)
+    name, tail = ("весеннее", "день будет всё заметнее длиннее ночи") if q == 0 else ("осеннее", "ночь будет всё заметнее длиннее дня")
+    return s + " %s %s равноденствие: дальше %s." % (head, name, tail)
+
+
 def daylight_line(kind, dawn, rise, sset, dusk, cm, ce):
     """Световой день по-человечески (решение пользователя 08.12): восход и закат, когда начнёт светать (начало гражданских сумерек),
     до какого времени продлились бы вечерние сумерки при ясном небе, и «стемнеет раньше», если небо в облаках. cm, ce: облачность, %, утром и вечером."""
@@ -843,6 +901,10 @@ def daylight_line(kind, dawn, rise, sset, dusk, cm, ce):
         s2 = "Закат в %s, при ясном небе сумерки продлились бы до %s. Но небо облачное, поэтому стемнеет раньше." % (f(sset), f(dusk))
     else:
         s2 = "Закат в %s, сумерки продлятся до %s." % (f(sset), f(dusk))
+    try:
+        s2 += " " + sun_trend(rise, kind)
+    except Exception as e:
+        ch.log("световой день: ход не посчитан: %s" % str(e)[:80])
     return s1 + " " + s2
 
 

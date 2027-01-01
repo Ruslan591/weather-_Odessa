@@ -342,7 +342,7 @@ def build_afternoon(hours, now, state, log, use_ai, obs_st=None):
     except Exception as e:
         log("review: море недоступно (%s)" % type(e).__name__)
     facts = fact + "\n" + outl.facts_text(segs, sea_line)
-    title = "🌆 <b>Вечер и ночь: что ожидать</b>"
+    title = "🌆 <b>Вечер и ночь</b>"
     res = None
     if use_ai:
         ai.budget(150)
