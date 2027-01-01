@@ -860,6 +860,21 @@ def sun_event(d):
     return None
 
 
+def noticeable_from(solstice):
+    """С какой даты после солнцестояния долгота дня изменится хотя бы на минуту (до этого цифры почти те же)."""
+    base = day_length(solstice)
+    return next(solstice + timedelta(days=k) for k in range(1, 30) if abs(day_length(solstice + timedelta(days=k)) - base) >= 1.0)
+
+
+def _last_solstice(d):
+    """Солнцестояние за последние две недели до d: (дата, прибавляется ли после него) или None."""
+    for k in range(1, 15):
+        ev = sun_event(d - timedelta(days=k))
+        if ev and ev[0] == d - timedelta(days=k) and ev[1] in (1, 3):
+            return ev[0], ev[1] == 3
+    return None
+
+
 def sun_trend(d, kind=""):
     """Растёт или убывает световой день; перед солнцестоянием и равноденствием заранее называет дату и что изменится."""
     d = d.date() if hasattr(d, "date") else d
@@ -872,6 +887,9 @@ def sun_trend(d, kind=""):
         s = "Световой день %s: за неделю на %d %s." % ("прибавляется" if mins > 0 else "убывает", m, word)
     else:
         s = "Световой день почти не меняется, но понемногу %s." % ("прибавляется" if up else "убывает")
+    last = _last_solstice(d)
+    if last and d < noticeable_from(last[0]):   # «полка» после солнцестояния
+        s = "Долгота дня пока почти не меняется, заметно %s день начнёт с %s." % ("прибавляться" if last[1] else "убывать", f(noticeable_from(last[0])))
     ev = sun_event(d)
     if not ev:
         return s
@@ -880,7 +898,7 @@ def sun_trend(d, kind=""):
     if q in (1, 3):   # солнцестояния: изменения идут в обратную сторону со следующего дня
         name, peak, back = ("летнее", "самый длинный день", "убывать") if q == 1 else ("зимнее", "самый короткий день", "прибавляться")
         before = "" if when == d else "Световой день %s до этой даты. " % ("растёт" if q == 1 else "убывает")
-        return before + "%s %s солнцестояние, %s в году. С %s день начнёт %s." % (head, name, peak, f(when + timedelta(days=1)), back)
+        return before + "%s %s солнцестояние, %s в году. Несколько дней после этого долгота дня почти не меняется, заметно %s день начнёт с %s." % (head, name, peak, back, f(noticeable_from(when)))
     name, tail = ("весеннее", "день будет всё заметнее длиннее ночи") if q == 0 else ("осеннее", "ночь будет всё заметнее длиннее дня")
     return s + " %s %s равноденствие: дальше %s." % (head, name, tail)
 
