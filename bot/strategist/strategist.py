@@ -34,6 +34,10 @@ Reply with ONE JSON object only:
 "take":number,"ttl_hours":number,"cancel_if":"text","approach":"short name","reason":"1-3 sentences"}
 For action none give only action, approach, reason and recheck_hours: a number from 4 to 48, after how many hours this
 symbol is worth looking at again (4 if a trade may appear soon, larger if it is flat or far from any setup).
+Crypto limit and stop orders only: also turn your cancel condition into numbers, the field "cancel_levels": a list of
+{"ref":"pair"|"btc","side":"above"|"below","price":number,"on":"touch"|"1h"|"4h"} ("1h"/"4h" mean a candle close). The order is
+cancelled when ANY of them happens. The bot follows these levels itself, also when you cannot be reached; cancel_if is only read by people.
+The bot also cancels a limit order when the price reaches its take without filling it.
 Write approach, reason and cancel_if in Russian. Keys and the values of action, side, order_type stay in English."""
 
 
