@@ -1,7 +1,7 @@
 {
-  "timestamp": "2027-01-01T15:50:00.000Z",
-  "buffer_size": 4,
-  "buffer_span_minutes": 30,
+  "timestamp": "2027-01-01T16:00:00.000Z",
+  "buffer_size": 6,
+  "buffer_span_minutes": 50,
   "observed_area": {
     "center_lat": 46.4406,
     "center_lon": 30.7703,
@@ -12,54 +12,58 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 86.1,
+  "speed_kmh": 81.0,
   "direction_compass": "СВ",
-  "bearing_deg": 55.9,
-  "frame_pairs_used": 3,
-  "acceleration_kmh": 5.1,
-  "turning_deg": -1.4,
-  "acceleration_verdict": "ускоряется",
+  "bearing_deg": 56.6,
+  "frame_pairs_used": 5,
+  "acceleration_kmh": -15.3,
+  "turning_deg": 2.3,
+  "acceleration_verdict": "замедляется",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 47.4,
-      "bearing_deg": 54.0,
+      "distance_km": 31.4,
+      "bearing_deg": 60.0,
       "compass": "СВ"
     },
     "60min": {
-      "distance_km": 99.9,
-      "bearing_deg": 53.0,
+      "distance_km": 53.8,
+      "bearing_deg": 63.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 220.9,
-      "bearing_deg": 51.0,
-      "compass": "СВ"
+      "distance_km": 72.9,
+      "bearing_deg": 72.0,
+      "compass": "В"
     }
   },
   "area_fraction_over_time": [
-    0.347,
-    0.261,
-    0.212,
-    0.151
+    0.319,
+    0.215,
+    0.169,
+    0.136,
+    0.082,
+    0.1
   ],
-  "area_trend_delta": -0.196,
+  "area_trend_delta": -0.219,
   "area_trend_verdict": "сокращается",
   "mean_brightness_over_time": [
+    112.5,
     107.5,
     103.3,
-    101.2,
-    99.7
+    101.3,
+    99.7,
+    98.5
   ],
-  "brightness_trend_delta": -7.8,
+  "brightness_trend_delta": -14.0,
   "station_state": "clear",
   "station_area_fraction": 0.0,
-  "cloud_mass_distance_km": 121.2,
-  "cloud_mass_bearing_deg": 194.0,
-  "cloud_mass_compass": "Ю",
-  "cloud_mass_area_km2": 1564,
+  "cloud_mass_distance_km": 105.1,
+  "cloud_mass_bearing_deg": 326.0,
+  "cloud_mass_compass": "СЗ",
+  "cloud_mass_area_km2": 1932,
   "cloud_mass_contrast_sigma": 1.37,
-  "temperature_trend_verdict": "без существенных изменений",
+  "temperature_trend_verdict": "потепление верхней границы (возможно ослабление конвекции)",
   "target_confirmation": {
     "confirmed": null,
     "reason": "среди кандидатов нет локальных масс (только системы синоптического масштаба)"
@@ -68,10 +72,10 @@
     {
       "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": 0.02,
+      "roi_contrast_sigma": 0.01,
       "confirmed": false
     }
   ],
   "local_analysis_all": [],
-  "method_note": "Буфер 4/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
+  "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
 }
