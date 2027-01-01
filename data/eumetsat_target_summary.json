@@ -1,5 +1,5 @@
 {
-  "timestamp": "2027-01-01T09:32:36Z",
+  "timestamp": "2027-01-01T09:42:44Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2027-01-01T08:30:00.000Z",
   "target_id": 0,
@@ -38,7 +38,7 @@
       "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
-      "ir_confirmed": true,
+      "ir_confirmed": false,
       "geocolour_confirmed": true
     }
   ],
@@ -53,21 +53,21 @@
   "existence": {
     "modules": {
       "ir_motion": {
-        "confirmed": true,
-        "timestamp": "2027-01-01T09:10:00.000Z"
+        "confirmed": false,
+        "timestamp": "2027-01-01T09:20:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
-        "timestamp": "2027-01-01T09:00:00.000Z"
+        "timestamp": "2027-01-01T09:20:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": true,
         "timestamp": "2027-01-01T09:27:17Z"
       }
     },
-    "votes_confirmed": 3,
-    "votes_not_confirmed": 0,
-    "consensus": "confirmed"
+    "votes_confirmed": 2,
+    "votes_not_confirmed": 1,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -79,5 +79,5 @@
       "timestamp": "2027-01-01T09:28:05Z"
     }
   },
-  "verdict": "Облачная масса (133км², средняя водяная) в 150км СВ подтверждена всеми доступными каналами. Отдельно: система синоптического масштаба (1422км²) в 161км ЮВ."
+  "verdict": "Цель в 150км СВ, средняя водяная — каналы расходятся: geocolour_motion/cloud_phase_type подтверждают, ir_motion нет. Отдельно: система синоптического масштаба (1422км²) в 161км ЮВ."
 }
