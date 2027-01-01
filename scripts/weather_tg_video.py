@@ -2207,11 +2207,41 @@ def spawn_tiktok(shown, spoken, data, mp3, durs, title, log=print, kind="", draf
 COVER_SEC = 1.0   # обложка TikTok: беззвучный кадр после конца ролика
 
 
-def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
-    """Кадр-обложка: всё крупно и внутри центра 3:4 (y 240..1680), низ свободен под счётчик просмотров."""
+_MON_RU = ("января февраля марта апреля мая июня июля августа сентября октября ноября декабря").split()
+_MON_ANY = "(?:%s|січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)" % "|".join(_MON_RU)
+
+
+def cover_sets(data):
+    """Наборы часов, о которых ролик. В выпуске 16:00 первый набор это факт дня, прогноз лежит в alts."""
+    alts = list(data.get("alts") or [])
+    if data.get("past"):
+        return alts if alts and data.get("label") == REVIEW_LABELS.get("afternoon") else [data]
+    return [data] + alts
+
+
+def cover_dates(data):
+    """Числа, на которые ролик: «1 января», «1–3 января», «30 декабря – 2 января»."""
+    ds = sorted(h.date() for x in cover_sets(data) for h in x.get("hours") or [])
+    if not ds:
+        return ""
+    a, b = ds[0], ds[-1]
+    if a == b:
+        return "%d %s" % (a.day, _MON_RU[a.month - 1])
+    if a.month == b.month:
+        return "%d–%d %s" % (a.day, b.day, _MON_RU[a.month - 1])
+    return "%d %s – %d %s" % (a.day, _MON_RU[a.month - 1], b.day, _MON_RU[b.month - 1])
+
+
+def cover_card(data, label="ПОГОДА В ОДЕССЕ", now=None):
+    """Кадр-обложка: время выпуска, числа прогноза, диапазон температуры, опасная погода крупно и цветом.
+    Всё внутри центра 3:4 (y 240..1680), низ свободен под счётчик просмотров."""
+    import zoneinfo
     img = make_base().convert("RGB")
     d = ImageDraw.Draw(img)
     tiles = data["tiles"]
+    sets = cover_sets(data)
+    now = now or datetime.now(zoneinfo.ZoneInfo("Europe/Kyiv"))
+    ORANGE, RED, ICE = (255, 150, 40), (255, 75, 75), (150, 215, 255)
 
     def fit(s, size, maxw=960):
         while size > 30 and d.textlength(s, font=F(size, True)) > maxw:
@@ -2221,21 +2251,18 @@ def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
     def put(y, s, size, col):
         d.text((W // 2, y), s, font=fit(s, size), fill=col, anchor="mm")
 
-    def val(v):
-        return v if isinstance(v, str) else fnum(v, 0 if abs(v) >= 10 or v == int(v) else 1)
-
-    def temp(v):
-        return v if isinstance(v, str) else ftemp(v)
-
-    put(330, label, 56, (120, 190, 255))
+    put(285, label, 56, (120, 190, 255))
+    put(360, "Выпуск %d %s, %02d:%02d" % (now.day, _MON_RU[now.month - 1], now.hour, now.minute), 42, (170, 185, 210))
+    dates = cover_dates(data)
     head = " ".join(data["headline_lines"])
-    if not re.search(r"\d\s*(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)", head):   # дата уже в заголовке
-        put(420, data["date"], 56, (255, 255, 255))
-    for size in (84, 72, 60, 50):
+    head = re.sub(r",?\s*(?:на\s+)?\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+%s(?=\s*(?::|$))" % _MON_ANY, "", head).strip()
+    if dates and not re.search(r"\d\s*" + _MON_ANY, head):
+        put(470, uk.L(dates).upper(), 104, (255, 255, 255))
+    for size in (76, 66, 56, 48):
         lines, cur = [], ""
         for w in head.split():
             t = (cur + " " + w).strip()
-            if cur and d.textlength(t, font=F(size, True)) > 960:
+            if cur and d.textlength(t, font=F(size, True)) > 940:
                 lines.append(cur)
                 cur = w
             else:
@@ -2244,15 +2271,55 @@ def cover_card(data, label="ПОГОДА В ОДЕССЕ"):
         if len(lines) <= 3:
             break
     for i, ln in enumerate(lines[:3]):
-        put(560 + i * 100, ln, size, (255, 255, 255))
-    low = tiles[3] if tiles[3][0].startswith("МИН") else None
-    t_ = temp(tiles[0][1]) + "°"
-    if low:
-        t_ = temp(low[1]).rstrip("°") + "…" + t_
-    put(1000, t_, 200, (255, 214, 120))
-    for y, (lab, v, unit, col) in zip((1230, 1330), tiles[1:3]):
-        put(y, "%s %s %s" % (lab.capitalize(), val(v), unit), 72, col)
-    put(1500, "Telegram: " + TG_NAME, 60, (120, 190, 255))
+        put(600 + i * 92, ln, size, (220, 230, 245))
+
+    # числа: по всем наборам прогноза; у обзоров «по дням» минимум лежит в tmin_all, у итогов дня тоже
+    T = [t for x in sets for t in x.get("T") or []]
+    G = [g for x in sets for g in x.get("G") or []]
+    R = [r for x in sets for r in x.get("R") or []]
+    hi, lo = max(T), min(T)
+    gust, rain = tiles[1][1], tiles[2][1]
+    rain_label = tiles[2][0]
+    if data.get("past") and sets[0] is data:   # итоги дня: факты из плиток
+        if not isinstance(tiles[0][1], str):
+            hi = tiles[0][1]
+        lo = data.get("tmin_all", lo)
+    elif data.get("per"):   # по дням: точка это максимум дня, минимум отдельно
+        lo = data.get("tmin_all", lo)
+    else:
+        gust, rain = round(max(G)), round(sum(R), 1)
+        rain_label = "ОСАДКИ"
+        if rain < 0.5:
+            rain = "нет"
+    a_, b_ = ftemp(lo), ftemp(hi)
+    t_col = RED if hi >= 35 or lo <= -10 else ORANGE if hi >= 30 else ICE if lo <= 0 else (255, 214, 120)
+    put(990, (b_ if a_ == b_ else a_ + "…" + b_) + "°", 210, t_col)
+
+    def val(v):
+        return v if isinstance(v, str) else fnum(v, 0 if abs(v) >= 10 or v == int(v) else 1)
+
+    def row(y, text, level, col):
+        if level:
+            put(y, text, 108, RED if level > 1 else ORANGE)
+        else:
+            put(y, text, 68, col)
+
+    row(1205, "Порывы до %s м/с" % val(gust), 2 if gust >= 20 else 1 if gust >= 15 else 0, C_WIND)
+    wet = 0 if isinstance(rain, str) else 2 if rain >= 15 else 1 if rain >= 5 else 0
+    row(1330, "%s %s %s" % (rain_label.capitalize(), val(rain), "" if isinstance(rain, str) else "мм"), wet, C_RAIN)
+
+    # прочие опасности (по часам прогноза): снег, гололёд, мороз, жара
+    flags = []
+    hours_tr = [(t, r) for x in sets for t, r in zip(x.get("T") or [], x.get("R") or [])]
+    if any(r >= 0.1 and t <= 1 for t, r in hours_tr):
+        flags.append(("Снег или гололёд", RED))
+    if lo <= 0:
+        flags.append(("Мороз", ICE))
+    if hi >= 30:
+        flags.append(("Сильная жара" if hi >= 35 else "Жара", RED if hi >= 35 else ORANGE))
+    if flags:
+        put(1445, " · ".join(f for f, _ in flags[:2]), 84, flags[0][1])
+    put(1570, "Telegram: " + TG_NAME, 56, (120, 190, 255))
     return img
 
 
@@ -2287,6 +2354,17 @@ def tiktok_once(now=None):
         return p, o["kind"], t.strftime("%Y-%m-%d") == o["date"] and t.hour in o["hours"]
     except Exception:
         return p, None, False
+
+
+def cover_title(title, data):
+    """Текст поста: если в заголовке нет чисел прогноза, добавляем их."""
+    try:
+        dates = cover_dates(data)
+        if dates and not re.search(r"\d\s*" + _MON_ANY, title):
+            return "%s, %s" % (title, dates)
+    except Exception:
+        pass
+    return title
 
 
 def tiktok_job(path):
@@ -2324,7 +2402,7 @@ def tiktok_job(path):
         if draft or job.get("publish") or (env.get("BUFFER_AUTO", "").lower() == "true" and job.get("kind") in kinds):   # отправка через Buffer
             try:
                 import weather_tg_buffer as buf
-                pid = buf.publish(env, out, buf.caption(t_, job.get("kind", "")), draft=draft, cover_ms=cover_ms)
+                pid = buf.publish(env, out, buf.caption(cover_title(t_, job["data"]), job.get("kind", "")), draft=draft, cover_ms=cover_ms)
                 ch.log("Buffer: %s %s (%s)" % ("черновик" if draft else "пост", pid, t_))
             except Exception as e:
                 ch.log("Buffer: сбой %s: %s" % (type(e).__name__, str(e)[:200]))
