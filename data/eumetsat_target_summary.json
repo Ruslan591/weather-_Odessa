@@ -1,5 +1,5 @@
 {
-  "timestamp": "2027-01-01T04:17:42Z",
+  "timestamp": "2027-01-01T04:27:49Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2027-01-01T03:45:00.000Z",
   "target_id": 0,
@@ -23,29 +23,85 @@
     "has_precip": false,
     "has_lightning": false
   },
-  "local_candidates": [
-    {
-      "target_id": 0,
-      "area_km2": 154.8,
-      "distance_km": 81.2,
-      "bearing_deg": 225.0,
-      "compass": "ЮЗ",
-      "elongation_aspect_ratio": 3.53,
-      "elongation_axis_deg": 4.0,
-      "elongation_axis_compass": "С-Ю",
-      "frontlike": false,
-      "phase_label": "безоблачно",
-      "type_label": "безоблачно",
-      "has_precip": false,
-      "has_lightning": false,
-      "ir_confirmed": false,
-      "geocolour_confirmed": true
-    }
-  ],
-  "local_suppressed_count": 4,
+  "local_candidates": [],
+  "local_suppressed_count": 5,
   "system_candidates": [],
   "system_suppressed_count": 2,
-  "frontal_tracks": [],
+  "frontal_tracks": [
+    {
+      "track_id": 5010,
+      "first_seen": "2027-01-01T03:15:00.000Z",
+      "last_seen": "2027-01-01T03:45:00.000Z",
+      "points_count": 4,
+      "age_minutes": 30.0,
+      "distance_from_odessa_km": 115.5,
+      "dx_km": -85.82,
+      "dy_km": -77.23,
+      "area_km2": 4159.0,
+      "axis_deg": 61.0,
+      "aspect_ratio": 2.73,
+      "velocity_kmh": 51.8,
+      "movement_bearing_deg": 270.0,
+      "movement_bearing_compass": "З",
+      "axis_rotation_deg": 29.0,
+      "tile": "near",
+      "ahead_station": {
+        "name": "CAHUL",
+        "ctry": "MD",
+        "lat": 45.883,
+        "lon": 28.233,
+        "elev_m": "+0113.0",
+        "dist_km_from_odessa": 205.0,
+        "wmo_synop_id": "33885",
+        "icao": "LUCH",
+        "usaf_raw": "338850",
+        "source": "synop+metar",
+        "along_km": 108.8,
+        "perp_km": -15.2,
+        "dist_km": 109.9
+      },
+      "behind_station": {
+        "name": "SULINA",
+        "ctry": "RO",
+        "lat": 45.167,
+        "lon": 29.733,
+        "elev_m": "+0009.0",
+        "dist_km_from_odessa": 162.8,
+        "wmo_synop_id": "15360",
+        "icao": null,
+        "usaf_raw": "153600",
+        "source": "synop",
+        "along_km": -6.2,
+        "perp_km": 64.5,
+        "dist_km": 64.8
+      },
+      "direction_compass": "ЮЗ",
+      "current_target_id": 1,
+      "has_precip": false,
+      "has_lightning": false,
+      "ahead_obs": null,
+      "behind_obs": {
+        "obs_time": "2027-01-01T03:00:00Z",
+        "raw": "33837,2027,01,01,03,00,AAXX 01031 33837 42664 81706 10073 20061 30107 40159 57011 885// 333 55033 88643==",
+        "temp": 7.3,
+        "station_pressure": 1010.7,
+        "sea_pressure": 1015.9,
+        "pressure_tendency_code": "7",
+        "pressure_tendency_value": -1.1,
+        "total_cloud_okta": 8,
+        "wind_dir_deg": 170,
+        "wind_speed_ms": 6,
+        "precip_mm": null,
+        "precip_period_hours": null,
+        "present_weather_code": null,
+        "present_weather_label": null,
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "front_type": null,
+      "front_type_confidence": null
+    }
+  ],
   "target_movement": {
     "speed_kmh": 0.1,
     "direction_compass": "ЮЗ",
@@ -61,20 +117,20 @@
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2027-01-01T03:50:00.000Z"
+        "timestamp": "2027-01-01T04:10:00.000Z"
       },
       "geocolour_motion": {
-        "confirmed": true,
-        "timestamp": "2027-01-01T03:50:00.000Z"
+        "confirmed": false,
+        "timestamp": "2027-01-01T04:00:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2027-01-01T04:07:19Z"
+        "timestamp": "2027-01-01T04:27:19Z"
       }
     },
-    "votes_confirmed": 1,
-    "votes_not_confirmed": 2,
-    "consensus": "disputed"
+    "votes_confirmed": 0,
+    "votes_not_confirmed": 3,
+    "consensus": "not_confirmed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -83,8 +139,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2027-01-01T04:17:13Z"
+      "timestamp": "2027-01-01T04:27:28Z"
     }
   },
-  "verdict": "Цель в 81км ЮЗ, безоблачно — каналы расходятся: geocolour_motion подтверждают, ir_motion/cloud_phase_type нет. Почти не движется. Отдельно: система синоптического масштаба (4159км²) в 116км ЮЗ (вытянута СВ-ЮЗ (61°), похоже на фронт)."
+  "verdict": "CLM отметил цель в 81км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (4159км²) в 116км ЮЗ (вытянута СВ-ЮЗ (61°), похоже на фронт)."
 }
