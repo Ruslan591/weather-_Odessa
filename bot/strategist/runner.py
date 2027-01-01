@@ -586,10 +586,10 @@ def manage(db, prov, market, sym, text, price, keys):
             no = []
             v = float(s.get("stop") or stop)
             if abs(v - stop) > stop * 1e-6:
-                edge = fill + k * be_buffer(market, sym, fill)
+                edge = fill + k * fill * BACK_FLOOR
                 back = market == "crypto" and k * (v - stop) < 0 and k * (stop - edge) > 0 and bot_moved(db, sid)
                 if back:                                         # the model may undo the bot's move, down to break-even
-                    if k * (v - edge) < 0: note += " [Бот: дальше безубытка нельзя, стоп поставлен на %.6g вместо %.6g]" % (edge, v); v = edge
+                    if k * (v - edge) < 0: note += " [Бот: ближе %.1f%% к входу нельзя, стоп поставлен на %.6g вместо %.6g]" % (BACK_FLOOR * 100, edge, v); v = edge
                     if k * (px - v) < gap: no.append("стоп %s: слишком близко к цене %.6g" % (v, px))
                     else: new_sl = v
                 elif k * (v - stop) < 0: no.append("стоп %s: это дальше от цены, чем сейчас, увеличивать риск нельзя" % v)
@@ -640,6 +640,9 @@ def meta(db, key, value=None):
         r = db.execute("select v from meta where k=?", (key,)).fetchone()
         return float(r[0]) if r else 0.0
     db.execute("insert or replace into meta values(?,?)", (key, str(value))); db.commit()
+
+
+BACK_FLOOR = 0.004      # a stop moved back by the model never goes closer to the entry than this (on the profit side)
 
 
 def bot_moved(db, sid):
@@ -744,16 +747,17 @@ def fast_loop():
 
 def bot_note(db, prov, sym):
     """Tells the model what the bot did with the stop while the model did not answer."""
-    row = db.execute("select sid,stop,stop0,market from trades where prov=? and sym=? and state='open'", (prov, sym)).fetchone()
+    row = db.execute("select sid,stop,stop0,market,side,fill from trades where prov=? and sym=? and state='open'", (prov, sym)).fetchone()
     if not row: return ""
-    sid, stop, stop0, market = row
+    sid, stop, stop0, market, side, fill = row
     last = db.execute("select max(t) from manage where sid=? and model!='bot'", (sid,)).fetchone()[0] or 0
     n, t = db.execute("select count(*),max(t) from manage where sid=? and model='bot' and result='updated' and t>?", (sid, last)).fetchone()
     if not n: return ""
     return ("\nNOTE: you did not answer when you were called, so the bot itself moved your stop to keep part of the profit "
             "(%d times, last at %s UTC). The stop is now %.6g, at first it was %.6g. You decide from here." % (n, time.strftime("%H:%M", time.gmtime(t)), stop, stop0 or stop)
             + (" This once you may also move the stop back, further from the price, if your analysis calls for it (for example beyond a candle "
-               "low or high), but not past break-even: entry plus 0.25% for a buy, minus 0.25% for a sell." if market == "crypto" else ""))
+               "low or high), but not past entry plus 0.4% for a buy, entry minus 0.4% for a sell."
+               if market == "crypto" and (1 if side == "buy" else -1) * (stop - fill) > fill * BACK_FLOOR else ""))
 
 
 def start_move(prov, market, sym, fill, risk):
