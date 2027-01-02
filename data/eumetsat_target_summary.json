@@ -1,5 +1,5 @@
 {
-  "timestamp": "2027-01-02T07:17:20Z",
+  "timestamp": "2027-01-02T07:28:13Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2027-01-02T06:45:00.000Z",
   "target_id": 2,
@@ -19,7 +19,7 @@
     "frontlike": false,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.109,
+    "cloud_fraction": 0.198,
     "has_precip": false,
     "has_lightning": false
   },
@@ -36,7 +36,7 @@
       "frontlike": false,
       "phase_label": "безоблачно",
       "type_label": "плотная/высокая",
-      "has_precip": null,
+      "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
@@ -58,10 +58,10 @@
       "area_km2": 57237.3,
       "axis_deg": 14.0,
       "aspect_ratio": 2.55,
-      "velocity_kmh": 12.7,
-      "movement_bearing_deg": 169.2,
+      "velocity_kmh": 14.1,
+      "movement_bearing_deg": 180.0,
       "movement_bearing_compass": "Ю",
-      "axis_rotation_deg": 15.0,
+      "axis_rotation_deg": 12.0,
       "tile": "near",
       "ahead_station": {
         "name": "STEFAN-VODA",
@@ -74,8 +74,8 @@
         "icao": null,
         "usaf_raw": "338920",
         "source": "synop",
-        "along_km": 1.1,
-        "perp_km": -27.0,
+        "along_km": 6.1,
+        "perp_km": -26.4,
         "dist_km": 27.0
       },
       "behind_station": {
@@ -89,37 +89,71 @@
         "icao": null,
         "usaf_raw": "338290",
         "source": "synop",
-        "along_km": -39.1,
-        "perp_km": -10.2,
+        "along_km": -36.5,
+        "perp_km": -17.4,
         "dist_km": 40.5
       },
       "direction_compass": "З",
       "current_target_id": 1,
       "has_precip": false,
       "has_lightning": false,
-      "ahead_obs": null,
-      "behind_obs": null,
+      "ahead_obs": {
+        "obs_time": "2027-01-02T06:00:00Z",
+        "raw": "33892,2027,01,02,06,00,AAXX 02061 33892 11996 51802 10044 20040 39875 40089 57004 60022 71082 85030 333 20043=",
+        "temp": 4.4,
+        "station_pressure": 987.5,
+        "sea_pressure": 1008.9,
+        "pressure_tendency_code": "7",
+        "pressure_tendency_value": -0.4,
+        "total_cloud_okta": 5,
+        "wind_dir_deg": 180,
+        "wind_speed_ms": 2,
+        "precip_mm": 2.0,
+        "precip_period_hours": 18,
+        "present_weather_code": 10,
+        "present_weather_label": "явление ww=10",
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
+      "behind_obs": {
+        "obs_time": "2027-01-02T06:00:00Z",
+        "raw": "33761,2027,01,02,06,00,AAXX 02061 33761 11412 81801 10047 20046 39848 40070 57003 60022 71062 886// 333 20047==",
+        "temp": 4.7,
+        "station_pressure": 984.8,
+        "sea_pressure": 1007.0,
+        "pressure_tendency_code": "7",
+        "pressure_tendency_value": -0.3,
+        "total_cloud_okta": 8,
+        "wind_dir_deg": 180,
+        "wind_speed_ms": 1,
+        "precip_mm": 2.0,
+        "precip_period_hours": 18,
+        "present_weather_code": 10,
+        "present_weather_label": "явление ww=10",
+        "is_extreme_weather": false,
+        "obs_source": "SYNOP"
+      },
       "front_type": null,
       "front_type_confidence": null
     }
   ],
   "target_phase": {
     "label": "безоблачно",
-    "cloud_fraction": 0.178
+    "cloud_fraction": 0.138
   },
   "existence": {
     "modules": {
       "ir_motion": {
         "confirmed": false,
-        "timestamp": "2027-01-02T06:50:00.000Z"
+        "timestamp": "2027-01-02T07:00:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": false,
-        "timestamp": "2027-01-02T06:50:00.000Z"
+        "timestamp": "2027-01-02T07:00:00.000Z"
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2027-01-02T07:12:08Z"
+        "timestamp": "2027-01-02T07:27:15Z"
       }
     },
     "votes_confirmed": 0,
@@ -129,11 +163,11 @@
   "phenomena": {
     "precip_forecast": {
       "confirmed": false,
-      "timestamp": "2027-01-02T07:02:39Z"
+      "timestamp": "2027-01-02T07:27:56Z"
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2027-01-02T07:12:35Z"
+      "timestamp": "2027-01-02T07:27:58Z"
     }
   },
   "verdict": "CLM отметил цель в 194км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (995км²) в 29км С."
