@@ -359,6 +359,10 @@ def related(sym):
             "it is a %s-wide move; if only this pair moves, the cause is specific to it." % ("currency" if market == "forex" else "market"))
 
 
+def live(sym):
+    return float(http("https://api.binance.com/api/v3/ticker/price?symbol=%sUSDT" % sym)["price"])
+
+
 def snapshot(market, sym):
     extra = EXTRA
     vol = extra and market == "crypto"
@@ -404,7 +408,11 @@ def snapshot(market, sym):
     if market == "crypto":
         text.append("Account fee: 0.1% of the trade value at entry and again at exit (0.2% round trip). A stop at the entry price "
                     "still loses the fee; a real break-even stop is 0.2% beyond the entry (above it for a buy, below it for a sell).")
-    return "\n".join(text), data["1h"][-1][4]
+    price = data["1h"][-1][4]
+    if market == "crypto":                   # the last closed 1h candle can be an hour old
+        price = live(sym)
+        text.append("Current price %.6g." % price)
+    return "\n".join(text), price
 
 
 def keys():
