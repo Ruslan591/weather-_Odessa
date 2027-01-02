@@ -1,11 +1,11 @@
 {
-  "timestamp": "2027-01-02T08:53:09Z",
+  "timestamp": "2027-01-02T08:57:41Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2027-01-02T08:30:00.000Z",
-  "target_id": 1,
-  "target_area_km2": 214.8,
-  "target_distance_km": 92.4,
-  "target_bearing_deg": 208.0,
+  "target_id": 2,
+  "target_area_km2": 170.8,
+  "target_distance_km": 106.3,
+  "target_bearing_deg": 212.0,
   "target_compass": "ЮЗ",
   "system": {
     "target_id": 0,
@@ -19,28 +19,11 @@
     "frontlike": true,
     "window_spanning": false,
     "phase_label": "безоблачно",
-    "cloud_fraction": 0.778,
+    "cloud_fraction": 0.396,
     "has_precip": false,
     "has_lightning": false
   },
   "local_candidates": [
-    {
-      "target_id": 1,
-      "area_km2": 214.8,
-      "distance_km": 92.4,
-      "bearing_deg": 208.0,
-      "compass": "ЮЗ",
-      "elongation_aspect_ratio": 3.82,
-      "elongation_axis_deg": 175.0,
-      "elongation_axis_compass": "Ю-С",
-      "frontlike": false,
-      "phase_label": null,
-      "type_label": null,
-      "has_precip": null,
-      "has_lightning": null,
-      "ir_confirmed": null,
-      "geocolour_confirmed": false
-    },
     {
       "target_id": 4,
       "area_km2": 264.2,
@@ -51,7 +34,7 @@
       "elongation_axis_deg": 158.0,
       "elongation_axis_compass": "Ю-С",
       "frontlike": false,
-      "phase_label": "безоблачно",
+      "phase_label": "средняя водяная",
       "type_label": "плотная/высокая",
       "has_precip": false,
       "has_lightning": false,
@@ -68,15 +51,15 @@
       "elongation_axis_deg": 90.0,
       "elongation_axis_compass": "В-З",
       "frontlike": false,
-      "phase_label": "средняя водяная",
-      "type_label": "плотная/высокая",
+      "phase_label": null,
+      "type_label": null,
       "has_precip": false,
       "has_lightning": false,
       "ir_confirmed": false,
       "geocolour_confirmed": true
     }
   ],
-  "local_suppressed_count": 1,
+  "local_suppressed_count": 2,
   "system_candidates": [
     {
       "target_id": 0,
@@ -107,11 +90,11 @@
       "elongation_axis_compass": "СВ-ЮЗ",
       "frontlike": false,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": null,
-      "has_lightning": null,
-      "ir_confirmed": null,
+      "has_lightning": false,
+      "ir_confirmed": false,
       "geocolour_confirmed": true
     },
     {
@@ -125,11 +108,11 @@
       "elongation_axis_compass": "С-Ю",
       "frontlike": true,
       "window_spanning": false,
-      "phase_label": null,
-      "type_label": null,
+      "phase_label": "безоблачно",
+      "type_label": "плотная/высокая",
       "has_precip": null,
-      "has_lightning": null,
-      "ir_confirmed": null,
+      "has_lightning": false,
+      "ir_confirmed": false,
       "geocolour_confirmed": true
     }
   ],
@@ -192,9 +175,13 @@
       "front_type_confidence": null
     }
   ],
+  "also_suppressed_nearby": {
+    "signature": "-45_-80",
+    "area_km2": 214.8
+  },
   "target_phase": {
-    "label": "безоблачно",
-    "cloud_fraction": 0.013
+    "label": "средняя водяная",
+    "cloud_fraction": 0.032
   },
   "existence": {
     "modules": {
@@ -208,7 +195,7 @@
       },
       "cloud_phase_type": {
         "confirmed": false,
-        "timestamp": "2027-01-02T08:47:05Z"
+        "timestamp": "2027-01-02T08:57:09Z"
       }
     },
     "votes_confirmed": 0,
@@ -222,8 +209,8 @@
     },
     "lightning_forecast": {
       "confirmed": false,
-      "timestamp": "2027-01-02T08:47:56Z"
+      "timestamp": "2027-01-02T08:57:28Z"
     }
   },
-  "verdict": "CLM отметил цель в 92км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (36968км²) в 28км З (вытянута С-Ю (20°), похоже на фронт)."
+  "verdict": "CLM отметил цель в 106км ЮЗ, но остальные каналы облачность там не видят — вероятно, ложное срабатывание. Отдельно: система синоптического масштаба (36968км²) в 28км З (вытянута С-Ю (20°), похоже на фронт)."
 }
