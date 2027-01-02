@@ -477,7 +477,11 @@ Write every rule in Russian, as a complete sentence of at most 300 characters. T
 AFTER = 86400          # an unfilled order is judged a day after it was removed
 
 
+NO_RULES = {"groq"}      # GPT works without its own rules since 02.01: they narrowed its entries; the texts stay in the journal
+
+
 def rules_text(db, prov, market):
+    if prov in NO_RULES: return ""
     out = ""
     for key, title in ((book(prov, market), "past trades"), (book(prov, market, True), "unfilled orders")):
         ver, _, rules = lessons(db, key)
@@ -520,6 +524,7 @@ def order_story(db, sid):
 
 def review_unfilled(db, keys, size=10):
     for market, prov in [(m, p) for m in ("forex", "crypto") for p in provs(m)]:
+        if prov in NO_RULES: continue
         key = book(prov, market, True)
         ver, upto, old = lessons(db, key)
         ids = [r[0] for r in db.execute("""select sid from trades where prov=? and market=? and state='canceled' and typ!='market' and fill is null
@@ -563,6 +568,7 @@ def trade_story(db, sid):
 
 def review(db, keys):
     for market, prov in [(m, p) for m in ("forex", "crypto") for p in provs(m)]:
+        if prov in NO_RULES: continue
         key = book(prov, market)
         ver, upto, old = lessons(db, key)
         closed = [r[0] for r in db.execute("select sid from trades where prov=? and market=? and state='closed' order by t_out, sid", (prov, market))]
@@ -1292,7 +1298,7 @@ def cycle(db):
                 ver, _, rules = lessons(db, book(prov, market))
                 sent = text + memo(db, prov, market, sym) + rules_text(db, prov, market)
                 model, raw, ti, to = ask(prov, keys, sent)
-                if ver and not is_gem(prov): model += "/v%d" % ver
+                if ver and prov not in NO_RULES and not is_gem(prov): model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
                 px = price
                 if market == "crypto": px = price = quote(prov, market, sym, "buy")
