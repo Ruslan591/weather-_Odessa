@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Daemon: asks models on each 4h close, places orders (forex: broker demo, crypto: paper), tracks results."""
+import fcntl, multiprocessing
 import datetime, json, re, sqlite3, sys, threading, time
 from zoneinfo import ZoneInfo
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
@@ -47,7 +48,7 @@ def log(*a):
 
 
 def init():
-    db = S.journal(); db.execute("pragma journal_mode=wal")
+    db = S.journal(); db.execute("pragma busy_timeout=60000"); db.execute("pragma journal_mode=wal")
     db.execute("""create table if not exists trades(sid integer primary key, prov text, market text, sym text, side text, typ text,
         state text, order_id text, deal_id text, price real, stop real, take real, t integer, expire integer, t_in integer,
         fill real, t_out integer, exit real, pnl real, seen integer, err text)""")
@@ -137,6 +138,7 @@ def fx_closed():
             or any(a - 5400 <= now < b for a, b in cal()))
 
 
+@locked
 def place(db, sid, prov, market, sym, s, price):
     now = int(time.time()); side, typ = s["side"], s["order_type"]
     entry = price if typ == "market" else float(s["entry"])
@@ -180,6 +182,18 @@ def over_budget(db, prov, sym, side, risk, price_of):
     limit = S.MAX_TOTAL * ((row and row[0]) or S.START["forex"])
     if total + risk > limit: return "суммарный риск %.2f USD выше лимита %.2f" % (total + risk, limit)
     return None
+
+
+def lock():
+    """The watcher is a separate process: changes of orders and trades are made by one side at a time. close() releases."""
+    f = open(S.DB + ".lock", "a"); fcntl.flock(f, fcntl.LOCK_EX)
+    return f
+
+
+def locked(fn):
+    def run(*a, **k):
+        with lock(): return fn(*a, **k)
+    return run
 
 
 def upd(db, sid, **kw):
@@ -261,6 +275,7 @@ def sync_paper(db):
         upd(db, sid, seen=seen)
 
 
+@locked
 def sync(db):
     if not broker_closed():
         try: flatten(db)
@@ -556,7 +571,7 @@ def manage(db, prov, market, sym, text, price, keys):
     sid, side, fill, stop, take, deal, how, why = row
     k = 1 if side == "buy" else -1
     text += S.related(sym)
-    keep = S.SYSTEM
+    keep, held = S.SYSTEM, None
     try:
         S.SYSTEM = MANAGE
         tail = "\nYour open trade: %s filled at %s, stop %s, take %s. Your idea was: %s. %s" % (side, fill, stop, take, how, why)
@@ -571,7 +586,11 @@ def manage(db, prov, market, sym, text, price, keys):
                 S.BARS.update(full); S.EXTRA = extra
             time.sleep(30); model, raw = ask(prov, keys, short + tail)[:2]
         s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
-        stop, take = db.execute("select stop,take from trades where sid=?", (sid,)).fetchone()     # the bot may have moved the stop meanwhile
+        held = lock()
+        stop, take, state = db.execute("select stop,take,state from trades where sid=?", (sid,)).fetchone()     # the bot may have moved the stop meanwhile
+        if state != "open":
+            note_card(db, sid, "filled", "ответ пришел, когда сделка уже закрыта: " + str(s.get("reason", ""))[:300], price, model)
+            return True
         act, note, new_sl, new_tp = s.get("action"), str(s.get("reason", ""))[:400], stop, take
         px = broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else quote(prov, market, sym, side)     # the model may have thought for minutes
         result = "hold"
@@ -619,12 +638,14 @@ def manage(db, prov, market, sym, text, price, keys):
         db.commit(); log("manage", prov, sym, result, new_sl, new_tp)
         return True
     except Exception as e:
+        if held: held.close(); held = None          # take_over locks again
         log("manage error", prov, sym, str(e)[:200])
         code = re.search(r"HTTP(?: Error)? (\d{3})", str(e))
         note_card(db, sid, "no answer", "%s: %s" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), price)
         if market == "crypto": take_over(db, prov, market, sym, sid, side, fill)
     finally:
         S.SYSTEM = keep
+        if held: held.close()
 
 
 # Between the 4h and 1h reviews the bot watches open trades itself and calls the model on an event.
@@ -671,6 +692,7 @@ def kept(k, fill, stop, stop0):
     return "стоп %.6g держит +%.2f%%%s" % (stop, held / fill * 100, " (%.2f R)" % (held / risk) if risk else "")
 
 
+@locked
 def guard(db, prov, market, sid, sym, k, fill, peak, px, step):
     """The model did not answer: the bot keeps LOCK of the peak profit with the stop. It only tightens, never closes."""
     stop, take, deal, stop0 = db.execute("select stop,take,deal_id,stop0 from trades where sid=? and state='open'", (sid,)).fetchone()
@@ -892,6 +914,7 @@ def candles(sym, on, since):
     return S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&startTime=%d&limit=1000" % (sym, tf, since * 1000))
 
 
+@locked
 def cancel_rules(db):
     """Once a minute: pending crypto orders are removed by the levels the model named, or when the take was reached without a fill."""
     if time.time() - _CXT[0] < 60: return
@@ -980,8 +1003,11 @@ For a crypto order you may add "cancel_levels" to set or replace the price level
 [{"ref":"pair"|"btc","side":"above"|"below","price":number,"on":"touch"|"1h"|"4h"}] ("1h"/"4h" mean a candle close; any one cancels)."""
 
 
+@locked
 def apply_order(db, row, s, model, price, price_of):
     sid, prov, market, sym, side, typ, entry, stop, take, oid, expire = row
+    if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] != "pending":
+        note_card(db, sid, "filled", "ответ пришел, когда заявки уже нет: " + str(s.get("reason", ""))[:300], price, model); return
     act, note, result = s.get("action"), str(s.get("reason", ""))[:400], "keep"
     now = int(time.time())
     def drop():
@@ -1175,18 +1201,34 @@ def cycle(db):
             if status == "accepted":
                 try: place(db, cur.lastrowid, prov, market, sym, s, price)
                 except Exception as e: log("place error", str(e)[:200])
-        sync(db); watch(db); time.sleep(30)
+        sync(db); time.sleep(30)
     CUR[0] = None
     if market == "forex": hourly(db, "crypto")      # open crypto trades stay managed after forex reopens
 
 
+def watch_loop():
+    """Own process: a model called on an event does not wait for the cycle or the hourly review, and the
+    request settings (system prompt, timeout, model chain) are not shared with them."""
+    db = init()
+    while True:
+        try: sync(db); watch(db)
+        except Exception as e: log("watch error", str(e)[:200])
+        time.sleep(15)
+
+
+def start_watch():
+    p = multiprocessing.get_context("spawn").Process(target=watch_loop, daemon=True); p.start()
+    return p
+
+
 def main():
     db = init()
+    watcher = start_watch()
     threading.Thread(target=fast_loop, daemon=True).start()
     while True:
         try:
+            if not watcher.is_alive(): log("watch process restarted"); watcher = start_watch()
             sync(db)
-            watch(db)
             slot = str(int(time.time() - 780) // 14400)      # 13 minutes after the 4h close: futures volume is published by then
             last = db.execute("select v from meta where k='slot'").fetchone()
             if not last or last[0] != slot:
