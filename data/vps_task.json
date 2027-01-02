@@ -1,1 +1,1 @@
-{"task_id": "haiku-trial-0102-1", "cmd": "curl -sf https://raw.githubusercontent.com/ruslan591/weather-_Odessa/b8feae3908c3224858c0506e851d5586c260d5c7/scripts/haiku_trial.py -o /tmp/haiku_trial.py && python3 /tmp/haiku_trial.py", "timeout": 260}
+{"task_id": "haiku-trial-0102-2", "cmd": "python3 -c \"from PIL import Image;import io,base64;b=io.BytesIO();Image.open('/tmp/haiku_trial_0.png').resize((900,480),1).save(b,'JPEG',quality=50);s=base64.b64encode(b.getvalue()).decode();print(len(s));print(s if len(s)<49000 else '')\" ", "timeout": 60}
