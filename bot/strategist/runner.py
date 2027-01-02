@@ -5,6 +5,7 @@ import datetime, json, queue, re, sqlite3, sys, threading, time
 from zoneinfo import ZoneInfo
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
 import strategist as S
+import haiku as HK
 import fx_exec as F
 
 ACCS = {"groq": "92234291", "gemini": "92234294", "gemini2": "92234292", "qwen": "92234293"}
@@ -256,6 +257,7 @@ def sync_paper(db):
     for sid, sym, side, typ, state, price, stop, take, t, expire, fill, seen in db.execute(
             "select sid,sym,side,typ,state,price,stop,take,t,expire,fill,seen from trades where market='crypto' and state in('pending','open')").fetchall():
         k = 1 if side == "buy" else -1
+        if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] not in ("pending", "open"): continue
         if state == "pending" and typ == "market":
             upd(db, sid, state="open", fill=price, t_in=t, seen=t); continue
         rows = S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=1m&startTime=%d&limit=1000" % (sym, ((seen or t) // 60 + 1) * 60000))
@@ -269,6 +271,9 @@ def sync_paper(db):
                 below = (typ == "limit") == (k == 1)
                 if not (lo <= price if below else hi >= price): continue
                 state, fill = "open", price; upd(db, sid, state=state, fill=fill, t_in=ts)
+                # Haiku places several orders on a pair: the first fill cancels the rest
+                db.execute("update trades set state='canceled', t_out=?, err='снята: сработала другая заявка по паре' where sym=? and prov='haiku' "
+                           "and state='pending' and sid!=? and (select prov from trades where sid=?)='haiku'", (ts, sym, sid, sid)); db.commit()
             sl = meta(db, "old:%s" % sid) if ts <= meta(db, "moved:%s" % sid) else stop
             out = sl if (lo <= sl if k == 1 else hi >= sl) else take if (hi >= take if k == 1 else lo <= take) else None
             if out:
@@ -426,6 +431,7 @@ def quota_reset(now=None):
 
 
 def ask_one(prov, keys, text):
+    if prov == HK.PROV: return (HK.MODEL,) + HK.ask(text, S.sysprompt())
     models = CHAIN[prov] if is_gem(prov) else [GROQ[prov]]
     models = [m for m in models if time.time() >= BLOCKED.get(m, 0)]
     if not models: raise RuntimeError("daily quota is used up on all models")
@@ -1349,6 +1355,7 @@ def main():
     db = init()
     watcher = start_watch()
     threading.Thread(target=fast_loop, daemon=True).start()
+    threading.Thread(target=HK.loop, args=(sys.modules[__name__],), daemon=True).start()
     while True:
         try:
             if not watcher.is_alive(): log("watch process restarted"); watcher = start_watch()
