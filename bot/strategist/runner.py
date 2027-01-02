@@ -1159,7 +1159,7 @@ def review_orders(db, market, keys, price_of):
         mine = [d for d in due if d[0][1] == prov]
         ver, _, rules = lessons(db, book(prov, market))
         extra = "\n" + rules_text(db, prov, market)
-        sfx = "/v%d" % ver if ver else ""
+        sfx = "/v%d" % ver if ver and prov not in NO_RULES else ""
         try:
             if is_gem(prov):              # one request for all Gemini orders: 20 requests a day per model
                 S.CTX.system = ORDERS + '\nSeveral orders at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per order.'
