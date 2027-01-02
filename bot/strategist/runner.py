@@ -573,7 +573,7 @@ def manage(db, prov, market, sym, text, price, keys):
         s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
         stop, take = db.execute("select stop,take from trades where sid=?", (sid,)).fetchone()     # the bot may have moved the stop meanwhile
         act, note, new_sl, new_tp = s.get("action"), str(s.get("reason", ""))[:400], stop, take
-        px = broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else price
+        px = broker_price(prov, sym, "sell" if k == 1 else "buy") if market == "forex" else quote(prov, market, sym, side)     # the model may have thought for minutes
         result = "hold"
         if act == "close":
             if market == "forex":
@@ -1153,6 +1153,7 @@ def cycle(db):
                 if ver and not is_gem(prov): model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
                 px = price
+                if market == "crypto": px = price = quote(prov, market, sym, "buy")
                 if market == "forex" and s.get("action") != "none" and s.get("side") in ("buy", "sell"):
                     px = broker_price(prov, sym, s["side"])
                 ok, note, r = S.check(market, sym, s, px, price_of)
