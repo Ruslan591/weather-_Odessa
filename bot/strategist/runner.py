@@ -647,6 +647,7 @@ def manage(db, prov, market, sym, text, price, keys):
                 back = k * (v - stop) < 0 and bot_moved(db, sid)
                 if back:
                     floor = back_floor(prov, market, sym, fill); edge = fill + k * floor
+                    if market == "forex": edge = float(F.rnd(edge, S.tick(sym)))
                     back = k * (stop - edge) > 0
                 if back:                                         # the model may undo the bot's move, down to break-even
                     if k * (v - edge) < 0: note += " [Бот: ближе %.6g к входу нельзя, стоп поставлен на %.6g вместо %.6g]" % (floor, edge, v); v = edge
