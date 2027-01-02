@@ -1,5 +1,5 @@
 {
-  "timestamp": "2027-01-02T18:08:45Z",
+  "timestamp": "2027-01-02T18:12:25Z",
   "status": "ok",
   "cloud_forecast_timestamp": "2027-01-02T17:45:00.000Z",
   "target_id": 0,
@@ -36,7 +36,7 @@
       "type_label": null,
       "has_precip": false,
       "has_lightning": false,
-      "ir_confirmed": true,
+      "ir_confirmed": false,
       "geocolour_confirmed": true
     },
     {
@@ -53,7 +53,7 @@
       "type_label": null,
       "has_precip": false,
       "has_lightning": false,
-      "ir_confirmed": true,
+      "ir_confirmed": false,
       "geocolour_confirmed": true
     },
     {
@@ -614,8 +614,8 @@
   "existence": {
     "modules": {
       "ir_motion": {
-        "confirmed": true,
-        "timestamp": "2027-01-02T17:40:00.000Z"
+        "confirmed": false,
+        "timestamp": "2027-01-02T17:50:00.000Z"
       },
       "geocolour_motion": {
         "confirmed": true,
@@ -626,9 +626,9 @@
         "timestamp": "2027-01-02T16:57:11Z"
       }
     },
-    "votes_confirmed": 2,
-    "votes_not_confirmed": 0,
-    "consensus": "confirmed"
+    "votes_confirmed": 1,
+    "votes_not_confirmed": 1,
+    "consensus": "disputed"
   },
   "phenomena": {
     "precip_forecast": {
@@ -640,5 +640,5 @@
       "timestamp": "2027-01-02T18:08:21Z"
     }
   },
-  "verdict": "Облачная масса (145км²) в 18км ЮЗ подтверждена всеми доступными каналами. Почти не движется. Отдельно: система синоптического масштаба (29168км²) в 34км З (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
+  "verdict": "Цель в 18км ЮЗ — каналы расходятся: geocolour_motion подтверждают, ir_motion нет. Почти не движется. Отдельно: система синоптического масштаба (29168км²) в 34км З (площадь/форма ненадёжны — объект упирается в границы окна обзора)."
 }
