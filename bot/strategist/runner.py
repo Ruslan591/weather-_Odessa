@@ -644,10 +644,12 @@ def manage(db, prov, market, sym, text, price, keys):
             no = []
             v = float(s.get("stop") or stop)
             if abs(v - stop) > stop * 1e-6:
-                edge = fill + k * fill * BACK_FLOOR
-                back = market == "crypto" and k * (v - stop) < 0 and k * (stop - edge) > 0 and bot_moved(db, sid)
+                back = k * (v - stop) < 0 and bot_moved(db, sid)
+                if back:
+                    floor = back_floor(prov, market, sym, fill); edge = fill + k * floor
+                    back = k * (stop - edge) > 0
                 if back:                                         # the model may undo the bot's move, down to break-even
-                    if k * (v - edge) < 0: note += " [Бот: ближе %.1f%% к входу нельзя, стоп поставлен на %.6g вместо %.6g]" % (BACK_FLOOR * 100, edge, v); v = edge
+                    if k * (v - edge) < 0: note += " [Бот: ближе %.6g к входу нельзя, стоп поставлен на %.6g вместо %.6g]" % (floor, edge, v); v = edge
                     if k * (px - v) < gap: no.append("стоп %s: слишком близко к цене %.6g" % (v, px))
                     else: new_sl = v
                 elif k * (v - stop) < 0: no.append("стоп %s: это дальше от цены, чем сейчас, увеличивать риск нельзя" % v)
@@ -703,6 +705,26 @@ def meta(db, key, value=None):
 
 
 BACK_FLOOR = 0.004      # a stop moved back by the model never goes closer to the entry than this (on the profit side)
+
+
+def spread(prov, sym):
+    """The usual spread: median over the last recorded day. Not recorded (US500): the broker's quote now."""
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % S.QDB, uri=True, timeout=2)
+        r = sorted(x[0] for x in c.execute("select sp/n from bars where sym=? and n>0 order by t desc limit 1440", (sym,))); c.close()
+        if r: return r[len(r) // 2]
+    except Exception:
+        pass
+    return broker_price(prov, sym, "buy") - broker_price(prov, sym, "sell")
+
+
+def back_floor(prov, market, sym, fill):
+    """How close to the entry (on the profit side) a model may move back a stop that the bot has tightened.
+    Forex: three times the costs, and the only cost there is the spread."""
+    if market != "forex": return fill * BACK_FLOOR
+    try: return 3 * spread(prov, sym)
+    except Exception as e:
+        log("spread error", sym, str(e)[:100]); return 3 * be_buffer(market, sym, fill)
 
 
 def bot_moved(db, sid):
@@ -815,11 +837,14 @@ def bot_note(db, prov, sym):
     last = db.execute("select max(t) from manage where sid=? and model!='bot'", (sid,)).fetchone()[0] or 0
     n, t = db.execute("select count(*),max(t) from manage where sid=? and model='bot' and result='updated' and t>?", (sid, last)).fetchone()
     if not n: return ""
-    return ("\nNOTE: you did not answer when you were called, so the bot itself moved your stop to keep part of the profit "
-            "(%d times, last at %s UTC). The stop is now %.6g, at first it was %.6g. You decide from here." % (n, time.strftime("%H:%M", time.gmtime(t)), stop, stop0 or stop)
-            + (" This once you may also move the stop back, further from the price, if your analysis calls for it (for example beyond a candle "
-               "low or high), but not past entry plus 0.4% for a buy, entry minus 0.4% for a sell."
-               if market == "crypto" and (1 if side == "buy" else -1) * (stop - fill) > fill * BACK_FLOOR else ""))
+    note = ("\nNOTE: you did not answer when you were called, so the bot itself moved your stop to keep part of the profit "
+            "(%d times, last at %s UTC). The stop is now %.6g, at first it was %.6g. You decide from here." % (n, time.strftime("%H:%M", time.gmtime(t)), stop, stop0 or stop))
+    k = 1 if side == "buy" else -1
+    floor = back_floor(prov, market, sym, fill)
+    if k * (stop - fill) > floor:
+        note += (" This once you may also move the stop back, further from the price, if your analysis calls for it (for example beyond a candle "
+                 "low or high), but not past %.6g (the entry %s %.6g)." % (fill + k * floor, "plus" if k == 1 else "minus", floor))
+    return note
 
 
 def start_move(prov, market, sym, fill, risk):
