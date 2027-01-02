@@ -138,6 +138,18 @@ def fx_closed():
             or any(a - 5400 <= now < b for a, b in cal()))
 
 
+def lock():
+    """The watcher is a separate process: changes of orders and trades are made by one side at a time. close() releases."""
+    f = open(S.DB + ".lock", "a"); fcntl.flock(f, fcntl.LOCK_EX)
+    return f
+
+
+def locked(fn):
+    def run(*a, **k):
+        with lock(): return fn(*a, **k)
+    return run
+
+
 @locked
 def place(db, sid, prov, market, sym, s, price):
     now = int(time.time()); side, typ = s["side"], s["order_type"]
@@ -182,18 +194,6 @@ def over_budget(db, prov, sym, side, risk, price_of):
     limit = S.MAX_TOTAL * ((row and row[0]) or S.START["forex"])
     if total + risk > limit: return "суммарный риск %.2f USD выше лимита %.2f" % (total + risk, limit)
     return None
-
-
-def lock():
-    """The watcher is a separate process: changes of orders and trades are made by one side at a time. close() releases."""
-    f = open(S.DB + ".lock", "a"); fcntl.flock(f, fcntl.LOCK_EX)
-    return f
-
-
-def locked(fn):
-    def run(*a, **k):
-        with lock(): return fn(*a, **k)
-    return run
 
 
 def upd(db, sid, **kw):
