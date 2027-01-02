@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Daemon: asks models on each 4h close, places orders (forex: broker demo, crypto: paper), tracks results."""
 import fcntl, multiprocessing
-import datetime, json, re, sqlite3, sys, threading, time
+import datetime, json, queue, re, sqlite3, sys, threading, time
 from zoneinfo import ZoneInfo
 sys.path.insert(0, "/opt/trading-bot/strategist"); sys.path.insert(0, "/opt/trading-bot/fx")
 import strategist as S
@@ -24,10 +24,8 @@ def provs(market): return list(ACCS) + (PAPER if market == "crypto" else [])
 
 
 # Temporary (Groq daily token quota): until this moment qwen looks only at the symbols where GPT has just placed a trade.
-FOLLOW_UNTIL = 0               # switched off 28.12: qwen decides on its own on all symbols
 
 
-def follows(prov): return prov == "qwen" and time.time() < FOLLOW_UNTIL
 
 
 # Groq gives qwen 200K tokens a day: it looks for entries on 5 symbols only (open trades are managed on any).
@@ -39,8 +37,12 @@ MAXN = S.MAX_OPEN if S.NEW else 4
 api = F.Api()
 
 
+API = threading.Lock()
+
+
 def call(*a):
-    time.sleep(0.5); return api.call(*a)
+    with API:
+        time.sleep(0.5); return api.call(*a)
 
 
 def log(*a):
@@ -286,13 +288,14 @@ def sync(db):
 
 
 BATCH = {}            # sym -> ready Gemini answer
-CUR = [None]          # symbol being processed inside a cycle
+class Cur(threading.local): sym = None
+CUR = Cur()           # symbol being processed inside a cycle, own for every queue
 CHUNK = 5
 
 
 def ask(prov, keys, text):
-    if is_gem(prov) and CUR[0]:
-        got = BATCH.pop((prov, CUR[0]), None)
+    if is_gem(prov) and CUR.sym:
+        got = BATCH.pop((prov, CUR.sym), None)
         if isinstance(got, tuple): return got
         raise RuntimeError(got or "no answer for this symbol in the batch")
     return ask_one(prov, keys, text)
@@ -305,7 +308,7 @@ def skipped(db, prov, sym):
         r = db.execute("select v from meta where k=?", (key,)).fetchone()
         return bool(r) and time.time() < float(r[0])
     market = "forex" if sym == "US500" or len(sym) == 6 else "crypto"
-    return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market) if not follows(p) and watches(p, sym))
+    return later("cool:%s:%s" % (prov, sym)) or all(later("skip:%s:%s" % (p, sym)) for p in provs(market) if watches(p, sym))
 
 
 def set_skip(db, prov, sym, s):
@@ -358,9 +361,9 @@ def ask_batch(db, keys, market, prov, syms):
         parts.append("=== %s ===\n%s" % (sym, text + memo(db, prov, market, sym))); want.append(sym)
     if not want: return
     ver, _, rules = lessons(db, book(prov, market))
-    keep = S.SYSTEM
+    keep = S.sysprompt()
     try:
-        S.SYSTEM = (keep + "\n\nYou get several symbols at once. Judge each one separately. For a symbol with an OPEN TRADE decide instead: "
+        S.CTX.system = (keep + "\n\nYou get several symbols at once. Judge each one separately. For a symbol with an OPEN TRADE decide instead: "
                     "action hold|update|close with stop, take, reason (the stop may only move in the direction of profit). " + STOP_RULES + " "
                     "Reply with ONE JSON object {\"results\":[{\"symbol\":\"...\", ...fields...}]} with one item per symbol.")
         sent = "\n\n".join(parts) + "\n" + rules_text(db, prov, market)
@@ -375,7 +378,42 @@ def ask_batch(db, keys, market, prov, syms):
         for sym in want: BATCH[(prov, sym)] = "batch: " + str(e)[:500]
         log("batch error", str(e)[:300])
     finally:
-        S.SYSTEM = keep
+        S.CTX.system = keep
+
+
+# One queue for every participant: its requests go one after another, different participants do not wait for each other.
+QUEUES, BUSY = {}, set()
+
+
+def worker(q):
+    db = init()
+    while True:
+        fn, done, key = q.get()
+        try: fn(db)
+        except Exception as e: log("queue error", str(e)[:200])
+        finally:
+            CUR.sym = S.CTX.system = S.CTX.timeout = None
+            try: db.commit()
+            except Exception: pass
+            BUSY.discard(key); done.set()
+
+
+def submit(prov, fn, key=None):
+    """Put a job into the participant's queue. None: a job with this key is already waiting or running."""
+    if key:
+        if key in BUSY: return None
+        BUSY.add(key)
+    if prov not in QUEUES:
+        QUEUES[prov] = queue.Queue()
+        threading.Thread(target=worker, args=(QUEUES[prov],), daemon=True).start()
+    done = threading.Event()
+    QUEUES[prov].put((fn, done, key))
+    return done
+
+
+def in_queues(jobs):
+    """Run {participant: job} side by side and wait for all of them."""
+    for done in [submit(p, fn) for p, fn in jobs.items()]: done.wait()
 
 
 BLOCKED = {}          # model -> time of the next daily quota reset
@@ -488,10 +526,10 @@ def review_unfilled(db, keys, size=10):
             and t_out is not null and t_out<=? and (err='модель сняла заявку' or err like 'бот снял%' or (err is null and t_out>=expire-60))
             order by t_out, sid""", (prov, market, int(time.time()) - AFTER))]
         if len(ids) < upto + size: continue
-        keep = S.SYSTEM
+        keep = S.sysprompt()
         try:
             text = "Previous rules:\n%s\n\n%s" % (old or "none", "\n\n".join(order_story(db, x) for x in ids[upto:upto + size]))
-            S.SYSTEM = ORDER_REVIEW
+            S.CTX.system = ORDER_REVIEW
             model, raw = ask_one(prov, keys, text)[:2]
             rules = [str(x)[:600] for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["lessons"]][:5]
             db.execute("insert into lessons values(?,?,?,?,?,?)", (key, ver + 1, upto + size, int(time.time()), model, "\n".join("- " + x for x in rules)))
@@ -499,7 +537,7 @@ def review_unfilled(db, keys, size=10):
         except Exception as e:
             log("order lessons error", prov, str(e)[:200])
         finally:
-            S.SYSTEM = keep
+            S.CTX.system = keep
 
 
 def after_candles(market, sym, t0, t1):
@@ -529,10 +567,10 @@ def review(db, keys):
         ver, upto, old = lessons(db, key)
         closed = [r[0] for r in db.execute("select sid from trades where prov=? and market=? and state='closed' order by t_out, sid", (prov, market))]
         if len(closed) < upto + 10: continue
-        keep = S.SYSTEM
+        keep = S.sysprompt()
         try:
             text = "Previous rules:\n%s\n\n%s" % (old or "none", "\n\n".join(trade_story(db, x) for x in closed[upto:upto + 10]))
-            S.SYSTEM = REVIEW
+            S.CTX.system = REVIEW
             model, raw, ti, to = ask(prov, keys, text)
             rules = [str(x)[:600] for x in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["lessons"]][:5]
             db.execute("insert into lessons values(?,?,?,?,?,?)", (key, ver + 1, upto + 10, int(time.time()), model, "\n".join("- " + x for x in rules)))
@@ -540,7 +578,7 @@ def review(db, keys):
         except Exception as e:
             log("review error", prov, str(e)[:200])
         finally:
-            S.SYSTEM = keep
+            S.CTX.system = keep
 
 
 STOP_RULES = "For a buy the stop is below the current price and protection means moving it UP; for a sell the stop is above the price and protection means moving it DOWN. A stop cannot be placed on the other side of the current price, so break-even is possible only when the trade is in profit. Keep the stop at least 10 pips (US500 index: 0.1%, crypto: 0.2%) from the price. Partial closing is not available."
@@ -571,19 +609,20 @@ def manage(db, prov, market, sym, text, price, keys):
     sid, side, fill, stop, take, deal, how, why = row
     k = 1 if side == "buy" else -1
     text += S.related(sym)
-    keep, held = S.SYSTEM, None
+    keep, held = S.sysprompt(), None
     try:
-        S.SYSTEM = MANAGE
+        S.CTX.system = MANAGE
         tail = "\nYour open trade: %s filled at %s, stop %s, take %s. Your idea was: %s. %s" % (side, fill, stop, take, how, why)
         try:
             model, raw = ask(prov, keys, text + memo(db, prov, market, sym) + tail)[:2]
         except Exception as e:
             if prov not in GROQ or "429" not in str(e): raise
-            full, extra = dict(S.BARS), S.EXTRA
-            try:
-                S.EXTRA = False; S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0] + S.related(sym)
-            finally:
-                S.BARS.update(full); S.EXTRA = extra
+            with S.SNAP:
+                full, extra = dict(S.BARS), S.EXTRA
+                try:
+                    S.EXTRA = False; S.BARS.update({"1d": 8, "4h": 12, "1h": 16}); short = S.snapshot(market, sym)[0] + S.related(sym)
+                finally:
+                    S.BARS.update(full); S.EXTRA = extra
             time.sleep(30); model, raw = ask(prov, keys, short + tail)[:2]
         s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
         held = lock()
@@ -642,9 +681,9 @@ def manage(db, prov, market, sym, text, price, keys):
         log("manage error", prov, sym, str(e)[:200])
         code = re.search(r"HTTP(?: Error)? (\d{3})", str(e))
         note_card(db, sid, "no answer", "%s: %s" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), price)
-        if market == "crypto": take_over(db, prov, market, sym, sid, side, fill)
+        take_over(db, prov, market, sym, sid, side, fill)
     finally:
-        S.SYSTEM = keep
+        S.CTX.system = keep
         if held: held.close()
 
 
@@ -677,6 +716,7 @@ def take_over(db, prov, market, sym, sid, side, fill):
     try:
         k = 1 if side == "buy" else -1
         meta(db, "auto:%s" % sid, 1)
+        if market == "forex" and (fx_closed() or not sym_open(sym) or rollover(entry=True, sym=sym)): return
         px = quote(prov, market, sym, side)
         peak = max(k * (px - fill), meta(db, "peak:%s" % sid)); meta(db, "peak:%s" % sid, peak)
         guard(db, prov, market, sid, sym, k, fill, peak, px, fill * 1e-6)
@@ -831,6 +871,41 @@ def touched(market, sym, side, typ, entry, since):
     return any(float(r[3]) <= entry if down else float(r[2]) >= entry for r in rows)
 
 
+def check_entry(db, row, px, keys):
+    sid, prov, market, sym, side, typ, entry, stop, take, oid, expire, placed = row
+    if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] != "pending": return
+    why = db.execute("select approach,reason,cancel_if from signals where id=?", (sid,)).fetchone() or ("", "", "")
+    keys = keys or S.keys()
+    keep = S.sysprompt()
+    chain = CHAIN.get(prov)
+    try:
+        text, price = S.snapshot(market, sym)
+        text += S.related(sym) + bars_text(market, sym, "5m", 24) + bars_text(market, sym, "1m", 15)
+        text += ("\nYour pending order: %s %s at %.6g, stop %.6g, take %.6g, placed %d minutes ago. Current price %.6g. "
+                 "Your idea was: %s. %s Cancel condition you named: %s" % (side, typ, entry, stop, take, (time.time() - placed) / 60, px, *why))
+        S.CTX.system = ENTRY_CHECK
+        S.CTX.timeout = QUICK_WAIT
+        if chain: CHAIN[prov] = QUICK
+        asked = time.time()
+        model, raw = ask(prov, keys, text)[:2]
+        S.CTX.system = keep
+        s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        if s.get("action") not in ("keep", "cancel"): raise ValueError("no action")
+        sync(db)                        # the order may have filled while the model was thinking
+        if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] != "pending" or touched(market, sym, side, typ, entry, asked):
+            note_card(db, sid, "filled", "ответ пришел поздно, модель советовала %s: %s" % (
+                "снять" if s["action"] == "cancel" else "оставить", str(s.get("reason", ""))[:300]), px, model)
+        else:
+            apply_order(db, row[:11], s, model, px, None)
+    except Exception as e:
+        code = re.search(r"HTTP(?: Error)? (\d{3})", str(e))
+        log("entry check error", prov, sym, str(e)[:200])
+        note_card(db, sid, "no answer", "%s: %s. Заявка оставлена как есть" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), px)
+    finally:
+        S.CTX.system = S.CTX.timeout = None
+        if chain: CHAIN[prov] = chain
+
+
 def near_orders(db, keys=None):
     for row in db.execute("select sid,prov,market,sym,side,typ,price,stop,take,order_id,expire,t from trades where state='pending'").fetchall():
         sid, prov, market, sym, side, typ, entry, stop, take, oid, expire, placed = row
@@ -841,43 +916,14 @@ def near_orders(db, keys=None):
             px = quote(prov, market, sym, "sell" if side == "buy" else "buy")     # the price the order fills at
             dist = abs(px - entry)
             if dist > FAR * risk: meta(db, "armed:%s" % sid, 1)
-            if dist > NEAR * risk: continue
+            if dist > NEAR * risk or ("chk", sid) in BUSY: continue
             last = meta(db, "chk:%s" % sid)
             if last and (not meta(db, "armed:%s" % sid) or time.time() - last < AGAIN): continue
             meta(db, "chk:%s" % sid, time.time()); meta(db, "armed:%s" % sid, 0)
             note_card(db, sid, "call", "цена подошла к заявке (%.6g, вход %.6g)" % (px, entry), px)
             log("entry check", prov, sym, side, typ, entry, "price", px)
-            why = db.execute("select approach,reason,cancel_if from signals where id=?", (sid,)).fetchone() or ("", "", "")
             keys = keys or S.keys()
-            cur, CUR[0] = CUR[0], None
-            keep = S.SYSTEM
-            chain, wait = CHAIN.get(prov), S.TIMEOUT
-            try:
-                text, price = S.snapshot(market, sym)
-                text += S.related(sym) + bars_text(market, sym, "5m", 24) + bars_text(market, sym, "1m", 15)
-                text += ("\nYour pending order: %s %s at %.6g, stop %.6g, take %.6g, placed %d minutes ago. Current price %.6g. "
-                         "Your idea was: %s. %s Cancel condition you named: %s" % (side, typ, entry, stop, take, (time.time() - placed) / 60, px, *why))
-                S.SYSTEM = ENTRY_CHECK
-                S.TIMEOUT = QUICK_WAIT
-                if chain: CHAIN[prov] = QUICK
-                asked = time.time()
-                model, raw = ask(prov, keys, text)[:2]
-                S.SYSTEM = keep
-                s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
-                if s.get("action") not in ("keep", "cancel"): raise ValueError("no action")
-                sync(db)                        # the order may have filled while the model was thinking
-                if db.execute("select state from trades where sid=?", (sid,)).fetchone()[0] != "pending" or touched(market, sym, side, typ, entry, asked):
-                    note_card(db, sid, "filled", "ответ пришел поздно, модель советовала %s: %s" % (
-                        "снять" if s["action"] == "cancel" else "оставить", str(s.get("reason", ""))[:300]), px, model)
-                else:
-                    apply_order(db, row[:11], s, model, px, None)
-            except Exception as e:
-                code = re.search(r"HTTP(?: Error)? (\d{3})", str(e))
-                log("entry check error", prov, sym, str(e)[:200])
-                note_card(db, sid, "no answer", "%s: %s. Заявка оставлена как есть" % (prov, "ошибка " + code.group(1) if code else "нет ответа или ответ не разобран"), px)
-            finally:
-                S.SYSTEM, CUR[0], S.TIMEOUT = keep, cur, wait
-                if chain: CHAIN[prov] = chain
+            submit(prov, lambda d, row=row, px=px: check_entry(d, row, px, keys), ("chk", sid))
         except Exception as e:
             log("entry check error", prov, sym, str(e)[:200])
 
@@ -914,40 +960,77 @@ def candles(sym, on, since):
     return S.http("https://api.binance.com/api/v3/klines?symbol=%sUSDT&interval=%s&startTime=%d&limit=1000" % (sym, tf, since * 1000))
 
 
+def fx_rows(sym, tf, since, way=0):
+    """Candles from the broker's 1m recorder as [ms, o, high, low, close]. It stores mid prices;
+    way=-1 gives bid, way=1 ask (half of the minute's mean spread)."""
+    sec = TF[tf][1]
+    c = sqlite3.connect("file:%s?mode=ro" % S.QDB, uri=True, timeout=2)
+    raw = c.execute("select t,o,h,l,c,n,sp from bars where sym=? and t>=? order by t", (sym, since // sec * sec)).fetchall(); c.close()
+    B = {}
+    for t, o, h, l, cl, n, sp in raw:
+        d = way * sp / n / 2 if n else 0
+        z = t // sec * sec; b = B.get(z)
+        B[z] = [b[0], b[1], max(b[2], h + d), min(b[3], l + d), cl + d] if b else [z * 1000, o + d, h + d, l + d, cl + d]
+    return [B[z] for z in sorted(B)]
+
+
 @locked
 def cancel_rules(db):
-    """Once a minute: pending crypto orders are removed by the levels the model named, or when the take was reached without a fill."""
+    """Once a minute: pending orders are removed by the levels the model named, or when the take was reached without a fill."""
     if time.time() - _CXT[0] < 60: return
     _CXT[0] = time.time()
-    if not db.execute("select 1 from trades where market='crypto' and state='pending'").fetchone(): return
-    sync_paper(db); db.commit()              # a fill always comes first
-    for sid, sym, side, typ, take, placed, seen in db.execute(
-            "select sid,sym,side,typ,take,t,seen from trades where market='crypto' and state='pending' and typ!='market'").fetchall():
+    markets = {x[0] for x in db.execute("select distinct market from trades where state='pending' and typ!='market'")}
+    if "forex" in markets and (fx_closed() or broker_closed()): markets.discard("forex")
+    if not markets: return
+    if "crypto" in markets: sync_paper(db)      # a fill always comes first
+    if "forex" in markets: sync_broker(db)
+    db.commit()
+    for sid, prov, market, sym, side, typ, take, placed, seen, oid in db.execute(
+            "select sid,prov,market,sym,side,typ,take,t,seen,order_id from trades where state='pending' and typ!='market'").fetchall():
         try:
+            if market not in markets or (market == "forex" and (not sym_open(sym) or rollover(entry=True, sym=sym))): continue
             why = None
             first = (placed // 60 + 1) * 60
             rules = levels(db, sid)
             if typ == "limit" and take: rules.append(("take", "above" if side == "buy" else "below", take, "touch"))
             for ref, way, lvl, on in rules:
+                if ref == "btc" and market != "crypto": continue
                 src = "BTC" if ref == "btc" else sym
                 sec = TF[on][1]
                 start = max(first, int(time.time()) - 60000) if on == "touch" else placed // sec * sec
-                for row in candles(src, on, start):
+                if market == "crypto": rows = candles(src, on, start)
+                else:       # a take is an exit: a buy closes at bid, a sell at ask; model levels are compared with mid
+                    rows = fx_rows(src, on, start, (-1 if side == "buy" else 1) if ref == "take" else 0)
+                for row in rows:
                     ts = row[0] // 1000
-                    if ts + sec > time.time() or (on == "touch" and ts > (seen or 0)): break
+                    if ts + sec > time.time() or (market == "crypto" and on == "touch" and ts > (seen or 0)): break
                     val = float(row[4]) if on != "touch" else float(row[2] if way == "above" else row[3])
                     if val >= lvl if way == "above" else val <= lvl:
-                        what = "цена дошла до цели %.6g без входа" % lvl if ref == "take" else "%s %s %.6g (%s)" % (
+                        why = "цена дошла до цели %.6g без входа" % lvl if ref == "take" else "%s %s %.6g (%s)" % (
                             src, "выше" if way == "above" else "ниже", lvl, "касание" if on == "touch" else "закрытие " + on)
-                        why = what
                         break
                 if why: break
+            if why and market == "forex":
+                st = call("DELETE", "/api/v1/accounts/%s/orders/%s" % (ACCS[prov], oid))[0]
+                if st != 200:
+                    log("bot cancel refused", sym, sid, st); continue
             if why:
                 upd(db, sid, state="canceled", err="бот снял: " + why, t_out=int(time.time()))
                 note_card(db, sid, "bot canceled", why)
                 log("bot cancel", sym, sid, why)
         except Exception as e:
             log("cancel rules error", sym, str(e)[:200])
+
+
+def on_event(db, prov, market, sym, sid, k, fill, peak, side, why_now, keys):
+    answered = False
+    try:
+        text, price = S.snapshot(market, sym)
+        answered = manage(db, prov, market, sym, text + why_now, price, keys)
+    finally:
+        meta(db, "auto:%s" % sid, 0 if answered else 1)
+        if answered is False: guard(db, prov, market, sid, sym, k, fill, peak, quote(prov, market, sym, side), fill * 1e-6)   # None: manage has guarded
+    sync(db)
 
 
 def watch(db):
@@ -965,6 +1048,7 @@ def watch(db):
             profit = k * (px - fill)
             peak = max(profit, meta(db, "peak:%s" % sid)); meta(db, "peak:%s" % sid, peak)
             if peak < start_move(prov, market, sym, fill, risk) or time.time() - meta(db, "evt:%s" % sid) < EV_PAUSE: continue
+            if ("evt", sid) in BUSY: continue
             if not meta(db, "evt:%s" % sid):
                 event = "the profit has reached the first watch level"
             elif profit <= peak * (1 - EV_BACK) and peak > meta(db, "evback:%s" % sid):
@@ -977,19 +1061,10 @@ def watch(db):
                 "отдана треть пика" if "third" in event else "прибыль дошла до уровня слежки", profit / risk, peak / risk), px)
             log("event", prov, sym, event, "peak", round(peak, 5), "now", round(profit, 5))
             db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where sid=?", (sid,)); db.commit()
-            answered = False
             keys = keys or S.keys()
-            cur, CUR[0] = CUR[0], None
-            try:
-                text, price = S.snapshot(market, sym)
-                text += ("\nWHY YOU ARE CALLED NOW: %s. Current price %.6g, entry %.6g, profit now %.2f R, peak profit %.2f R "
-                         "(R = initial risk). Decide what to do with the stop, the take or the position." % (event, px, fill, profit / risk, peak / risk))
-                answered = manage(db, prov, market, sym, text, price, keys)
-            finally:
-                CUR[0] = cur
-                meta(db, "auto:%s" % sid, 0 if answered else 1)
-                if not answered and not (market == "crypto" and answered is None): guard(db, prov, market, sid, sym, k, fill, peak, quote(prov, market, sym, side), fill * 1e-6)
-            sync(db)
+            text = ("\nWHY YOU ARE CALLED NOW: %s. Current price %.6g, entry %.6g, profit now %.2f R, peak profit %.2f R "
+                    "(R = initial risk). Decide what to do with the stop, the take or the position." % (event, px, fill, profit / risk, peak / risk))
+            submit(prov, lambda d, a=(prov, market, sym, sid, k, fill, peak, side, text, keys): on_event(d, *a), ("evt", sid))
         except Exception as e:
             log("watch error", prov, sym, str(e)[:200])
     cancel_rules(db)
@@ -999,7 +1074,7 @@ def watch(db):
 ORDERS = """You review your own PENDING order (not filled yet) with full freedom of method. Decide: keep it or cancel it.
 The order cannot be changed. Reply with ONE JSON object only:
 {"action":"keep"|"cancel","reason":"1-2 sentences in Russian"}
-For a crypto order you may add "cancel_levels" to set or replace the price levels the bot follows itself:
+You may add "cancel_levels" to set or replace the price levels the bot follows itself ("btc" is for crypto orders only):
 [{"ref":"pair"|"btc","side":"above"|"below","price":number,"on":"touch"|"1h"|"4h"}] ("1h"/"4h" mean a candle close; any one cancels)."""
 
 
@@ -1013,7 +1088,7 @@ def apply_order(db, row, s, model, price, price_of):
     def drop():
         if market != "forex": return True
         return call("DELETE", "/api/v1/accounts/%s/orders/%s" % (ACCS[prov], oid))[0] == 200
-    if market == "crypto" and s.get("cancel_levels"):
+    if s.get("cancel_levels"):
         db.execute("insert or replace into meta values(?,?)", ("cx:%s" % sid, json.dumps(s["cancel_levels"])))
     if act == "cancel":
         if drop():
@@ -1046,36 +1121,35 @@ def review_orders(db, market, keys, price_of):
         tail = "PENDING ORDER: %s %s entry %s, stop %s, take %s, expires in %.1f h. Your idea was: %s. %s Your cancel condition: %s" % (
             side, typ, entry, stop, take, max(expire - time.time(), 0) / 3600, how, why, cancel or "none")
         due.append((r[:11], sym, price, text + memo(db, prov, market, sym) + "\n" + tail))
-    keep = S.SYSTEM
     began = int(time.time())
-    try:
-        for prov in provs(market):
-            mine = [d for d in due if d[0][1] == prov]
-            if not mine: continue
-            ver, _, rules = lessons(db, book(prov, market))
-            extra = "\n" + rules_text(db, prov, market)
-            sfx = "/v%d" % ver if ver else ""
-            try:
-                if is_gem(prov):              # one request for all Gemini orders: 20 requests a day per model
-                    S.SYSTEM = ORDERS + '\nSeveral orders at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per order.'
-                    model, raw = ask_one(prov, keys, "\n\n".join("=== %s ===\n%s" % (d[1], d[3]) for d in mine) + extra)[:2]
-                    got = by_symbol(raw, [d[1] for d in mine])
-                    for d in mine:
-                        if d[1] in got: apply_order(db, d[0], got[d[1]], model + sfx, d[2], price_of)
-                else:
-                    S.SYSTEM = ORDERS
-                    for d in mine:
-                        model, raw = ask_one(prov, keys, d[3] + extra)[:2]
-                        apply_order(db, d[0], json.loads(re.search(r"\{.*\}", raw, re.S).group(0)), model + sfx, d[2], price_of)
-                        time.sleep(30)
-            except Exception as ex:
-                log("order review error", prov, str(ex)[:200])
-            for d in mine:                       # every order without an answer gets a line in its card
-                sid = d[0][0]
-                if not db.execute("select 1 from manage where sid=? and t>=? and model!='bot'", (sid, began)).fetchone():
-                    note_card(db, sid, "no answer", "%s: на разборе заявок ответа нет. Заявка оставлена, бот следит за уровнями отмены" % prov, d[2])
-    finally:
-        S.SYSTEM = keep
+
+    def one(db, prov):
+        mine = [d for d in due if d[0][1] == prov]
+        ver, _, rules = lessons(db, book(prov, market))
+        extra = "\n" + rules_text(db, prov, market)
+        sfx = "/v%d" % ver if ver else ""
+        try:
+            if is_gem(prov):              # one request for all Gemini orders: 20 requests a day per model
+                S.CTX.system = ORDERS + '\nSeveral orders at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per order.'
+                model, raw = ask_one(prov, keys, "\n\n".join("=== %s ===\n%s" % (d[1], d[3]) for d in mine) + extra)[:2]
+                got = by_symbol(raw, [d[1] for d in mine])
+                for d in mine:
+                    if d[1] in got: apply_order(db, d[0], got[d[1]], model + sfx, d[2], price_of)
+            else:
+                S.CTX.system = ORDERS
+                for d in mine:
+                    model, raw = ask_one(prov, keys, d[3] + extra)[:2]
+                    apply_order(db, d[0], json.loads(re.search(r"\{.*\}", raw, re.S).group(0)), model + sfx, d[2], price_of)
+                    time.sleep(30)
+        except Exception as ex:
+            log("order review error", prov, str(ex)[:200])
+        for d in mine:                       # every order without an answer gets a line in its card
+            sid = d[0][0]
+            if not db.execute("select 1 from manage where sid=? and t>=? and model!='bot'", (sid, began)).fetchone():
+                note_card(db, sid, "no answer", "%s: на разборе заявок ответа нет. Заявка оставлена, бот следит за уровнями отмены" % prov, d[2])
+
+
+    in_queues({p: lambda d, p=p: one(d, p) for p in provs(market) if any(x[0][1] == p for x in due)})
 
 
 def shadow(db, price_of):
@@ -1105,25 +1179,29 @@ def hourly(db, every=None):
     if not due: return
     keys = S.keys()
     BATCH.clear()
-    for gp in sorted({d[0] for d in due if is_gem(d[0])}):     # one request for all trades of a Gemini participant
-        gem = [d for d in due if d[0] == gp]
-        keep = S.SYSTEM
-        try:
-            S.SYSTEM = MANAGE + '\nSeveral trades at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per trade.'
-            model, raw, ti, to = ask_one(gp, keys, "\n\n".join("=== %s ===\n%s%s\nOPEN TRADE: %s" % (d[2], d[3], S.related(d[2]), d[5]) for d in gem))
-            for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
-                BATCH[(gp, item.pop("symbol", None))] = (model, json.dumps(item, ensure_ascii=False), 0, 0)
-        except Exception as e:
-            for d in gem: BATCH[(gp, d[2])] = "batch: " + str(e)[:300]
-        finally:
-            S.SYSTEM = keep
-    for n, (prov, market, sym, text, price, _) in enumerate(due):
-        CUR[0] = sym
-        db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and market=? and sym=? and state='open'", (prov, market, sym)); db.commit()
-        manage(db, prov, market, sym, text, price, keys)
-        CUR[0] = None
-        sync(db)
-        if prov in GROQ and n < len(due) - 1: time.sleep(30)
+
+    def one(db, prov):
+        mine = [d for d in due if d[0] == prov]
+        if is_gem(prov):                      # one request for all trades of a Gemini participant
+            try:
+                S.CTX.system = MANAGE + '\nSeveral trades at once. Reply {"results":[{"symbol":"...", ...fields...}]}, one item per trade.'
+                model, raw, ti, to = ask_one(prov, keys, "\n\n".join("=== %s ===\n%s%s\nOPEN TRADE: %s" % (d[2], d[3], S.related(d[2]), d[5]) for d in mine))
+                for item in json.loads(re.search(r"\{.*\}", raw, re.S).group(0))["results"]:
+                    BATCH[(prov, item.pop("symbol", None))] = (model, json.dumps(item, ensure_ascii=False), 0, 0)
+            except Exception as e:
+                for d in mine: BATCH[(prov, d[2])] = "batch: " + str(e)[:300]
+            finally:
+                S.CTX.system = None
+        for n, (_, market, sym, text, price, _) in enumerate(mine):
+            CUR.sym = sym
+            db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and market=? and sym=? and state='open'", (prov, market, sym)); db.commit()
+            manage(db, prov, market, sym, text, price, keys)
+            CUR.sym = None
+            sync(db)
+            if prov in GROQ and n < len(mine) - 1: time.sleep(30)
+
+    db.commit()
+    in_queues({p: lambda d, p=p: one(d, p) for p in {x[0] for x in due}})
 
 
 def cycle(db):
@@ -1143,38 +1221,50 @@ def cycle(db):
     except Exception as e: log("order review error", str(e)[:200])
     live = [x[0] for x in db.execute("select distinct sym from trades where market=? and state in('pending','open')", (market,))]
     syms = [x for x in S.FX + sorted(set(live) - set(S.FX)) if sym_open(x)] if market == "forex" else S.CRYPTO + sorted(set(live) - set(S.CRYPTO))     # removed pairs stay until their trades end
-    BATCH.clear(); CUR[0] = None
+    BATCH.clear()
     parts = provs(market)
-    for gp in filter(is_gem, parts):      # symbols a participant put aside leave no holes in its batches
-        held = {x[0] for x in db.execute("select sym from trades where prov=? and market=? and state='open'", (gp, market))}
-        mine = [x for x in syms if x in held or not skipped(db, gp, x)]
-        for i in range(0, len(mine), CHUNK): ask_batch(db, keys, market, gp, mine[i:i + CHUNK])
-    for sym in syms:
-        CUR[0] = sym
-        busy, idea = [], None      # idea: the trade GPT has just placed on this symbol
-        for prov in parts:
-            q = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
-            if sym in (S.FX if market == "forex" else S.CRYPTO) and watches(prov, sym) and db.execute(q, (prov, market)).fetchone()[0] < MAXN and not db.execute(q + " and sym=?", (prov, market, sym)).fetchone()[0] and not skipped(db, prov, sym):
-                busy.append(prov)
-        held = [x[0] for x in db.execute("select prov from trades where market=? and sym=? and state='open'", (market, sym))]
-        if not busy and not held: continue
-        try:
-            text, price = S.snapshot(market, sym); prices[sym] = price
-        except Exception as e:
-            log(sym, "data error", e); continue
-        for prov in held:      # every 4h all open trades are reviewed, losing ones too
-            db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and sym=? and state='open'", (prov, sym)); db.commit()
-            manage(db, prov, market, sym, text, price, keys)
-        for prov in busy:
-            if follows(prov) and not idea: continue
+    count = "select count(*) from trades where prov=? and market=? and state in('pending','open')"
+    # who looks for an entry where is decided before the queues start, from the same state for everybody
+    plan = {p: {x for x in syms if x in (S.FX if market == "forex" else S.CRYPTO) and watches(p, x) and not skipped(db, p, x)
+                and not db.execute(count + " and sym=?", (p, market, x)).fetchone()[0]} for p in parts}
+    held = {p: {x[0] for x in db.execute("select sym from trades where prov=? and market=? and state='open'", (p, market))} for p in parts}
+    batches = {}          # symbols a participant put aside leave no holes in its batches
+    for gp in filter(is_gem, parts):
+        batches[gp] = [x for x in syms if x in held[gp] or not skipped(db, gp, x)]
+    shots = {}            # sym -> (time, text, price): queues that reach a symbol together see the same data
+
+    def shot(market, sym):
+        with S.SNAP:
+            got = shots.get(sym)
+            if not got or time.time() - got[0] > 120:
+                got = shots[sym] = (time.time(),) + tuple(S.snapshot(market, sym)[:2])
+            prices[sym] = got[2]
+            return got[1], got[2]
+
+    def one(db, prov):
+        mine = batches.get(prov, [])
+        for i in range(0, len(mine), CHUNK): ask_batch(db, keys, market, prov, mine[i:i + CHUNK])
+        asked = False
+        for sym in syms:
+            entry = sym in plan[prov] and db.execute(count, (prov, market)).fetchone()[0] < MAXN
+            manage_it = sym in held[prov]
+            if not entry and not manage_it: continue
+            if asked and prov in GROQ: time.sleep(30)          # tokens per minute, counted per model
+            CUR.sym = sym
+            try:
+                text, price = shot(market, sym)
+            except Exception as e:
+                log(sym, "data error", e); continue
+            asked = True
+            if manage_it:      # every 4h all open trades are reviewed, losing ones too
+                db.execute("update trades set stop0=coalesce(stop0,stop), take0=coalesce(take0,take) where prov=? and sym=? and state='open'", (prov, sym)); db.commit()
+                manage(db, prov, market, sym, text, price, keys)
+                sync(db)
+                continue
             s, raw, ti, to, model, r = {}, "", None, None, prov, 0.0
             try:
                 ver, _, rules = lessons(db, book(prov, market))
                 sent = text + memo(db, prov, market, sym) + rules_text(db, prov, market)
-                if follows(prov):
-                    sent += ("\n\nAnother model has just placed a trade on this symbol: side %s, order type %s, entry %s, stop %s, take %s. "
-                             "Decide yourself whether to open a trade here on your own account (your own levels) or not."
-                             % tuple(idea.get(k) for k in ("side", "order_type", "entry", "stop", "take")))
                 model, raw, ti, to = ask(prov, keys, sent)
                 if ver and not is_gem(prov): model += "/v%d" % ver
                 s = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
@@ -1189,7 +1279,7 @@ def cycle(db):
                     full = over_budget(db, prov, sym, s["side"], r, price_of)
                     if full: ok, note = False, full
                 status = "none" if s.get("action") == "none" else "accepted" if ok else "rejected"
-                if status == "none" and not follows(prov): note = set_skip(db, prov, sym, s)
+                if status == "none": note = set_skip(db, prov, sym, s)
             except Exception as e:
                 status, note = "error", str(e)[:600]
             cur = db.execute("insert into signals values(null,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -1197,12 +1287,14 @@ def cycle(db):
                               s.get("entry"), s.get("stop"), s.get("take"), s.get("ttl_hours"), str(s.get("cancel_if", "")),
                               str(s.get("approach", "")), str(s.get("reason", "")), price, r, status, note, ti, to, text, raw))
             db.commit(); log(sym, prov, model, status, note)
-            if status == "accepted" and prov == "groq": idea = s
             if status == "accepted":
                 try: place(db, cur.lastrowid, prov, market, sym, s, price)
                 except Exception as e: log("place error", str(e)[:200])
-        sync(db); time.sleep(30)
-    CUR[0] = None
+                sync(db)
+
+    db.commit()
+    in_queues({p: lambda d, p=p: one(d, p) for p in parts})
+    sync(db)
     if market == "forex": hourly(db, "crypto")      # open crypto trades stay managed after forex reopens
 
 
