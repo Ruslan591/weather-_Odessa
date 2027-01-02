@@ -2,7 +2,7 @@
 """Model strategist: models analyse the market, code checks risk, every signal is tagged with its model.
 Usage: strategist.py [--dry] [forex|crypto]     (no orders are sent by this file)"""
 import urllib.error
-import datetime, json, os, re, sqlite3, sys, time, urllib.request
+import datetime, functools, json, os, re, sqlite3, sys, threading, time, urllib.request
 from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,8 +34,8 @@ Reply with ONE JSON object only:
 "take":number,"ttl_hours":number,"cancel_if":"text","approach":"short name","reason":"1-3 sentences"}
 For action none give only action, approach, reason and recheck_hours: a number from 4 to 48, after how many hours this
 symbol is worth looking at again (4 if a trade may appear soon, larger if it is flat or far from any setup).
-Crypto limit and stop orders only: also turn your cancel condition into numbers, the field "cancel_levels": a list of
-{"ref":"pair"|"btc","side":"above"|"below","price":number,"on":"touch"|"1h"|"4h"} ("1h"/"4h" mean a candle close). The order is
+Limit and stop orders only: also turn your cancel condition into numbers, the field "cancel_levels": a list of
+{"ref":"pair"|"btc","side":"above"|"below","price":number,"on":"touch"|"1h"|"4h"} ("1h"/"4h" mean a candle close; "btc" is for crypto orders only). The order is
 cancelled when ANY of them happens. The bot follows these levels itself, also when you cannot be reached; cancel_if is only read by people.
 The bot also cancels a limit order when the price reaches its take without filling it.
 Write approach, reason and cancel_if in Russian. Keys and the values of action, side, order_type stay in English."""
@@ -43,10 +43,25 @@ Write approach, reason and cancel_if in Russian. Keys and the values of action, 
 
 TIMEOUT = 240
 
+# Models are asked from several queues at once: the system prompt and the timeout of a request belong to its thread.
+CTX = threading.local()
+SNAP = threading.RLock()        # candles, their caches and the shortened data sets are shared by all threads
+
+
+def sysprompt(): return getattr(CTX, "system", None) or SYSTEM
+def timeout(): return getattr(CTX, "timeout", None) or TIMEOUT
+
+
+def one_at_a_time(fn):
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with SNAP: return fn(*a, **k)
+    return run
+
 
 def http(url, data=None, headers=None):
     h = {"User-Agent": "strategist/1.0", "Content-Type": "application/json"}; h.update(headers or {})
-    r = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=h), timeout=TIMEOUT)
+    r = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=h), timeout=timeout())
     return json.loads(r.read())
 
 
@@ -101,6 +116,7 @@ def daily(rows):
     return [c[:5] for c in out if c[5] >= 6]      # drop weekend scraps
 
 
+@one_at_a_time
 def candles(market, sym, tf, n=None, vol=False):
     n = n or BARS[tf]
     if market == "crypto":
@@ -363,6 +379,7 @@ def live(sym):
     return float(http("https://api.binance.com/api/v3/ticker/price?symbol=%sUSDT" % sym)["price"])
 
 
+@one_at_a_time
 def snapshot(market, sym):
     extra = EXTRA
     vol = extra and market == "crypto"
@@ -437,7 +454,7 @@ def ask_qwen(model, key, text):
         QWEN_LAST[0] = time.time() + 62
         try:
             r = http("https://api.groq.com/openai/v1/chat/completions",
-                     {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+                     {"model": model, "messages": [{"role": "system", "content": sysprompt()}, {"role": "user", "content": text}],
                       "max_completion_tokens": limit, "reasoning_effort": effort, "reasoning_format": "hidden"},
                      {"Authorization": "Bearer " + key})
         except urllib.error.HTTPError as e:
@@ -463,7 +480,7 @@ def record_call(provider, model, sec, ok, err=""):
     try:
         c = sqlite3.connect(DB, timeout=5)
         c.execute("create table if not exists calls(t integer, prov text, model text, kind text, sec real, ok integer, err text)")
-        c.execute("insert into calls values(?,?,?,?,?,?,?)", (int(time.time()), provider, model, "check" if TIMEOUT < 240 else "other", round(sec, 1), ok, err))
+        c.execute("insert into calls values(?,?,?,?,?,?,?)", (int(time.time()), provider, model, "check" if timeout() < 240 else "other", round(sec, 1), ok, err))
         c.commit(); c.close()
     except Exception as e:
         print("record_call:", e, flush=True)
@@ -484,12 +501,12 @@ def ask_model(provider, model, key, text):
     if provider == "qwen": return ask_qwen(model, key, text)
     if provider == "groq":
         r = http("https://api.groq.com/openai/v1/chat/completions",
-                 {"model": model, "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+                 {"model": model, "messages": [{"role": "system", "content": sysprompt()}, {"role": "user", "content": text}],
                   "max_completion_tokens": 3500, "reasoning_effort": "medium"}, {"Authorization": "Bearer " + key})
         u = r.get("usage", {})
         return r["choices"][0]["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
     r = http("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
-             {"system_instruction": {"parts": [{"text": SYSTEM}]}, "contents": [{"parts": [{"text": text}]}],
+             {"system_instruction": {"parts": [{"text": sysprompt()}]}, "contents": [{"parts": [{"text": text}]}],
               "generationConfig": {"responseMimeType": "application/json"}}, {"x-goog-api-key": key})
     u = r.get("usageMetadata", {})
     out = "".join(p.get("text", "") for p in r["candidates"][0]["content"]["parts"])
