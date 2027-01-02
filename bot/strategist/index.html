@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id), N={groq:'GPT-OSS',gemini:'Gemini Helium
 let D, chart, live, F='';
 const md=s=>String(s||'').replace(/^[^:]*:/,'').replace(/\/v\d+$/,'');
 const M=location.pathname.startsWith('/binance')?'crypto':'forex';
-if(M=='crypto')Object.assign(N,{gemini:'Gemini Helium',gemini2:'Gemini Hydrogen'});
+if(M=='crypto')Object.assign(N,{gemini:'Gemini Helium',gemini2:'Gemini Hydrogen',haiku:'Haiku'});
 document.querySelector(`#nav a[href="${M=='crypto'?'/binance':'/'}"]`).className='on';
 const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const when=t=>new Date(t*1000).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -76,7 +76,7 @@ const group=(a,key)=>a.reduce((m,x)=>(m.has(key(x))?m.get(key(x)).push(x):m.set(
 const ans=s=>s.status=='none'?'нет сделки':s.status=='error'?`<span class="r">ошибка ${errCode(s)}</span>`:s.status=='rejected'?`<span class="r">${esc(s.side)} отклонён</span>`:`<b class="g">${esc(s.side||s.status)}</b>`;
 const head=(cls,html)=>{const d=document.createElement('div');d.className=cls;d.innerHTML=html;return d};
 let SC='last', SP='', ST=false;
-const SHORT={groq:'GPT',gemini:'Helium',gemini2:'Hydrog.',qwen:'Qwen'};
+const SHORT={haiku:'Haiku',groq:'GPT',gemini:'Helium',gemini2:'Hydrog.',qwen:'Qwen'};
 const errCode=s=>{const n=String(s.note||''), a=n.replace(/^batch: /,'').split(' | ').map(p=>{const h=p.match(/HTTP(?: Error)? (\d{3})/);
   return h?h[1]:/timed out/i.test(p)?'таймаут':/daily quota/i.test(p)?'429':/did not fit/i.test(p)?'длина':/no answer for/i.test(p)?'пусто':/JSON|Expecting|delimiter|NoneType/i.test(p)?'формат':/candles|quote|URL/i.test(p)?'сеть':'?'});
   const u=[...new Set(a)], k=u.filter(x=>x!='?');return (k.length?k:u).join('/')};
