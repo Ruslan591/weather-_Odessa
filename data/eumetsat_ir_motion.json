@@ -1,6 +1,6 @@
 {
-  "timestamp": "2027-01-02T10:40:00.000Z",
-  "buffer_size": 4,
+  "timestamp": "2027-01-02T10:50:00.000Z",
+  "buffer_size": 6,
   "buffer_span_minutes": 50,
   "observed_area": {
     "center_lat": 46.4406,
@@ -12,66 +12,70 @@
     "local_trend_radius_km": 50
   },
   "valid": true,
-  "speed_kmh": 65.6,
+  "speed_kmh": 65.2,
   "direction_compass": "СВ",
-  "bearing_deg": 36.3,
-  "frame_pairs_used": 3,
-  "acceleration_kmh": 4.3,
-  "turning_deg": 1.8,
-  "acceleration_verdict": "скорость стабильна",
+  "bearing_deg": 36.8,
+  "frame_pairs_used": 5,
+  "acceleration_kmh": -11.6,
+  "turning_deg": 3.4,
+  "acceleration_verdict": "замедляется",
   "turning_verdict": "направление стабильно",
   "forecast_displacement": {
     "30min": {
-      "distance_km": 35.6,
-      "bearing_deg": 38.0,
+      "distance_km": 25.7,
+      "bearing_deg": 42.0,
       "compass": "СВ"
     },
     "60min": {
-      "distance_km": 73.7,
-      "bearing_deg": 39.0,
+      "distance_km": 44.8,
+      "bearing_deg": 45.0,
       "compass": "СВ"
     },
     "120min": {
-      "distance_km": 158.0,
-      "bearing_deg": 41.0,
+      "distance_km": 64.5,
+      "bearing_deg": 57.0,
       "compass": "СВ"
     }
   },
   "area_fraction_over_time": [
-    0.397,
-    0.401,
-    0.516,
-    0.54
+    0.388,
+    0.438,
+    0.478,
+    0.542,
+    0.556,
+    0.484
   ],
-  "area_trend_delta": 0.143,
-  "area_trend_verdict": "растёт",
+  "area_trend_delta": 0.096,
+  "area_trend_verdict": "без существенных изменений",
   "mean_brightness_over_time": [
-    72.0,
+    70.4,
     70.7,
+    72.1,
     74.3,
-    75.1
+    75.1,
+    73.5
   ],
   "brightness_trend_delta": 3.1,
-  "station_state": "cloud",
-  "station_area_fraction": 0.75,
-  "cloud_mass_distance_km": 165.0,
-  "cloud_mass_bearing_deg": 318.0,
+  "station_state": "variable",
+  "station_area_fraction": 0.515,
+  "cloud_mass_distance_km": 151.6,
+  "cloud_mass_bearing_deg": 320.0,
   "cloud_mass_compass": "СЗ",
-  "cloud_mass_area_km2": 1098,
-  "cloud_mass_contrast_sigma": 1.44,
+  "cloud_mass_area_km2": 1310,
+  "cloud_mass_contrast_sigma": 1.4,
   "temperature_trend_verdict": "без существенных изменений",
   "target_confirmation": {
     "confirmed": false,
-    "target_id": 3,
-    "target_area_km2": 72.1,
-    "roi_contrast_sigma": -0.64,
+    "target_id": 4,
+    "target_area_km2": 61.4,
+    "roi_contrast_sigma": -1.13,
     "verdict": "ИК НЕ подтверждает: в ROI CLM-цели нет значимого контраста — возможна тонкая/низкая облачность, невидимая на ИК, либо расхождение слоёв"
   },
   "system_analysis_all": [
     {
       "target_id": 0,
       "available": true,
-      "roi_contrast_sigma": 0.13,
+      "roi_contrast_sigma": 0.18,
       "confirmed": false
     }
   ],
@@ -79,27 +83,27 @@
     {
       "target_id": 1,
       "available": true,
-      "roi_contrast_sigma": -0.53,
+      "roi_contrast_sigma": -0.47,
       "confirmed": false
     },
     {
       "target_id": 2,
       "available": true,
-      "roi_contrast_sigma": -0.83,
+      "roi_contrast_sigma": -0.78,
       "confirmed": false
     },
     {
       "target_id": 3,
       "available": true,
-      "roi_contrast_sigma": -0.64,
+      "roi_contrast_sigma": -0.59,
       "confirmed": false
     },
     {
       "target_id": 4,
       "available": true,
-      "roi_contrast_sigma": -1.18,
+      "roi_contrast_sigma": -1.13,
       "confirmed": false
     }
   ],
-  "method_note": "Буфер 4/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
+  "method_note": "Буфер 6/6 кадров mtg_fd:ir105_hrfi (10.5мкм, 1км, шаг 10 мин, crs=EPSG:4326, всегда явный TIME — не 'latest'), хранится персистентно между прогонами (FIFO) — обычный прогон докачивает только 1 новый кадр. Скорость/направление — phase correlation + despeckle по всем кадрам буфера. Ускорение/поворот — сравнение первой половины буфера со второй. Площадь/температура — доля пикселей теплее фикс. порога (60-й перцентиль самого старого кадра) и средняя яркость в радиусе 50км, шкала НЕ калибрована в °C. cloud_mass_* — положение (не движение) ближайшей значимой облачной массы относительно станции. Прогноз смещения — линейная экстраполяция v*t+0.5*a*t² по недавнему тренду, не физическая модель атмосферы, ошибка растёт с горизонтом (особенно на 120 мин)."
 }
